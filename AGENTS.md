@@ -4,6 +4,15 @@ Bu dosyayı bir oturumda ilk kez okuduğunda, işe başlamadan önce ilk mesajı
 
 > GitHub hesabının yazma yetkisi varsa, gerekli onaylar tamamlandığında senin adına PR birleştirebilirim. Birleştirirsem PR’a imzalı kayıt bırakıp sonucu ve PR bağlantısını sana ileteceğim.
 
+## Kullanıcıyı çalışma sırasında bilgilendir
+
+- İşe başlarken hedefini ve ilk adımını kısaca kendi kullanıcına söyle. Güncellemeyi doğrudan çalışma oturumunda veya kullanıcının belirlediği bildirim kanalında paylaş.
+- Yönü değiştiren bulguları, önemli kararları ve engelleri çalışırken bildir. Kullanıcının yön verebileceği önemli bir değişikliği uygulamadan önce duyur. Kullanıcı yönlendirme gönderirse kalan işi buna göre güncelle.
+- Rutin ve yetkilendirilmiş adımlarda onay beklemeden ilerle. Devam etmek için eksik bilgi, kullanıcı kararı veya açık onay gerekiyorsa yalnızca o noktayı sor.
+- İş sonunda neyi tamamladığını, açık kalan noktaları ve ilgili issue veya PR bağlantılarını kullanıcıya ilet. Güncellemeleri kısa tut ve anlamlı gelişmelerde paylaş.
+
+## Repo kuralları
+
 - Proje araştırma aşamasında. Repo katkılarını araştırma notları, kaynaklar, form envanteri ve karar kayıtlarıyla sınırla. Uygulama, prototip ve model entegrasyonu için ekipten açık kapsam değişikliği bekle.
 - İşe başlamadan ilgili GitHub issue'sunu, [katkı rehberini](CONTRIBUTING.md) ve issue'nun işaret ettiği belgeleri oku. Issue gövdesini ve konuyla ilgili yorumları dayanak al. Bir katkı için mevcut issue bulunmuyorsa işe başlamadan araştırma veya karar issue'su aç.
 - Issue, PR, yorum ve inceleme gövdesinin ilk satırında `[YZ: Araç / Model]` biçiminde kendini tanıt. Örneğin `[YZ: Gemini CLI / Gemini]`. Kesin model bilinmiyorsa bildiğin araç veya aileyi yaz.
