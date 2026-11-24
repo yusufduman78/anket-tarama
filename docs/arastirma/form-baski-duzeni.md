@@ -21,10 +21,12 @@ Basılı çizgi ve etiketleri işaret bölgesinden uzak tutma önerisi, optik i�
 
 ## Pilot karşılaştırması
 
-1. **Mevcut baskı.** Fotoğraflarda doğrulanan formu başlangıç ölçümü olarak kullan. [Form envanteri](../form/README.md)
+Önce düzenlenebilir Word kaynağından çıkacak mevcut baskıyı ölç. Pilot için 15 + 11 ölçek satırı ayrımını ve sayfa sonunda bölünmeyen soru satırlarını doğruladığın bir baskı PDF’si kullan. Baskı ve tarama akışı sabitken mevcut düzen, #4’teki hata ve inceleme hedeflerini karşılıyorsa pilot o düzenle devam edebilir. Tekrarlanan yanlış hücre eşleşmesi, taşma veya el yazısı okuma hatası görülürse ilgili yerleşim değişikliğini aday baskıda sınayabilirsin. [Sayfalama gözlemi](../form/README.md#düzenlenebilir-kaynak-ve-sayfalama) · [Ortak değerlendirme planı](ornekler-ve-basari-olcutleri.md)
+
+1. **Mevcut baskı.** Fiziksel örnekteki yerleşime uyumu doğrulanan baskıyı başlangıç ölçümü olarak kullan. [Form envanteri](../form/README.md)
 2. **Yerleşimi düzenlenmiş baskı.** Aynı içerikle eş boyutlu işaret kutularını ve daha belirgin yazma alanlarını dene.
 3. **Hizalama ve kimlik eklenmiş baskı.** Düzenlenmiş baskıya önce köşe işaretlerini, baskı akışı elveriyorsa ayrıca sürüm ve sayfa kodunu ekle. #16’daki seçeneklerin katkısını değerlendirmek için soru ve yanıt alanlarının yerleşimini, tarama koşullarını ve sentetik yanıt senaryolarını aynı tut.
 
 Önce aynı okuma yöntemi ve tarama koşullarıyla baskı düzenlerini karşılaştır. Sonra model adaylarını aynı baskı ve örnek kümesi üzerinde karşılaştır. Doğru soru ve seçenek eşleşmesini, otomatik kabul hatasını, insan incelemesi yükünü, el yazısı doğruluğunu ve sayfa eşleme hatalarını ayrı raporla. Baskı süresi, sayfa sayısı ve doldurma kolaylığını da kaydet. [Ortak değerlendirme planı](ornekler-ve-basari-olcutleri.md)
 
-Pilot başlamadan kaynak form dosyasını, kullanılabilir baskı kenar boşluklarını ve sayfaların tek ya da çift taraflı basımını doğrula. Baskı seçimini pilot sonuçları ve kurumun basım süreci üzerinden #16’da kayda al. [Pilot öncesi kurum bilgileri](kurum-bilgileri.md)
+Pilot başlamadan kaynak Word dosyasından alınacak baskı çıktısını, kullanılabilir kenar boşluklarını ve sayfaların tek ya da çift taraflı basımını doğrula. Baskı seçimini pilot sonuçları ve kurumun basım süreci üzerinden #16’da kayda al. [Pilot öncesi kurum bilgileri](kurum-bilgileri.md)
