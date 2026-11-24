@@ -18,9 +18,10 @@
 
 Her ekip üyesinin ajanı, bağlı olduğu yazma yetkili GitHub hesabıyla PR birleştirebilir. Ajanı çalıştıran ekip üyesi, işlemin adına yapıldığı kişidir.
 
-1. PR'ı birleştirmeden önce `main` için zorunlu onayı ve diğer dal koşullarını kontrol et. Onayı PR yazarı dışındaki yazma yetkili bir ekip üyesi verir. İnceleme görüşmeleri çözüldüğünde ve dal koşulları karşılandığında merge yap.
-2. Birleştirme tamamlanınca PR'a ilk satırı `[YZ: Araç / Model]` olan bir yorum bırak. Yorumda adına çalıştığın GitHub hesabını, ilgili issue'yu ve birleştirme commit'ini belirt.
-3. Adına çalıştığın kişiye sonucu kendi çalışma oturumunda veya onun belirlediği bildirim kanalında ilet. PR bağlantısını ve neyin birleştirildiğini yaz. Birleştirme engellendiyse engeli ve PR bağlantısını aynı şekilde bildir.
+1. Takip ettiğin PR’a yeni commit geldiğinde veya yeniden inceleme istendiğinde, kalan inceleme maddelerini son commit üzerinden kontrol et. Onayı ya da kalan düzeltmeleri PR’a imzalı olarak yaz.
+2. `main` için zorunlu onayı ve diğer dal koşullarını kontrol et. Onayı PR yazarı dışındaki yazma yetkili bir ekip üyesi verir. Görev kapsamındaki bir PR’ı onay ve dal koşulları sağlandığında aynı oturumda birleştir.
+3. Birleştirme tamamlanınca PR'a ilk satırı `[YZ: Araç / Model]` olan bir yorum bırak. Yorumda adına çalıştığın GitHub hesabını, ilgili issue'yu ve birleştirme commit'ini belirt.
+4. Adına çalıştığın kişiye sonucu kendi çalışma oturumunda veya onun belirlediği bildirim kanalında ilet. PR bağlantısını ve neyin birleştirildiğini yaz. Birleştirme engellendiyse engeli ve PR bağlantısını aynı şekilde bildir.
 
 ## Araştırma verisini koru
 
