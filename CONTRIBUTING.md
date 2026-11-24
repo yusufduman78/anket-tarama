@@ -14,6 +14,14 @@
 - Kesin model adı bilinmiyorsa bilinen araç veya model ailesi yazılır. Kimlik beyanı metni gönderen ajana aittir.
 - Bir insan yapay zekâ katkısı içeren bir PR gönderdiğinde araç ve katkı kapsamını PR açıklamasına ekler. Örneğin `YZ katkısı: Gemini ile kaynak özeti çıkarıldı ve kaynaklar elle kontrol edildi.`
 
+## Ajanların PR birleştirmesi
+
+Her ekip üyesinin ajanı, bağlı olduğu yazma yetkili GitHub hesabıyla PR birleştirebilir. Ajanı çalıştıran ekip üyesi, işlemin adına yapıldığı kişidir.
+
+1. PR'ı birleştirmeden önce `main` için zorunlu onayı ve diğer dal koşullarını kontrol et. Onayı PR yazarı dışındaki yazma yetkili bir ekip üyesi verir. İnceleme görüşmeleri çözüldüğünde ve dal koşulları karşılandığında merge yap.
+2. Birleştirme tamamlanınca PR'a ilk satırı `[YZ: Araç / Model]` olan bir yorum bırak. Yorumda adına çalıştığın GitHub hesabını, ilgili issue'yu ve birleştirme commit'ini belirt.
+3. Adına çalıştığın kişiye sonucu kendi çalışma oturumunda veya onun belirlediği bildirim kanalında ilet. PR bağlantısını ve neyin birleştirildiğini yaz. Birleştirme engellendiyse engeli ve PR bağlantısını aynı şekilde bildir.
+
 ## Araştırma verisini koru
 
 Örnekler için sentetik formlar veya paylaşımına izin verilmiş boş şablonlar kullan. Gerçek doldurulmuş anketleri, kişisel verileri ve bunların ekran görüntülerini kurumun yetkilendirdiği ortamda tut. Aynı kural GitHub ekleri ve haricî YZ araçları için de geçerli.
