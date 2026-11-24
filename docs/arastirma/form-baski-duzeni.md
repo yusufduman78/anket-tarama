@@ -21,10 +21,12 @@ Basılı çizgi ve etiketleri işaret bölgesinden uzak tutma önerisi, optik i�
 
 ## Pilot karşılaştırması
 
-1. **Mevcut baskı.** Fotoğraflarda doğrulanan formu başlangıç ölçümü olarak kullan. [Form envanteri](../form/README.md)
+Mevcut düzeni iki koşulda ölç. Fotoğraflarla eşleşen sayfa dağılımını kontrollü başlangıç örneği olarak kullan. Aynı Word kaynağının başlık veya soru satırı farklı sayfaya taşınan çıktılarını da dayanıklılık örneği olarak dene. Sonuçları iki koşul için ayrı raporla. Her ikisinde hata ve inceleme hedefleri karşılanırsa mevcut düzenle devam edilebilir. Tekrarlanan yanlış hücre eşleşmesi, taşma veya el yazısı okuma hatası görülürse ilgili yerleşim değişikliğini aday baskıda sınayabilirsin. [Sayfalama gözlemi](../form/README.md#düzenlenebilir-kaynak-ve-sayfalama) · [Sayfa geçişi senaryoları](ornekler-ve-basari-olcutleri.md#sayfa-geçişi-senaryoları)
+
+1. **Mevcut baskı.** Fiziksel örnekteki yerleşime uyumu doğrulanan baskıyı başlangıç ölçümü olarak kullan. [Form envanteri](../form/README.md)
 2. **Yerleşimi düzenlenmiş baskı.** Aynı içerikle eş boyutlu işaret kutularını ve daha belirgin yazma alanlarını dene.
 3. **Hizalama ve kimlik eklenmiş baskı.** Düzenlenmiş baskıya önce köşe işaretlerini, baskı akışı elveriyorsa ayrıca sürüm ve sayfa kodunu ekle. #16’daki seçeneklerin katkısını değerlendirmek için soru ve yanıt alanlarının yerleşimini, tarama koşullarını ve sentetik yanıt senaryolarını aynı tut.
 
 Önce aynı okuma yöntemi ve tarama koşullarıyla baskı düzenlerini karşılaştır. Sonra model adaylarını aynı baskı ve örnek kümesi üzerinde karşılaştır. Doğru soru ve seçenek eşleşmesini, otomatik kabul hatasını, insan incelemesi yükünü, el yazısı doğruluğunu ve sayfa eşleme hatalarını ayrı raporla. Baskı süresi, sayfa sayısı ve doldurma kolaylığını da kaydet. [Ortak değerlendirme planı](ornekler-ve-basari-olcutleri.md)
 
-Pilot başlamadan kaynak form dosyasını, kullanılabilir baskı kenar boşluklarını ve sayfaların tek ya da çift taraflı basımını doğrula. Baskı seçimini pilot sonuçları ve kurumun basım süreci üzerinden #16’da kayda al. [Pilot öncesi kurum bilgileri](kurum-bilgileri.md)
+Pilot örneklerinde kullanılan dönüştürme uygulamasını, baskı ölçeğini, kullanılabilir kenar boşluklarını ve tek ya da çift taraflı basımı kaydet. Baskı seçimini pilot sonuçları ve kurumun basım süreci üzerinden #16’da kayda al. [Pilot öncesi kurum bilgileri](kurum-bilgileri.md)

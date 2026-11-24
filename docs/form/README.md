@@ -11,6 +11,12 @@
 
 Bu örnek 4 üst bilgi alanı, 26 ölçek sorusu ve 5 açık uçlu soru içeriyor. Ölçek tablosunda iki sayfa toplamında 130 işaret hücresi var. Üst bilgi bölümünde ad veya soyad alanı bulunmuyor.
 
+## Düzenlenebilir kaynak ve sayfalama
+
+24 Kasım 2026’da paylaşılan `Öğrenci Anketi.docx` dosyasında üst alanlar ve 26 ölçek sorusu aynı düzenlenebilir tabloda yer alıyor. Beş açık uçlu soru ayrı bir tabloda. Alan adları, soru sırası ve beş seçenek başlığı fotoğraflardaki form ile eşleşiyor. [Kaynak dosya kontrolü](https://github.com/yusufduman78/anket-tarama/issues/14#issuecomment-7131269987)
+
+Fotoğraflarda ilk sayfa 15. soruyla bitiyor ve ikinci sayfa ölçek başlığı ile 16. sorudan başlıyor. Word dosyasının kayıtlı sayfa geçişi buna uyuyor. LibreOffice ile A4 PDF’ye dönüştürüldüğünde iki sayfa oluştu. Tekrar eden başlık ilk sayfanın sonuna geçti ve 16. soru iki sayfaya bölündü. Bu çıktı, aynı form içeriğinin farklı sayfalara dağılabildiğini gösteren bir pilot örneği olarak kullanılabilir. Fotoğraflardaki 15 + 11 ayrımı o baskıya aittir. [Pilot ölçütleri](../arastirma/ornekler-ve-basari-olcutleri.md#sayfa-geçişi-senaryoları)
+
 ## Ölçek seçenekleri
 
 Her iki sayfada soldan sağa aynı sıra kullanılıyor.
