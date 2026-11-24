@@ -3,10 +3,24 @@
 ## İlgili issue ve tarih
 
 - Issue: #2
-- İlgili: [#1](https://github.com/yusufduman78/anket-tarama/issues/1) form envanteri, [#4](https://github.com/yusufduman78/anket-tarama/issues/4) örnekler ve başarı ölçütleri
-- Tarih: 2026-11-24
+- İlgili: [#1](https://github.com/yusufduman78/anket-tarama/issues/1) form envanteri ([PR #10](https://github.com/yusufduman78/anket-tarama/pull/10)), [#4](https://github.com/yusufduman78/anket-tarama/issues/4) örnekler ve başarı ölçütleri
+- Tarih: 2026-11-24 (form düzeni güncellemesi aynı gün)
 
-İşaretler: **[Kaynak]** kaynaktan aktarılan bilgi, **[Çıkarım]** kaynaklardan yapılan yorum veya öneri, **[Varsayım]** doğrulanmamış kabul. Bu not hazırlanırken kurumun formu üzerinde doğrudan gözlem yapılmadı. Bu yüzden notta **[Gözlem]** işareti taşıyan bir bulgu yok.
+İşaretler:
+- **[Kaynak]** kaynaktan aktarılan bilgi.
+- **[Gözlem — #1]** ekibin boş form fotoğraflarından [form envanterine](../form/README.md) kaydettiği yapı. Bu notun yazarı formu doğrudan incelemedi.
+- **[Çıkarım]** kaynaklardan veya gözlemden yapılan yorum ya da öneri.
+- **[Varsayım]** doğrulanmamış kabul.
+
+## Form düzeninin özeti
+
+**[Gözlem — #1]** Envanter (PR #10) iki boş "Öğrenci Memnuniyet ve Katılım Anketi" sayfasını kaydediyor. Okuma yöntemini doğrudan etkileyen noktalar:
+
+- Ölçek tablosu iki sayfaya yayılıyor. Sayfa 1'de 15, sayfa 2'de 11 olmak üzere 26 soru satırı var. Sayfa 2'de tablonun başlıkları tekrarlanıyor.
+- Her satırda soldan sağa beş seçenek var: Kesinlikle katılıyorum, Katılıyorum, Fikrim yok, Katılmıyorum, Kesinlikle katılmıyorum. Bir formda toplam 130 işaret hücresi bulunuyor.
+- Satır yüksekliği soru metninin uzunluğuna göre değişiyor. Seçenek sütunları eşit genişlikte değil; **Fikrim yok** sütunu belirgin biçimde dar.
+- Ölçek soruları numaralandırılmamış. Basılı sayfa numarası veya sürüm kodu görünmüyor.
+- Yönerge her soru için görüşü en iyi yansıtan seçeneğin işaretlenmesini istiyor. Belirli bir işaret biçimi tarif edilmiyor.
 
 ## Araştırma sorusu
 
@@ -14,11 +28,11 @@ Sabit formdaki ölçek seçeneklerini okurken tarama hizalaması ve işaret tan�
 
 ## Varsayımlar
 
-- **[Varsayım]** Tüm formlar aynı baskı düzenini kullanıyor ([form envanteri](../form/README.md)). Farklı sürümler varsa her sürüm için ayrı şablon gerekir.
-- **[Varsayım]** Ölçek tablosunda her satır bir soru. Kural olarak her satırda tek seçenek işaretlenir.
-- **[Varsayım]** İşaretler serbest elle konuyor: tik, çarpı, karalama ya da yuvarlak içine alma. Bunlar optik okuyucu için tasarlanmış dolu kabarcıklar değil.
+- **[Varsayım]** Tüm formlar envanterdeki tek düzeni kullanıyor. Envanter yalnızca bir düzen gösteriyor; farklı baskılar varsa her biri için ayrı şablon gerekir.
+- **[Gözlem — #1 / Varsayım]** Yönerge her soruda tek bir görüşün işaretlenmesini istiyor. Bu yüzden her satırda tek seçim beklenir. Kurumun çoklu ve iptal edilmiş işaretleri nasıl yorumladığı henüz bilinmiyor.
+- **[Varsayım]** İşaretler serbest elle konuyor: tik, çarpı, karalama ya da yuvarlak içine alma. Envanterde belirli bir işaret biçimi görünmüyor ve hücreler optik okuyucu kabarcığı değil, tablo hücresi.
 - **[Varsayım]** Görüntüler masaüstü tarayıcıdan gelir. Telefon fotoğrafı ihtimali ayrıca ele alındı.
-- **[Varsayım]** Boş formda ArUco veya köşe işareti gibi referans işaretleri yok. Bu durum boş şablon incelenince doğrulanmalı.
+- **[Gözlem — #1 / Varsayım]** Envanterde basılı sayfa numarası veya sürüm kodu yok. Köşe işareti veya ArUco gibi referans işaretlerinden söz edilmiyor; bunların da bulunmadığı varsayılıyor.
 
 ## İncelenen kaynaklar ve yöntem
 
@@ -41,20 +55,34 @@ Kaynaklar web aramasıyla bulundu. Makaleler ve belgeler doğrudan okundu; yaln�
 
 ### 1. Form hizalama
 
-Hücre koordinatları boş şablon üzerinde bir kez tanımlanır. Her taranan sayfanın bu şablona hizalanması gerekir.
+**[Çıkarım]** Önerilen akışta boş şablon ile tablo çizgilerinin rolleri ayrı:
+
+- **Boş şablon (her sayfa için bir tane):** Taranan sayfanın tipini tanımak, sayfayı şablon düzlemine hizalamak ve beklenen soru düzenini doğrulamak için kullanılır. Beklenen düzen, satır ve sütun sayısıyla soru sırasından oluşur. Şablon hücre sınırları için yalnızca yaklaşık bir arama bölgesi verir.
+- **Tablo çizgileri:** Hizalanmış görüntüde hücre sınırlarını bulmak ve doğrulamak için kullanılır. Bulunan ızgara şablondaki beklenen düzenle uyuşmazsa sayfa insan incelemesine gider. Örneğin satır sayısı eksik ya da fazla çıkabilir.
+- **Sabit şablon koordinatları:** Hizalanmış sayfada hücreleri şablondaki sabit konumlardan almak, pilotta ayrı bir karşılaştırma adayı olarak ölçülür (bkz. 4).
 
 | Yaklaşım | Nasıl çalışır | Bu form için durum |
 | --- | --- | --- |
 | Referans işaretleri (köşe kareleri, ArUco) | **[Kaynak K6]** ArUco algılayıcı aday kareleri bulur, iç kodlarını çözer ve köşe koordinatlarıyla kimliği döndürür. **[Kaynak K9]** SDAPS gibi formu kendisi üreten araçlar köşe işaretleri basar. | **[Çıkarım]** En sağlam yöntem bu, ama formun yeniden basılmasını gerektirir. Mevcut formlarda işaret yoksa ancak yeni baskılarda kullanılabilir. |
 | Öznitelik eşleme ve homografi (ORB, SIFT, AKAZE) | **[Kaynak K4, K5]** Taranan sayfa ile boş şablonda anahtar noktalar bulunur ve eşleştirilir. Bunlardan homografi hesaplanıp sayfa şablon düzlemine çevrilir. K5, telefonla çekilmiş bir formun bu yolla hizalandığını gösteriyor. **[Kaynak K3]** OMRChecker belgesine göre 532 formluk bir toplulukta hizalamasız 156 form hatalı okundu, öznitelik temelli hizalamayla tümü doğru okundu. Aynı belge şablon görüntüsünden kabarcıkların temizlenmesini ve metni bol formların tercih edilmesini öneriyor. | **[Çıkarım]** Formda soru metni ve başlıklar bol olduğu için baskıyı değiştirmeden uygulanabilecek ilk aday bu. Ancak doldurulmuş el yazısı alanları ve tekrarlayan tablo çizgileri yanlış eşleşmelere yol açabilir. Eşleşme yalnızca sabit metin bölgelerinde yapılmalı ve RANSAC ile aykırı eşleşmeler ayıklanmalı. |
-| Tablo çizgisi ve kontur tespiti | **[Kaynak K2]** Sayfadaki referans dikdörtgenler bulunur, ardından eğim ve perspektif düzeltilir. | **[Çıkarım]** Ölçek tablosunun dış çerçevesi ve ızgara çizgileri referans olarak kullanılabilir. Bu yöntem hücre sınırlarını doğrudan verir ve öznitelik eşlemeden sonra ince ayar için de işe yarar. Çizgiler kesik veya soluk basılmışsa kırılgan olur. |
-| Hizalamasız, sabit koordinat | Kaynak gerekmiyor. | **[Çıkarım]** Tarayıcıdaki küçük kayma ve dönmeler bile hücre kenarlarını kaydırır (K3'teki 156/532 örneği). Tek başına önerilmez. |
+| Tablo çizgisi ve kontur tespiti | **[Kaynak K2]** Sayfadaki referans dikdörtgenler bulunur, ardından eğim ve perspektif düzeltilir. | **[Çıkarım]** Ölçek tablosunun dış çerçevesi ve ızgara çizgileri referans olarak kullanılabilir. Satır yükseklikleri ve sütun genişlikleri değişken olduğu için hücre sınırlarını doğrudan veren bu yöntemin önemi artıyor. Öznitelik eşlemeden sonra ince ayar için kullanılmalı. Çizgiler kesik veya soluk basılmışsa kırılgan olur. |
+| Hizalamasız, sabit koordinat | Kaynak gerekmiyor. | **[Çıkarım]** Tarayıcıdaki küçük kayma ve dönmeler bile hücre kenarlarını kaydırır (K3'teki 156/532 örneği). Değişken satır yükseklikleri kaymanın etkisini aşağı satırlara doğru biriktirir. Tek başına önerilmez. |
+
+**[Çıkarım]** Formun düzeni (bkz. "Form düzeninin özeti") hizalamaya iki ek gereksinim getiriyor:
+
+- **Sayfa tanıma:** İki sayfada ölçek başlıkları aynı ve basılı sayfa numarası yok. Sayfa, kendine özgü bölümlerinden tanınabilir: sayfa 1'de üst bilgi alanları, sayfa 2'de açık uçlu soru tablosu var. Her sayfa için ayrı bir şablon tutulmalı. Sayfa sorunları üç ayrı durum olarak ele alınmalı:
+  - **Sıra hatası:** İki sayfa okunabiliyor ve güvenle aynı forma bağlanabiliyorsa, sayfa tipine göre yeniden sıralanır. Sıra hatası ayrıca sayılır ve satırlar normal biçimde okunur.
+  - **Eksik veya kırpılmış sayfa:** O sayfanın satırları `görüntü eksik` olarak kaydedilir.
+  - **Belirsiz form eşleşmesi:** Sayfaların aynı forma ait olduğu belirsizse form insan incelemesine gider. İki sayfanın taramada aynı forma nasıl bağlanacağı açık bir soru (bkz. açık sorular).
+- **Satır ve sütun eşlemesi:** Önerilen akışta hücre sınırları şablondaki sabit piksel konumlarından değil, hizalanmış görüntüdeki tablo çizgilerinden çıkarılır. Sütunlar seçenek başlıklarına, satırlar soru sırasına bağlanmalı. Envanter de bu fotoğraflardaki piksel koordinatlarının örneğe özgü olduğunu belirtiyor.
 
 **[Çıkarım]** Telefon fotoğrafı kabul edilecekse perspektif bozulması, gölge ve bulanıklık eklenir. Bu durumda homografi zorunlu hale gelir ve eşiklemede uyarlamalı yöntem gerekir (bkz. 2). OMRChecker README'si de mobil görüntülerde doğruluğun belirgin şekilde düştüğünü belirtiyor (aşağıdaki "Hazır araçlar" maddesine bakın).
 
 ### 2. Bölge temelli işaret algılama
 
 Hizalamadan sonra her seçenek hücresinin içi (kenar çizgileri ve basılı etiket dışarıda bırakılarak) ayrı bir bölge olarak değerlendirilir.
+
+**[Çıkarım]** Hücreler farklı boyutlarda olduğundan doluluk mutlak piksel sayısıyla değil, hücre alanına oranla ölçülmeli. Aynı işaret dar **Fikrim yok** hücresinde daha yüksek oran, geniş bir hücrede daha düşük oran verir. Ayrıca dar hücrede işaretin komşu sütuna taşma olasılığı daha yüksek. Bu yüzden eşikler ve taşma kontrolü sütun bazında da sınanmalı.
 
 - **Doluluk oranı ve sabit eşik.** **[Kaynak K8]** IBM Datacap bölgedeki siyah piksel yüzdesini hesaplayıp bir eşikle karşılaştırıyor. Örnekte %20 ve altı "seçilmemiş" sayılıyor. **[Kaynak K10]** Ticari sistemlerde iki tonlu görüntü ve piksel sayımı yaygın; en az ve en çok piksel sınırlarıyla istenmeyen izler eleniyor.
 - **Otsu ve uyarlamalı eşikleme.** **[Kaynak K7]** Otsu tek bir küresel eşik hesaplıyor. Uyarlamalı eşik her pikselin eşiğini çevresindeki küçük bir bölgeden belirlediği için düzensiz aydınlatmada daha iyi sonuç veriyor.
@@ -92,8 +120,9 @@ Her soru satırı için olası sonuçlar aşağıda. Satırdaki hücreler birbir
 
 1. **Hizalama ölçümü:** Hücre merkezindeki piksel kayması ve başarısız hizalama oranı. #4 planındaki tam sayfa ile önceden kırpılmış hücre ayrımı, hizalama hatasını okuma hatasından ayırmak için kullanılır.
 2. **Hücre düzeyinde tanı ölçütü:** Hücre düzeyinde duyarlılık ve özgüllük, satır düzeyindeki birincil ölçüte ek tanı amaçlı raporlanır. Bu, sonuçları K1'deki ölçütlerle karşılaştırılabilir kılar.
-3. **Ölçeğe özgü zor örnekler:** Farklı kalemler (tükenmez, kurşun kalem, keçeli) ve işaret türleri (tik, çarpı, karalama, yuvarlak). Çözünürlük farkı (ör. 200 ve 300 dpi) ayrı bir tarama koşulu olarak denenir.
-4. **Karşılaştırılacak yöntemler:** Aynı örneklerde en az sabit eşik, Otsu, uyarlamalı eşik ile iki eşikli karar ve satır içi göreli karar sınanır. Eşikler #4 planındaki gibi ayar kümesinde seçilip sabit test kümesinde ölçülür.
+3. **Ölçeğe özgü zor örnekler:** Farklı kalemler (tükenmez, kurşun kalem, keçeli) ve işaret türleri (tik, çarpı, karalama, yuvarlak). Çözünürlük farkı (ör. 200 ve 300 dpi) ayrı bir tarama koşulu olarak denenir. Dar **Fikrim yok** sütununa ve çok satırlı uzun sorulara konan işaretler ile komşu sütuna taşan işaretler ayrıca örneklenir.
+4. **Sütun ve satır tipine göre raporlama:** Sonuçlar seçenek sütununa (özellikle dar **Fikrim yok** sütunu) ve satır yüksekliğine (tek satırlık ve çok satırlı sorular) göre ayrıca raporlanır. Sayfa tanıma hataları, düzeltilen sıra hataları, eksik sayfalar ve insan incelemesine giden belirsiz form eşleşmeleri ayrı sayılır. Bir tam form 26 satır ve 130 hücre içerir.
+5. **Karşılaştırılacak yöntemler:** Hücre bulma için iki aday sınanır: hizalanmış sayfada sabit şablon koordinatları ve tablo çizgilerinden hücre çıkarma. İşaret kararı için aynı örneklerde en az sabit eşik, Otsu, uyarlamalı eşik ile iki eşikli karar ve satır içi göreli karar sınanır. Eşikler #4 planındaki gibi ayar kümesinde seçilip sabit test kümesinde ölçülür.
 
 ## Sınırlamalar
 
@@ -106,18 +135,19 @@ Her soru satırı için olası sonuçlar aşağıda. Satırdaki hücreler birbir
 
 Form ve tarama koşullarıyla ilgili sorular [#1](https://github.com/yusufduman78/anket-tarama/issues/1) (form envanteri) ve [#4](https://github.com/yusufduman78/anket-tarama/issues/4) notundaki açık sorularla ortak. Ölçek bölümü için öne çıkanlar:
 
-- Boş formda referans işareti, form kodu veya sürüm bilgisi var mı? (#1)
-- Hücreler boş kare mi, kabarcık mı, yoksa yalnızca tablo hücresi mi? İşaret türü nasıl yönlendiriliyor (ör. "X koyunuz")? (#1)
-- Tek seçim kuralı hangi satırlarda geçerli? İptal edilmiş işaret kurumda nasıl yorumlanıyor? (#1)
-- Formlar hangi cihazla taranacak? Telefon fotoğrafı kabul edilecek mi? (#4)
-- Ölçekte kaç seçenek var? Tablo birden fazla sayfaya yayılıyor mu? (#1)
+Form envanteri (PR #10) seçenek sayısını, sayfa düzenini ve hücre yapısını yanıtladı. Kalan sorular:
+
+- Aynı formun farklı baskıları veya soru düzenleri var mı? (#1)
+- İki sayfa çift taraflı mı, ayrı kâğıtlarda mı? Taramada aynı forma nasıl bağlanacak? (#1)
+- Kurum çoklu ve iptal edilmiş işaretleri nasıl yorumluyor? (#1)
+- Formlar hangi cihazla ve çözünürlükle taranacak? Telefon fotoğrafı kabul edilecek mi? (#4)
 - İnsan incelemesi için kabul edilebilir iş yükü ne? Bu oran eşik seçimini belirler. (#4)
 
 ## Karara etkisi
 
 **[Çıkarım]** Henüz karar önerisi yok. Bu not şu iki karar konusu için girdi sağlar:
 
-1. **Hizalama yöntemi:** Mevcut formlar için öznitelik eşleme ile tablo çizgisi ince ayarı mı, yoksa yeni baskılarda referans işaretleri mi?
+1. **Hizalama yöntemi:** Mevcut formlar için sayfa tanıma, öznitelik eşleme ve tablo çizgisinden hücre çıkarma mı, yoksa yeni baskılarda referans işaretleri mi?
 2. **İşaret karar kuralı ve inceleme politikası:** Hangi durumların otomatik kabul edileceği, hangilerinin insan incelemesine gideceği.
 
-Açık sorular yanıtlanıp boş şablon incelendikten sonra bu konular için karar issue'su açılabilir.
+Boş şablon artık envanterde belgelendi (PR #10). Kalan açık sorular yanıtlanınca ve pilot sonuçları alınınca bu konular için karar issue'su açılabilir.
