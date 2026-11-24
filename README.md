@@ -4,11 +4,11 @@ Kurumda kullanılan kâğıt anketlerin taranarak okunabilir veriye dönüştür
 
 ## Üzerinde çalıştığımız form
 
-- Üst bölümde ad, soyad ve cinsiyet gibi el yazısıyla doldurulan alanlar var.
-- Ölçek tablosunda her satır bir soru, her seçenek ayrı bir sütun. Örnek seçenekler katılıyorum, kararsızım ve katılmıyorum.
-- Açık uçlu bölümde her sorunun karşısında el yazısıyla doldurulan bir yanıt alanı var.
+- İlk sayfada Bölümü, Programı, Uyruk ve Cinsiyet için el yazısı alanları var.
+- Ölçek tablosu iki sayfaya yayılıyor. Her soru satırında beş seçenek var ve satır yüksekliği soru uzunluğuyla değişiyor.
+- İkinci sayfanın altında beş açık uçlu soru ve her biri için ayrı bir yanıt alanı var.
 
-İlk araştırma aynı form düzeninin kullanıldığı varsayımıyla başlıyor. Form sürümleri ve sayfa düzeni, boş örnek incelendiğinde doğrulanacak.
+Bu yapı paylaşılan boş örnekte gözlendi. Satır sırası ve seçenek başlıkları [form envanterinde](docs/form/README.md) kayıtlı.
 
 ## Nereye yazılır?
 

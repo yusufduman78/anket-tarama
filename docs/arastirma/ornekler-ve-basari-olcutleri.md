@@ -11,27 +11,29 @@ Aynı kâğıt anket üzerinde ölçek işaretlerini, kısa el yazısını ve a�
 
 ## İncelenen kaynaklar ve yöntem
 
-- [Form envanteri](../form/README.md) üç bölümün ilk tarifini veriyor. Boş şablonun sürümü, alan konumları ve sayfa düzeni [#1](https://github.com/yusufduman78/anket-tarama/issues/1) kapsamında doğrulanacak.
+- İki boş sayfada üst bilgiler, beş seçenekli ölçek ve açık uçlu sorular doğrulandı. Baskı varyantları ve tarama koşulları açık. [Form envanteri](../form/README.md)
 - [#2 için açılan PR #5](https://github.com/yusufduman78/anket-tarama/pull/5), ölçek bölümünde silme, taşma, çoklu işaret ve tarama koşulları için aday senaryoları veriyor.
 - OCR-D, metin tanımada karakter ve kelime düzeyindeki düzenleme hatalarını ve ölçüm birimlerini tanımlıyor. Unicode NFC, aynı karakterin kanonik olarak eşdeğer gösterimlerini karşılaştırmak için temel sağlıyor. [OCR-D değerlendirme belgesi](https://ocr-d.de/en/spec/ocrd_eval) · [Unicode UAX #15](https://www.unicode.org/reports/tr15/)
 - Geifman ve El-Yaniv, otomatik karar verilen örneklerin payını ve bu kararlardaki hata oranını birlikte değerlendiren yaklaşımı açıklıyor. Aşağıdaki plan bu iki ölçütü form alanlarına uyarlıyor. [Selective Classification for Deep Neural Networks](https://papers.neurips.cc/paper_files/paper/2017/hash/4a8423d5e91fda00bb7e46540e2b0cf1-Abstract.html)
 
 ## Bulgular ve önerilen değerlendirme planı
 
-Kurumun formu ve tarama koşulları henüz doğrulanmadı. Aşağıdaki örnekler ve ölçütler pilot çalışma için öneridir.
+Pilot önerisi paylaşılan boş forma dayanır. Kurumun üretim tarama koşulları henüz doğrulanmadı.
 
 ### 1. Sentetik örnekler
 
-Paylaşımına izin verilmiş boş şablonu, gerçek katılımcı bilgisi içermeyen metinlerle farklı kişiler elle doldurur. Şablon erişimi beklerken temsili bir form üzerinden yalnızca etiketleme ve değerlendirme akışı denenebilir.
+Paylaşımına izin verilmiş boş şablonu, gerçek katılımcı bilgisi içermeyen metinlerle farklı kişiler elle doldurur. Tam bir sentetik örnek iki sayfada 26 ölçek satırını, 4 üst bilgi alanını ve 5 açık uçlu yanıt alanını kapsar.
 
 | Bölüm | Temel örnekler | Zor örnekler |
 | --- | --- | --- |
-| Ölçek | Her seçenek için tek işaret, tamamen boş ve çoklu işaretli satırlar | Soluk tik veya çarpı, silinmiş ya da üstü çizilmiş işaret, kenara taşma, komşu iki hücre, baskı lekesi |
-| Kısa el yazısı | Sentetik ad ve soyad, Türkçe karakterler, birden fazla sözcük, boş alan | Benzer harfler, bitişik yazı, taşma, düzeltme, tamamen veya kısmen okunaksız metin |
+| Ölçek | Her seçenek için tek işaret, tamamen boş ve çoklu işaretli satırlar | Kısa ve birden fazla satıra yayılan sorularda farklı hücre yükseklikleri, soluk tik veya çarpı, silme, taşma ve baskı lekesi |
+| Kısa el yazısı | Bölümü, Programı, Uyruk ve Cinsiyet için sentetik değerler, Türkçe karakterler, birden fazla sözcük, boş alan | Kısaltmalar, benzer harfler, bitişik yazı, taşma, düzeltme, tamamen veya kısmen okunaksız metin |
 | Açık uçlu | Boş, kısa, tek satırlı ve çok satırlı cevaplar | Uzun cevap, üstü çizilen kelime, satır kayması, komşu cevap alanına taşma, kısmen kırpılmış metin |
-| Sayfa ve tarama | Temiz tam sayfa, şablonda çoklu sayfa varsa tam form ve sayfa sırası | Eğiklik, soluk fotokopi, kırpma, gölge, eksik ya da yinelenen sayfa. Telefon fotoğrafı yalnızca bu kanal değerlendirilecekse ayrı grupta ölçülür. |
+| Sayfa ve tarama | Temiz tam sayfa, iki sayfanın doğru sırada olduğu tam form | Eğiklik, soluk fotokopi, kırpma, gölge, eksik, sırası karışmış ya da yinelenen sayfa. Telefon fotoğrafı yalnızca bu kanal değerlendirilecekse ayrı grupta ölçülür. |
 
 Temiz bir temel taramadan sonra aynı kâğıdın yeniden taranması, tek bir tarama koşulunun etkisini görmeye yarar. Karışık zor örnekler ayrı raporlanır. Kasıtlı olarak zor örneklerin oranı artırılmış bir kümeden kurumun günlük hata oranı çıkarılamaz.
+
+Farklı yükseklikteki ölçek satırlarında işaretin doğru soru ve seçenekle eşleşmesini ayrıca ölç. Birden fazla form düzeni doğrulanırsa sonuçları düzen bazında da raporla. [Form envanteri](../form/README.md)
 
 ### 2. Referans etiketleri
 
@@ -43,7 +45,7 @@ Her örneğe sentetik form kimliği, şablon sürümü, sayfa, soru veya alan ki
 | Kısa veya açık uçlu metin | `okunabilir` ve birebir döküm, `boş`, `kısmen okunabilir`, `okunaksız` veya `görüntü eksik`. Kısmi metnin görülen bölümü ve belirsizlik gerekçesi ayrıca tutulur. |
 | İnceleme kararı | Ekip kuralına göre `otomatik kabul edilebilir` veya `insan incelemesi gerekli`. Örneğin tek seçim kuralı doğrulanırsa çoklu işaret inceleme gerektirir. |
 
-Zor örnekleri iki kişi aday yöntemin çıktısını ve doldurma niyetini görmeden etiketler. Görüş ayrılıkları birlikte değerlendirilir ve çözülemeyenler belirsiz kalır. Kısa alanın içeriği görünür metne dayanır. Örneğin cinsiyet alanı kişinin adına bakılarak doldurulmaz.
+Zor örnekleri iki kişi aday yöntemin çıktısını ve doldurma niyetini görmeden etiketler. Görüş ayrılıkları birlikte değerlendirilir ve çözülemeyenler belirsiz kalır. Kısa alanın referans etiketi yalnızca o alanda görülebilen metne dayanır.
 
 Puanlamada iki metne de Unicode NFC uygulanır. Baştaki ve sondaki boşluklar kaldırılır, satır sonları ve art arda gelen boşluklar bir boşluğa indirilir. Türkçe harfler, büyük-küçük harf ve noktalama korunur. WER için kelimeler boşluktan ayrılır ve noktalama ait olduğu kelimeyle birlikte değerlendirilir. Bu kurallar ham metne yapılan değişiklikler olarak değil, puanlama kuralları olarak sabitlenir. [Unicode UAX #15](https://www.unicode.org/reports/tr15/)
 
@@ -72,7 +74,7 @@ Okuma kalitesini inceleme öncesindeki aday çıktıyla, iş akışını ise `ot
 
 ## Belirsizlikler ve açık sorular
 
-- Boş şablonu kim paylaşabilir? Form tek sürüm mü ve tek seçim kuralı hangi satırlarda geçerli? İptal edilmiş işaret ve üstü çizilmiş yazı kurumda nasıl yorumlanıyor? [Form envanteri issue’su #1](https://github.com/yusufduman78/anket-tarama/issues/1)
+- Aynı formun farklı baskıları veya soru düzenleri var mı? İptal edilmiş işaret ve üstü çizilmiş yazı kurumda nasıl yorumlanıyor? [Form envanteri issue’su #1](https://github.com/yusufduman78/anket-tarama/issues/1)
 - Kurum hangi tarayıcıyı, çözünürlüğü ve dosya türünü kullanıyor? Telefon çekimi ve fotokopi günlük akışta var mı?
 - Sentetik formları kim doldurabilir, kim bağımsız etiketleyebilir? Daha sonra kurum içinde gerçek formla doğrulamaya izin verilirse örneklere kim, hangi ortamda erişebilir?
 - Alan türlerine göre kabul edilebilir yanlış otomatik kabul oranı ve form başına insan incelemesi kapasitesi nedir?
