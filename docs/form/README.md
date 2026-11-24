@@ -61,6 +61,7 @@ Açık uçlu sorular, ikinci sayfada yukarıdan aşağıya şu konuları soruyor
 
 ## Açık noktalar
 
+- Proje sahibi, okuma performansını artırmak için formun görsel yerleşiminde küçük değişiklikler yapılabileceğini bildirdi. Mevcut düzen pilotun başlangıç örneği olarak kayıtlı. [Baskı düzeni önerisi](../arastirma/form-baski-duzeni.md)
 - Bu fotoğraflar tek bir düzeni gösteriyor. Başka baskı veya soru değişikliklerinin satır sırası ve sayfa düzenine etkisi için başka bir boş örnek gerekli.
 - İki sayfanın çift taraflı mı yoksa ayrı kâğıtlarda mı toplandığı ve taramada aynı forma nasıl bağlanacağı doğrulanacak.
 - Kurumun kullandığı işaret türleri, iptal edilmiş işaretlerin yorumu ve gerçek tarama cihazı ile çözünürlük pilot öncesi netleştirilecek.

@@ -71,6 +71,7 @@ Okuma kalitesini inceleme öncesindeki aday çıktıyla, iş akışını ise `ot
 1. Tüm adayları aynı form görüntülerinde ve aynı referanslarla çalıştır. Tam sayfadan başlayan ölçüm ana sonuç olsun. Önceden doğru kırpılmış alanlarla yapılan ölçümü, hizalama ile okuma hatalarını ayırmak için ayrıca raporla.
 2. Eşikleri bir ayar kümesinde seç ve sabit tutulan test kümesinde ölç. Aynı fiziksel formun taramalarını, kırpımlarını ve türevlerini tek kümede tut. Yeni el yazısına genelleme ölçülüyorsa aynı kişinin örneklerini de tek kümeye yerleştir.
 3. Pay ve paydayı alan türü, örnek durumu ve tarama koşuluna göre göster. Bağımsız form ve yazan kişi sayısını ekle. Yalnızca otomatik kabul oranı yüksek diye bir yöntemi başarılı sayma. Bu oranı hata ve inceleme yüküyle beraber değerlendir.
+4. Küçük yerleşim değişiklikleri denenirken mevcut baskı ile aday baskıları aynı form içeriği, tarama koşulları ve sentetik yanıt senaryolarıyla karşılaştır. Form düzeni değişikliğinin etkisini ölçerken okuma yöntemini sabit tut. [Baskı düzeni önerisi](form-baski-duzeni.md)
 
 ## Belirsizlikler ve açık sorular
 
