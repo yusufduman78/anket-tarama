@@ -23,6 +23,8 @@ Pilot önerisi paylaşılan boş forma dayanır. Kurumun üretim tarama koşulla
 
 ### 1. Sentetik örnekler
 
+Sayfalama ve eşleme için ilk programatik girdiler ile beklenen sonuçlar [sentetik pilot örneklerinde](pilot-ornekleri/README.md) tutulur.
+
 Paylaşımına izin verilmiş boş şablonu, gerçek katılımcı bilgisi içermeyen metinlerle farklı kişiler elle doldurur. Tam bir sentetik örnek iki sayfada 26 ölçek satırını, 4 üst bilgi alanını ve 5 açık uçlu yanıt alanını kapsar.
 
 | Bölüm | Temel örnekler | Zor örnekler |

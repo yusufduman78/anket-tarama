@@ -1,0 +1,255 @@
+{
+  "sablon_surumu": "mevcut-2026-11",
+  "kaynak": "Öğrenci Anketi.docx ve #28 sayfalama gözlemi",
+  "isaret_ve_metin_kaynagi": "programatik sentetik veri",
+  "referans_formlar": {
+    "PILOT-A": {
+      "UST_BOLUM": {
+        "durum": "okunabilir",
+        "deger": "Bilişim"
+      },
+      "UST_PROGRAM": {
+        "durum": "okunabilir",
+        "deger": "Yüksek Lisans"
+      },
+      "UST_UYRUK": {
+        "durum": "okunabilir",
+        "deger": "Türkiye"
+      },
+      "UST_CINSIYET": {
+        "durum": "okunabilir",
+        "deger": "Belirtmek istemiyorum"
+      },
+      "OLCEK_01": {
+        "durum": "tek seçim",
+        "deger": "1"
+      },
+      "OLCEK_02": {
+        "durum": "çoklu",
+        "deger": "2;4"
+      },
+      "OLCEK_03": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_04": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_05": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_06": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_07": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_08": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_09": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_10": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_11": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_12": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_13": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_14": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_15": {
+        "durum": "tek seçim",
+        "deger": "3"
+      },
+      "OLCEK_16": {
+        "durum": "tek seçim",
+        "deger": "4"
+      },
+      "OLCEK_17": {
+        "durum": "tek seçim",
+        "deger": "2"
+      },
+      "OLCEK_18": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_19": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_20": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_21": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_22": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_23": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_24": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_25": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_26": {
+        "durum": "tek seçim",
+        "deger": "5"
+      },
+      "ACIK_01": {
+        "durum": "okunabilir",
+        "deger": "Veri Görselleştirme"
+      },
+      "ACIK_02": {
+        "durum": "okunabilir",
+        "deger": "Uygulamalı Veri Bilimi"
+      },
+      "ACIK_03": {
+        "durum": "okunabilir",
+        "deger": "Ders çeşitliliği"
+      },
+      "ACIK_04": {
+        "durum": "okunabilir",
+        "deger": "Ders saatlerinin çakışması"
+      },
+      "ACIK_05": {
+        "durum": "okunabilir",
+        "deger": "Daha fazla proje desteği"
+      }
+    }
+  },
+  "senaryolar": [
+    {
+      "girdi": "temiz.pdf",
+      "girdi_baglami": {
+        "sayfa_gruplamasi": "doğrulanmış"
+      },
+      "referans_sayfa_sirasi": [
+        "PILOT-A/1",
+        "PILOT-A/2"
+      ],
+      "beklenen": {
+        "birlesik_form_sayisi": 1,
+        "referans": "PILOT-A",
+        "incelemeye_gidecek_alanlar": [
+          "OLCEK_02"
+        ]
+      }
+    },
+    {
+      "girdi": "bolunen-satir.pdf",
+      "girdi_baglami": {
+        "sayfa_gruplamasi": "doğrulanmış"
+      },
+      "referans_sayfa_sirasi": [
+        "PILOT-A/1",
+        "PILOT-A/2"
+      ],
+      "beklenen": {
+        "birlesik_form_sayisi": 1,
+        "referans": "PILOT-A",
+        "incelemeye_gidecek_alanlar": [
+          "OLCEK_02"
+        ],
+        "bolunen_alan": "OLCEK_16",
+        "bolunen_alan_kayit_sayisi": 1
+      }
+    },
+    {
+      "girdi": "eksik-sayfa.pdf",
+      "girdi_baglami": {
+        "sayfa_gruplamasi": "doğrulanmış"
+      },
+      "referans_sayfa_sirasi": [
+        "PILOT-A/1"
+      ],
+      "beklenen": {
+        "birlesik_form_sayisi": 1,
+        "referans": "PILOT-A",
+        "incelemeye_gidecek_alanlar": [
+          "OLCEK_02"
+        ],
+        "eksik_sayfa": 2,
+        "görüntü_eksik_alanlar": [
+          "OLCEK_16",
+          "OLCEK_17",
+          "OLCEK_18",
+          "OLCEK_19",
+          "OLCEK_20",
+          "OLCEK_21",
+          "OLCEK_22",
+          "OLCEK_23",
+          "OLCEK_24",
+          "OLCEK_25",
+          "OLCEK_26",
+          "ACIK_01",
+          "ACIK_02",
+          "ACIK_03",
+          "ACIK_04",
+          "ACIK_05"
+        ]
+      }
+    },
+    {
+      "girdi": "ters-sira.pdf",
+      "girdi_baglami": {
+        "sayfa_gruplamasi": "doğrulanmış"
+      },
+      "referans_sayfa_sirasi": [
+        "PILOT-A/2",
+        "PILOT-A/1"
+      ],
+      "beklenen": {
+        "birlesik_form_sayisi": 1,
+        "referans": "PILOT-A",
+        "incelemeye_gidecek_alanlar": [
+          "OLCEK_02"
+        ],
+        "sayfa_sira_hatasi": true
+      }
+    },
+    {
+      "girdi": "belirsiz-eslesme.pdf",
+      "girdi_baglami": {
+        "sayfa_gruplamasi": "doğrulanmamış"
+      },
+      "referans_sayfa_sirasi": [
+        "PILOT-A/1",
+        "PILOT-B/2"
+      ],
+      "beklenen": {
+        "birlesik_form_sayisi": 0,
+        "inceleme_karari": "insan incelemesi gerekli",
+        "inceleme_gerekcesi": "belirsiz_eslesme"
+      }
+    }
+  ]
+}
