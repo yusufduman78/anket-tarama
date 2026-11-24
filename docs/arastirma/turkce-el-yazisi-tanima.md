@@ -7,7 +7,7 @@
 
 ## Araştırma sorusu
 
-Kurumda kullanılan anket formlarındaki Türkçe kısa el yazısı alanları (ad, soyad, cinsiyet) ve açık uçlu el yazısı yanıtlar için hangi tanıma seçenekleri değerlendirilmeli; aylık en fazla 300–500 form (sınav sonrası ~200 formluk toplu okuma) ve giriş seviyesi 4 GB VRAM GPU kısıtı altında bu adaylar hangi ölçütlerle karşılaştırılmalıdır?
+Kurumda kullanılan anket formlarındaki Türkçe kısa el yazısı alanları (**Bölümü**, **Programı**, **Uyruğu**, **Cinsiyeti**) ve açık uçlu el yazısı yanıtlar için hangi tanıma seçenekleri değerlendirilmeli; sınav sonrası yaklaşık **200 form** (aylık ~300 form hacmine tekabül eden tek toplu okuma akışı) ve giriş seviyesi **4 GB VRAM** GPU kısıtı altında bu adaylar hangi ölçütlerle karşılaştırılmalıdır?
 
 ## İncelenen kaynaklar ve yöntem
 
@@ -27,18 +27,20 @@ Bu araştırma yalnızca resmi model/proje belgeleri ve kamuya açık akademik k
 
 ### 1. Çalışma Varsayımları ve İşletim Kısıtları *(Varsayım)*
 
-- **Hacim:** Aylık toplam 300–500 form aşılmayacak; tipik yoğunluk sınav sonrası yaklaşık **200 anketlik toplu okuma** şeklinde gerçekleşecek. Gerçek zamanlı (milisaniyelik) okuma zorunlu değildir; form başına 10–15 saniyelik bir yerel işlem süresi 200 form için yaklaşık 33–50 dakika anlamına gelir ve toplu (batch) çalışma için kabul edilebilir görünmektedir.
+- **Tek toplu okuma akışı ve hacim:** Sınav sonrasında yaklaşık **200 form** toplanıp toplu olarak okunacaktır (aylık toplam ~300 forma tekabül eder; ayrı ikinci bir okuma süreci öngörülmemektedir). Gerçek zamanlı (milisaniyelik) okuma zorunlu değildir; form başına ~10–15 saniyelik yerel işlem süresi 200 form için yaklaşık 33–50 dakika anlamına gelir ve toplu (batch) çalışma için kabul edilebilir görünmektedir.
 - **Hedef donanım (temel varsayım):** Kurum içinde **4 GB VRAM**'e sahip giriş seviyesi bir ekran kartı.
-- **Veri gizliliği (doğrulanmış kural):** Formlar kişisel veri (ad, soyad, cinsiyet ve açık uçlu görüşler) içerdiğinden [AGENTS.md](../../AGENTS.md) ve [CONTRIBUTING.md](../../CONTRIBUTING.md) kuralları ile KVKK gereği gerçek doldurulmuş formlar kurumun yetkilendirdiği ortam dışında işlenmemelidir. Bu nedenle **tamamen yerel (çevrimdışı / on-premise)** çalışan modeller birincil adaydır.
+- **Veri gizliliği (doğrulanmış kural):** Formlarda isim ve soyisim yer almamakla birlikte bölüm, program, uyruk, cinsiyet ve açık uçlu yanıtlar birlikte değerlendirildiğinde dolaylı tanımlayıcı riski ve kurumsal veri gizliliği sürer. [AGENTS.md](../../AGENTS.md) ve [CONTRIBUTING.md](../../CONTRIBUTING.md) kuralları ile KVKK gereği gerçek doldurulmuş formlar kurumun yetkilendirdiği ortam dışında işlenmemelidir. Bu nedenle **tamamen yerel (çevrimdışı / on-premise)** çalışan modeller birincil adaydır.
 - **Form yapısı:** Sabit şablon varsayımı (#1 ile doğrulanacak) sayesinde el yazısı alanlarının önce hizalanıp **bölge bazlı kırpılması (ROI cropping)** ve ölçek tablosunun (#2) el yazısı modeline hiç gönderilmeden ayrı okunması öngörülmektedir.
 
 ### 2. Kısa Alanlar ile Açık Uçlu Yanıtların Ayrımı *(Doğrulanmış mimari gereksinim)*
 
-| Boyut | Kısa Alanlar (Ad, Soyad, Cinsiyet) | Açık Uçlu Yanıtlar (Çok satırlı metin) |
+Formda **isim ve soyisim alanı yoktur**. Kısa alanlar **Bölümü**, **Programı**, **Uyruğu** ve **Cinsiyeti** alanlarından oluşur. Bu yapı, açık uçlu özel isim okumaya göre önemli bir doğrulama avantajı sağlar:
+
+| Boyut | Kısa Alanlar (Bölümü, Programı, Uyruğu, Cinsiyeti) | Açık Uçlu Yanıtlar (Çok satırlı metin) |
 | --- | --- | --- |
-| **Dil bağlamı** | Zayıf veya yok (özel isimler sözlükte bulunmayabilir). | Güçlü (cümle içi Türkçe bağlam ve ek yapısı ipucu verir). |
-| **Ana hata riski** | Dil/VLM modellerinin özel ismi bildiği yakın bir kelimeye dönüştürerek **halüsinasyon** üretmesi; `ı/i`, `İ/I`, `ş/s`, `ç/c`, `ğ/g`, `ö/o`, `ü/u` karışması. | Satır kayması, bitişik/eğik yazıda harf düşmesi veya satır atlama; alan sınırlarının dışına taşma. |
-| **Doğrulama yaklaşımı** | Kapalı küme alanlarda (cinsiyet) kısıtlı sınıf eşleştirme; ad/soyad için düşük güvenli çıktılarda insan doğrulaması (HITL). | Anlam korunumu ve karakter/kelime hata oranı (CER/WER) odaklı değerlendirme; okunaksız kutuların işaretlenmesi. |
+| **Beklenen değer kümesi** | **Cinsiyeti** kapalı küme; **Bölümü**, **Programı** ve **Uyruğu** ise kurumun bilinen bölüm/program listeleri ve standart uyruk adlarıyla sınırlı **yarı-kapalı sözlük** yapısındadır (kısaltma veya yazım varyantları olabilir). | Serbest Türkçe metin; cümle içi dil bağlamı ve ek yapısı güçlüdür. |
+| **Ana hata riski** | Kısaltmalar (ör. "Bilg. Müh."), el yazısı bozulmaları ve `ç, ğ, ı, İ, ö, ş, ü` karışmaları nedeniyle yanlış bölüme/programa eşleşme veya küçük VLM'lerin yakın ama yanlış bir kelime üretmesi. | Satır kayması, bitişik/eğik yazıda harf düşmesi veya satır atlama; alan sınırlarının dışına taşma. |
+| **Doğrulama yaklaşımı** | Ham çıktı sonrası bilinen bölüm/program/uyruk/cinsiyet sözlüğüyle benzerlik eşleştirme (normalizasyon); eşik altında kalan veya kısaltması çözülemeyen alanlarda insan incelemesine (HITL) yönlendirme. | Anlam korunumu ve karakter/kelime hata oranı (CER/WER) odaklı değerlendirme; boş/kısmen okunabilir/okunaksız kutuların işaretlenmesi. |
 
 ### 3. Aday Yaklaşımlar ve 4 GB VRAM Uyumu *(Kaynak bilgisi + mimari çıkarım)*
 
@@ -57,9 +59,9 @@ Bu araştırma yalnızca resmi model/proje belgeleri ve kamuya açık akademik k
 
 - **Temel Senaryo (4 GB VRAM GPU — varsayılan):**
   - OpenCV ile form hizalama ve alan kırpma (CPU) + yalnızca el yazısı kırpımları için yerel **Qwen2.5-VL-3B** veya **Qwen3-VL-2B** (`Q4_K_M` GGUF, `llama.cpp`/Ollama).
-  - Kısa alanlarda (ad, soyad) halüsinasyon riskine karşı düşük güven veya format dışı çıktıları insan onayına düşüren doğrulama akışı.
+  - Kısa alanlarda (**Bölümü**, **Programı**, **Uyruğu**, **Cinsiyeti**) ham VLM çıktısının kurum sözlüğüyle doğrulanması; eşleşmeyen/düşük güvenli çıktılar ile belirsiz açık uçlu yanıtların insan onayına (HITL) yönlendirilmesi.
 - **B Planı — Daha Düşük Donanım (CPU-only veya ≤2 GB VRAM):**
-  - **Seçenek 1:** `llama.cpp` üzerinden tamamen CPU+RAM ile (en az 8–16 GB sistem RAM'i) **Qwen3-VL-2B (Q4_K_M)** çalıştırmak. Hız belirgin düşer (ör. alan başına birkaç saniye–onlarca saniye), ancak sınav sonrası 200 formluk gece/arka plan toplu işleminde (batch) çalışabilir.
+  - **Seçenek 1:** `llama.cpp` üzerinden tamamen CPU+RAM ile (en az 8–16 GB sistem RAM'i) **Qwen3-VL-2B (Q4_K_M)** çalıştırmak. Hız belirgin düşer, ancak sınav sonrası ~200 formluk toplu işlem arka planda (batch) tamamlanabilir.
   - **Seçenek 2:** Çok satırlı açık uçlu alanlar için **PaddleOCR/Surya** ile satır kırpma + Türkçe ince ayarlı **TrOCR** (CPU'da çalışabilir, fakat Türkçe eğitim/fine-tune verisi gerekir).
 - **B Planı — Daha Yüksek Donanım (8–12+ GB VRAM GPU):**
   - **Qwen3-VL-4B** (`Q5_K_M`/`Q8_0`), **Qwen2.5-VL-7B** (`Q4_K_M`), **DeepSeek-OCR** (BF16/Q8_0) veya lisans koşulları uygunsa **Chandra** (kuantize/BF16) ile daha yüksek doğruluk ve daha az kuantizasyon kaybı hedeflenebilir.
@@ -68,18 +70,18 @@ Bu araştırma yalnızca resmi model/proje belgeleri ve kamuya açık akademik k
 
 Aday modeller sentetik Türkçe el yazısı örnekleri (#4) üzerinde aynı donanım ve kırpım koşullarında şu ölçütlerle karşılaştırılmalıdır:
 
-1. **Kısa alanlar (Ad, Soyad, Cinsiyet):**
-   - **Tam Eşleşme Oranı (Exact Match %):** Büyük/küçük harf normalizasyonu sonrası birebir doğruluk.
+1. **Kısa alanlar (Bölümü, Programı, Uyruğu, Cinsiyeti):**
+   - **Tam Metin Eşleşme Oranı (Exact Match %):** Unicode NFC ve temel boşluk normalizasyonu sonrası birebir doğruluk.
+   - **Sözlük Eşleştirme Sonrası Doğruluk (%):** Kurumun bölüm/program/uyruk/cinsiyet listesiyle normalizasyon sonrası doğru sınıf oranı (ve yanlış eşleştirme oranı).
    - **Türkçe Özel Karakter Doğruluğu (%):** `ç, ğ, ı, İ, ö, ş, ü` karakterlerinde hata oranı.
-   - **Halüsinasyon / Yanlış Düzeltme Oranı:** Görselde olmayan karakter ekleme veya özel ismi başka kelimeye çevirme sıklığı.
-   - **Kapalı Küme (Cinsiyet) Doğruluğu:** Doğru sınıf + "belirsiz/boş" ayrımı.
+   - **Boş Alana Metin Yazma (Halüsinasyon) Oranı:** Boş bırakılmış kısa alanlarda modelin değer uydurma sıklığı.
 2. **Açık uçlu yanıtlar:**
-   - **CER (Character Error Rate)** ve **WER (Word Error Rate)**.
-   - **Boş / Okunaksız Alan Tespit Doğruluğu:** Boş kutularda modelin metin uydurmaması (false positive = 0 hedefi).
+   - **CER (Character Error Rate)** ve **WER (Word Error Rate)** (Unicode NFC normalizasyonu ile).
+   - **Boş / Okunaksız Alan Tespit Doğruluğu:** Boş kutularda modelin metin uydurmaması.
 3. **İşletim ve Donanım Ölçütleri:**
    - **Tepe VRAM Kullanımı (GB)** ve OOM (bellek taşması) durumu (4 GB sınırında).
-   - **200 Formluk Toplu İşlem Süresi (dakika):** Kırpma + tüm el yazısı alanlarının uçtan uca okunma süresi.
-   - **İnsan Kontrolüne Düşme Oranı (HITL %):** Operatör müdahalesi gerektiren alan yüzdesi.
+   - **200 Formluk Sınav Sonrası Toplu İşlem Süresi (dakika):** Kırpma + tüm el yazısı alanlarının uçtan uca okunma süresi.
+   - **Otomatik Kabul Kapsamı ve İnsan İncelemesi (HITL) Yükü (%):** Operatör müdahalesi gerektiren alan yüzdesi.
 
 ## Belirsizlikler ve açık sorular
 
@@ -87,8 +89,8 @@ Aşağıdaki noktalar **henüz doğrulanmamış iddialar** ve çözülmesi gerek
 
 1. **Gerçek Türkçe el yazısı doğruluğu doğrulanmadı:** Qwen2.5-VL-3B, Qwen3-VL-2B/4B ve DeepSeek-OCR modellerinin kurum anketlerindeki tipik Türkçe el yazısı (matbaa tarzı ayrık harf mi, bitişik eğik el yazısı mı, kurşun/tükenmez kalem kontrastı nasıl?) üzerindeki gerçek CER/WER değerleri ölçülmemiştir.
 2. **4 GB VRAM üzerinde gerçek hız ve OOM sınırı doğrulanmadı:** Görsel token sayısı kırpılan kutunun çözünürlüğüne bağlı olarak değişir; hedef 4 GB kartın tam modeli (CUDA/Vulkan desteği, bant genişliği) ve gerçek 200 formluk işlem süresi henüz sınanmamıştır.
-3. **Özel isim halüsinasyonu ve boş kutu davranışı doğrulanmadı:** Küçük kuantize VLM'lerin (2B–3B) boş bırakılmış açık uçlu kutularda veya nadir Türkçe ad/soyadlarda ne sıklıkla metin uydurduğu deneysel olarak ölçülmelidir.
-4. **Form alan boyutları ve sayfa düzeni henüz kesinleşmedi (#1):** Açık uçlu yanıtların tek satır mı yoksa çok satırlı/sayfalar arası devam eden kutular mı olduğu, boş form şablonu incelenince netleşecektir.
+3. **Kısaltma ve sözlük eşleştirme davranışı doğrulanmadı:** Öğrencilerin/katılımcıların **Bölümü**, **Programı** ve **Uyruğu** alanlarında ne tür el yazısı kısaltmaları kullandığı ve küçük VLM'lerin bunları ne kadar doğru aktardığı henüz görülmemiştir.
+4. **Form alan boyutları ve sayfa düzeni henüz kesinleşmedi (#1):** Kısa alanların ve açık uçlu yanıtların kutu boyutları (tek satır mı, çok satırlı/sayfalar arası devam eden kutular mı) boş form şablonu incelenince netleşecektir.
 5. **Lisans ve kurumsal uyumluluk:** Aday modellerin (özellikle Chandra ve üçüncü parti ince ayar ağırlıklarının) ticari/kurumsal kullanım lisansları karar öncesi tek tek doğrulanmalıdır.
 
 ## Karara etkisi
@@ -96,4 +98,4 @@ Aşağıdaki noktalar **henüz doğrulanmamış iddialar** ve çözülmesi gerek
 - Bu araştırma notu, el yazısı tanıma motoru seçimi için açılacak **karar kaydına (ADR)** girdi sağlar; şu aşamada herhangi bir model ekip kararı olarak kabul edilmemiştir.
 - **Bağlantılı sonraki adımlar:**
   - `#1` tamamlandığında kırpılacak alanların kesin boyutları ve sayısı netleşerek VRAM/hız kestirimi güncellenmelidir.
-  - `#4` kapsamında sentetik Türkçe el yazısı test örnekleri (ayrık/bitişik yazı, Türkçe özel karakterli ad-soyadlar, boş ve karalanmış kutular) oluşturulmalı; bu nottaki ölçütlerle öncelikli olarak **Qwen2.5-VL-3B (Q4_K_M)**, **Qwen3-VL-2B (Q4_K_M)**, **DeepSeek-OCR (4-bit)** ve referans olarak **PaddleOCR** karşılaştırılmalıdır.
+  - `#4` kapsamında sentetik Türkçe el yazısı test örnekleri (bölüm/program/uyruk/cinsiyet kısaltmaları, Türkçe özel karakterli metinler, boş ve karalanmış kutular) oluşturulmalı; bu nottaki ölçütlerle öncelikli olarak **Qwen2.5-VL-3B (Q4_K_M)**, **Qwen3-VL-2B (Q4_K_M)**, **DeepSeek-OCR (4-bit)** ve referans olarak **PaddleOCR** karşılaştırılmalıdır.
