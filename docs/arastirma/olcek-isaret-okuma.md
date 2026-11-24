@@ -4,7 +4,8 @@
 
 - Issue: #2
 - İlgili: [#1](https://github.com/yusufduman78/anket-tarama/issues/1) form envanteri ([PR #10](https://github.com/yusufduman78/anket-tarama/pull/10)), [#4](https://github.com/yusufduman78/anket-tarama/issues/4) örnekler ve başarı ölçütleri
-- Tarih: 2026-11-24 (form düzeni güncellemesi aynı gün)
+- Hizalama ve hücre bulma kararı: [#20](https://github.com/yusufduman78/anket-tarama/issues/20); sayfa geçişi gözlemi: [#14](https://github.com/yusufduman78/anket-tarama/issues/14), [PR #28](https://github.com/yusufduman78/anket-tarama/pull/28)
+- Tarih: 2026-11-24 (form düzeni ve sayfa geçişi güncellemeleri aynı gün)
 
 İşaretler:
 - **[Kaynak]** kaynaktan aktarılan bilgi.
@@ -16,7 +17,8 @@
 
 **[Gözlem — #1]** Envanter (PR #10) iki boş "Öğrenci Memnuniyet ve Katılım Anketi" sayfasını kaydediyor. Okuma yöntemini doğrudan etkileyen noktalar:
 
-- Ölçek tablosu iki sayfaya yayılıyor. Sayfa 1'de 15, sayfa 2'de 11 olmak üzere 26 soru satırı var. Sayfa 2'de tablonun başlıkları tekrarlanıyor.
+- Ölçek tablosu iki sayfaya yayılıyor. Fotoğraflardaki baskıda sayfa 1'de 15, sayfa 2'de 11 olmak üzere 26 soru satırı var. Sayfa 2'de tablonun başlıkları tekrarlanıyor.
+- **[Gözlem — #14, PR #28]** Formun Word kaynağı LibreOffice ile A4 PDF'e dönüştürüldüğünde tekrar eden başlık sayfa 1'in sonuna kaydı ve 16. soru iki sayfaya bölündü. Bu yüzden 15 + 11 ayrımı yalnızca o baskıya ait; aynı içerik farklı çıktılarda farklı sayfalara dağılabilir.
 - Her satırda soldan sağa beş seçenek var: Kesinlikle katılıyorum, Katılıyorum, Fikrim yok, Katılmıyorum, Kesinlikle katılmıyorum. Bir formda toplam 130 işaret hücresi bulunuyor.
 - Satır yüksekliği soru metninin uzunluğuna göre değişiyor. Seçenek sütunları eşit genişlikte değil; **Fikrim yok** sütunu belirgin biçimde dar.
 - Ölçek soruları numaralandırılmamış. Basılı sayfa numarası veya sürüm kodu görünmüyor.
@@ -57,9 +59,9 @@ Kaynaklar web aramasıyla bulundu. Makaleler ve belgeler doğrudan okundu; yaln�
 
 **[Çıkarım]** Önerilen akışta boş şablon ile tablo çizgilerinin rolleri ayrı:
 
-- **Boş şablon (her sayfa için bir tane):** Taranan sayfanın tipini tanımak, sayfayı şablon düzlemine hizalamak ve beklenen soru düzenini doğrulamak için kullanılır. Beklenen düzen, satır ve sütun sayısıyla soru sırasından oluşur. Şablon hücre sınırları için yalnızca yaklaşık bir arama bölgesi verir.
-- **Tablo çizgileri:** Hizalanmış görüntüde hücre sınırlarını bulmak ve doğrulamak için kullanılır. Bulunan ızgara şablondaki beklenen düzenle uyuşmazsa sayfa insan incelemesine gider. Örneğin satır sayısı eksik ya da fazla çıkabilir.
-- **Sabit şablon koordinatları:** Hizalanmış sayfada hücreleri şablondaki sabit konumlardan almak, pilotta ayrı bir karşılaştırma adayı olarak ölçülür (bkz. 4).
+- **Boş şablon (her sayfa için bir tane):** Taranan sayfanın tipini tanımak, sayfayı şablon düzlemine hizalamak ve beklenen soru düzenini doğrulamak için kullanılır. Beklenen düzen; beş seçenek sütunu, seçenek başlıkları ve formun tamamındaki 26 sorunun sırasıdır. Sayfa başına satır sayısı sabit kabul edilmez (bkz. "Sayfa geçişi ve bölünmüş satırlar"). Şablon hücre sınırları için yalnızca yaklaşık bir arama bölgesi verir.
+- **Tablo çizgileri:** Hizalanmış görüntüde hücre sınırlarını bulmak ve doğrulamak için kullanılır. İki sayfada bulunan satırlar, birleştirilen bölünmüş satırla birlikte 26 soruyu sırasıyla tam karşılamıyorsa form insan incelemesine gider.
+- **Sabit şablon koordinatları:** Hizalanmış sayfada hücreleri şablondaki sabit konumlardan almak, pilotta ayrı bir karşılaştırma adayı olarak ölçülür (bkz. 4). **[Çıkarım]** Bu aday yalnızca şablonla aynı sayfa dağılımında çalışabilir. Sayfa geçişi kaymış çıktılarda yanlış soruya bağlanma beklenir; bu yüzden iki koşulda ayrı ölçülmeli.
 
 | Yaklaşım | Nasıl çalışır | Bu form için durum |
 | --- | --- | --- |
@@ -74,6 +76,12 @@ Kaynaklar web aramasıyla bulundu. Makaleler ve belgeler doğrudan okundu; yaln�
   - **Sıra hatası:** İki sayfa okunabiliyor ve güvenle aynı forma bağlanabiliyorsa, sayfa tipine göre yeniden sıralanır. Sıra hatası ayrıca sayılır ve satırlar normal biçimde okunur.
   - **Eksik veya kırpılmış sayfa:** O sayfanın satırları `görüntü eksik` olarak kaydedilir.
   - **Belirsiz form eşleşmesi:** Sayfaların aynı forma ait olduğu belirsizse form insan incelemesine gider. İki sayfanın taramada aynı forma nasıl bağlanacağı açık bir soru (bkz. açık sorular).
+- **Sayfa geçişi ve bölünmüş satırlar:** **[Çıkarım]** Sayfa sınırı baskıdan baskıya kayabildiği için soru kimliği sayfadaki satır konumundan değil, formun tamamındaki sıradan çıkarılmalı:
+  - Sayfa 1'deki ve sayfa 2'deki ölçek satırları yukarıdan aşağıya tek bir sırada sayılır. İlk satır 1. soru, son satır 26. soru olur.
+  - Altında soru satırı olmayan tekrar eden başlık (ör. sayfa 1'in sonuna kaymış başlık) satır sayılmaz.
+  - Sayfa 1'in son satırı alt kenarda kesiliyor ve sayfa 2 başlıktan sonra bir satır devamıyla başlıyorsa, iki parça aynı soru olarak birleştirilir. Bir seçenek için iki parçadaki hücre bölgeleri birlikte değerlendirilir.
+  - **Doğrulama:** Basılı soru metni basılı metin tanıma ile okunup form envanterindeki soru sırasıyla karşılaştırılabilir. Basılı ve düzenli metin olduğu için el yazısına göre kolay bir iş. Sıra ile metin uyuşmuyorsa veya bölünmüş satırın parçaları güvenle birleştirilemiyorsa ilgili satırlar incelemeye gider.
+  - #4 planındaki beklentiyle uyumlu olarak hiçbir yanıt yanlış soruya bağlanmamalı ya da iki kez kaydedilmemeli. [Sayfa geçişi senaryoları, PR #28](https://github.com/yusufduman78/anket-tarama/pull/28)
 - **Satır ve sütun eşlemesi:** Önerilen akışta hücre sınırları şablondaki sabit piksel konumlarından değil, hizalanmış görüntüdeki tablo çizgilerinden çıkarılır. Sütunlar seçenek başlıklarına, satırlar soru sırasına bağlanmalı. Envanter de bu fotoğraflardaki piksel koordinatlarının örneğe özgü olduğunu belirtiyor.
 
 **[Çıkarım]** Telefon fotoğrafı kabul edilecekse perspektif bozulması, gölge ve bulanıklık eklenir. Bu durumda homografi zorunlu hale gelir ve eşiklemede uyarlamalı yöntem gerekir (bkz. 2). OMRChecker README'si de mobil görüntülerde doğruluğun belirgin şekilde düştüğünü belirtiyor (aşağıdaki "Hazır araçlar" maddesine bakın).
@@ -122,7 +130,8 @@ Her soru satırı için olası sonuçlar aşağıda. Satırdaki hücreler birbir
 2. **Hücre düzeyinde tanı ölçütü:** Hücre düzeyinde duyarlılık ve özgüllük, satır düzeyindeki birincil ölçüte ek tanı amaçlı raporlanır. Bu, sonuçları K1'deki ölçütlerle karşılaştırılabilir kılar.
 3. **Ölçeğe özgü zor örnekler:** Farklı kalemler (tükenmez, kurşun kalem, keçeli) ve işaret türleri (tik, çarpı, karalama, yuvarlak). Çözünürlük farkı (ör. 200 ve 300 dpi) ayrı bir tarama koşulu olarak denenir. Dar **Fikrim yok** sütununa ve çok satırlı uzun sorulara konan işaretler ile komşu sütuna taşan işaretler ayrıca örneklenir.
 4. **Sütun ve satır tipine göre raporlama:** Sonuçlar seçenek sütununa (özellikle dar **Fikrim yok** sütunu) ve satır yüksekliğine (tek satırlık ve çok satırlı sorular) göre ayrıca raporlanır. Sayfa tanıma hataları, düzeltilen sıra hataları, eksik sayfalar ve insan incelemesine giden belirsiz form eşleşmeleri ayrı sayılır. Bir tam form 26 satır ve 130 hücre içerir.
-5. **Karşılaştırılacak yöntemler:** Hücre bulma için iki aday sınanır: hizalanmış sayfada sabit şablon koordinatları ve tablo çizgilerinden hücre çıkarma. İşaret kararı için aynı örneklerde en az sabit eşik, Otsu, uyarlamalı eşik ile iki eşikli karar ve satır içi göreli karar sınanır. Eşikler #4 planındaki gibi ayar kümesinde seçilip sabit test kümesinde ölçülür.
+5. **Sayfa geçişi koşulları:** Sonuçlar fotoğraflardaki 15 + 11 dağılımı (kontrollü başlangıç örneği) ile sayfa geçişi kaymış çıktılar (başlığı kaymış, satırı bölünmüş) için ayrı raporlanır. Her koşulda yanlış soruya bağlanan, iki kez kaydedilen ve incelemeye giden satırlar ayrı sayılır. Dönüştürme uygulaması ve baskı ölçeği her örnek için kaydedilir.
+6. **Karşılaştırılacak yöntemler:** Hücre bulma için iki aday sınanır: hizalanmış sayfada sabit şablon koordinatları ve tablo çizgilerinden hücre çıkarma. İşaret kararı için aynı örneklerde en az sabit eşik, Otsu, uyarlamalı eşik ile iki eşikli karar ve satır içi göreli karar sınanır. Eşikler #4 planındaki gibi ayar kümesinde seçilip sabit test kümesinde ölçülür.
 
 ## Sınırlamalar
 
@@ -139,6 +148,7 @@ Form envanteri (PR #10) seçenek sayısını, sayfa düzenini ve hücre yapısı
 
 - Aynı formun farklı baskıları veya soru düzenleri var mı? (#1)
 - İki sayfa çift taraflı mı, ayrı kâğıtlarda mı? Taramada aynı forma nasıl bağlanacak? (#1)
+- Kurum PDF'yi ve baskıyı hangi uygulama ve ayarlarla alıyor? Dolaşımdaki formlarda sayfa geçişi tek tip mi? (#14)
 - Kurum çoklu ve iptal edilmiş işaretleri nasıl yorumluyor? (#1)
 - Formlar hangi cihazla ve çözünürlükle taranacak? Telefon fotoğrafı kabul edilecek mi? (#4)
 - İnsan incelemesi için kabul edilebilir iş yükü ne? Bu oran eşik seçimini belirler. (#4)
