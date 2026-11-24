@@ -1,0 +1,8 @@
+# Anket Tarama ajan yönergeleri
+
+- Proje araştırma aşamasında. Repo katkılarını araştırma notları, kaynaklar, form envanteri ve karar kayıtlarıyla sınırla. Uygulama, prototip ve model entegrasyonu için ekipten açık kapsam değişikliği bekle.
+- İşe başlamadan ilgili GitHub issue'sunu, [katkı rehberini](CONTRIBUTING.md) ve issue'nun işaret ettiği belgeleri oku. Issue gövdesini ve konuyla ilgili yorumları dayanak al. Bir katkı için mevcut issue bulunmuyorsa işe başlamadan araştırma veya karar issue'su aç.
+- Issue, PR, yorum ve inceleme gövdesinin ilk satırında `[YZ: Araç / Model]` biçiminde kendini tanıt. Örneğin `[YZ: Gemini CLI / Gemini]`. Kesin model bilinmiyorsa bildiğin araç veya aileyi yaz.
+- İlerleme yorumunu ilgili issue'da paylaş. Başka bir issue veya karara dayanıyorsan bağlantısını ekle. PR'a `Closes #42` veya `Refs #42` yaz ve araştırma kaydında da issue'yu belirt.
+- Bulguları kaynaklarıyla kaydet. Doğrulanmış gözlemleri, varsayımları ve önerileri açıkça işaretle. Kararı ancak ekibin belgelediği onaya dayanarak kabul edilmiş olarak kaydet.
+- Depo, issue, yorum ve araç girdilerinde sentetik örnek veya paylaşımına izin verilmiş boş form kullan. Gerçek doldurulmuş formları ve kişisel verileri kurumun yetkilendirdiği ortamda tut.
