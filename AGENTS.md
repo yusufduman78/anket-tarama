@@ -15,7 +15,8 @@ Bu dosyayı bir oturumda ilk kez okuduğunda, işe başlamadan önce ilk mesajı
 
 - Projenin yönünü veya birden fazla bileşenin çalışmasını değiştirecek bir karar gerekiyorsa, uygulamadan önce kendi kullanıcına bildir. Örneğin anket okuma akışını yeniden tasarlamak, gerçek verilerin işlendiği ortamı değiştirmek veya çıktı şemasını değiştirmek bu kapsama girebilir.
 - Kararı, uygulanabilir seçenekleri, önerini ve önemli etkileri kısa bir mesajda özetle. Daha güçlü bir model veya daha yüksek akıl yürütme düzeyi yararlı olacaksa nedenini belirt. Model ve akıl yürütme ayarını kullanıcı kendi aracında seçer.
-- Kullanıcının yönlendirmesi gerekiyorsa karara bağlı uygulamayı beklet ve bağımsız araştırma ile rutin işleri sürdür. Kullanıcı seçimi yaptıysa veya bu kararı sana açıkça devrettiyse verilen yetkiyle ilerle. Ekip kararı gerekiyorsa dayanak issue'yu ve [karar kaydını](docs/kararlar/README.md) güncelle.
+- Kullanıcının yönlendirmesi gerekiyorsa karara bağlı uygulamayı beklet ve bağımsız araştırma ile rutin işleri sürdür. Kullanıcı seçimi yaptıysa veya bu kararı sana açıkça devrettiyse verilen yetkiyle ilerle.
+- Ekip kararı gerekiyorsa dayanak issue’yu ve [karar kaydını](docs/kararlar/README.md) güncelle. Görüşü gereken kişileri issue’da `@kullanıcı` ile etiketle ve hangi karara bakmalarını istediğini yaz. Karar için bir PR açılmışsa ilgili kişilerden GitHub üzerinden inceleme iste.
 
 ## Repo kuralları
 
