@@ -30,11 +30,23 @@ Paylaşımına izin verilmiş boş şablonu, gerçek katılımcı bilgisi içerm
 | Ölçek | Her seçenek için tek işaret, tamamen boş ve çoklu işaretli satırlar | Kısa ve birden fazla satıra yayılan sorularda farklı hücre yükseklikleri, soluk tik veya çarpı, silme, taşma ve baskı lekesi |
 | Kısa el yazısı | Bölümü, Programı, Uyruk ve Cinsiyet için sentetik değerler, Türkçe karakterler, birden fazla sözcük, boş alan | Kısaltmalar, benzer harfler, bitişik yazı, taşma, düzeltme, tamamen veya kısmen okunaksız metin |
 | Açık uçlu | Boş, kısa, tek satırlı ve çok satırlı cevaplar | Uzun cevap, üstü çizilen kelime, satır kayması, komşu cevap alanına taşma, kısmen kırpılmış metin |
-| Sayfa ve tarama | Temiz tam sayfa, iki sayfanın doğru sırada olduğu tam form | Eğiklik, soluk fotokopi, kırpma, gölge, eksik, sırası karışmış ya da yinelenen sayfa. Telefon fotoğrafı yalnızca bu kanal değerlendirilecekse ayrı grupta ölçülür. |
+| Sayfa ve tarama | Fotoğraflardaki sayfa dağılımı ve doğru sırada tam form | PDF dönüşümünde yer değiştiren başlık veya bölünen satır; baskı ölçeği kayması, eğiklik, soluk fotokopi, kırpma, gölge, eksik, sırası karışmış ya da yinelenen sayfa. Telefon fotoğrafı yalnızca bu kanal değerlendirilecekse ayrı grupta ölçülür. |
 
 Temiz bir temel taramadan sonra aynı kâğıdın yeniden taranması, tek bir tarama koşulunun etkisini görmeye yarar. Karışık zor örnekler ayrı raporlanır. Kasıtlı olarak zor örneklerin oranı artırılmış bir kümeden kurumun günlük hata oranı çıkarılamaz.
 
 Farklı yükseklikteki ölçek satırlarında işaretin doğru soru ve seçenekle eşleşmesini ayrıca ölç. Birden fazla form düzeni doğrulanırsa sonuçları düzen bazında da raporla. [Form envanteri](../form/README.md)
+
+#### Sayfa geçişi senaryoları
+
+Aynı form içeriğini, fotoğraflardaki sayfa dağılımında ve Word–PDF dönüşümüyle oluşan farklı dağılımlarda karşılaştır. Dönüştürme aracı ve baskı ölçeğini her örnek için kaydet. Soru sırası ve yanıt kimliği aynı kalırken soru, başlık veya hücre sınırı başka bir sayfaya taşınabilir. 16. sorunun ikiye bölündüğü gözlenen çıktı ilk senaryodur. [Word kaynağı ve sayfalama gözlemi](../form/README.md#düzenlenebilir-kaynak-ve-sayfalama)
+
+| Durum | Beklenen sonuç |
+| --- | --- |
+| Başlık veya tam bir soru satırı komşu sayfaya taşınmış | Görünen soru metni, soru sırası ve seçenek başlıkları üzerinden doğru soru ve seçenek eşleşir. |
+| Tek soru satırı iki sayfaya bölünmüş, iki parça da okunuyor | İki parçanın aynı form ve soruya ait olduğu güvenle belirlenirse tek yanıt kaydedilir. Eşleşme belirsizse vaka incelemeye gider. |
+| Sayfa veya gerekli alan kırpılmış ya da eksik | İlgili alan `görüntü eksik` olarak kaydedilir. |
+
+Her varyasyonda yanlış soruya bağlanan, iki kez kaydedilen ve incelemeye giden yanıtları ayrı say. Sayfaların aynı forma ait olduğunu doğrulama seçenekleri ayrı araştırılıyor. [Sayfa eşleme #15](https://github.com/yusufduman78/anket-tarama/issues/15) · [Hizalama ve hücre bulma #20](https://github.com/yusufduman78/anket-tarama/issues/20)
 
 ### 2. Referans etiketleri
 
