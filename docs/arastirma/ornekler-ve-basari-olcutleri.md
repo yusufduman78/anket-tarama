@@ -12,6 +12,7 @@ Aynı kâğıt anket üzerinde ölçek işaretlerini, kısa el yazısını ve a�
 ## İncelenen kaynaklar ve yöntem
 
 - İki boş sayfada üst bilgiler, beş seçenekli ölçek ve açık uçlu sorular doğrulandı. Baskı varyantları ve tarama koşulları açık. [Form envanteri](../form/README.md)
+- Doğrulanan kurum bilgileri, ekip varsayımları ve pilotu etkileyen açık sorular ayrı bir notta tutuluyor. [Pilot öncesi kurum bilgileri](kurum-bilgileri.md)
 - [#2 için açılan PR #5](https://github.com/yusufduman78/anket-tarama/pull/5), ölçek bölümünde silme, taşma, çoklu işaret ve tarama koşulları için aday senaryoları veriyor.
 - OCR-D, metin tanımada karakter ve kelime düzeyindeki düzenleme hatalarını ve ölçüm birimlerini tanımlıyor. Unicode NFC, aynı karakterin kanonik olarak eşdeğer gösterimlerini karşılaştırmak için temel sağlıyor. [OCR-D değerlendirme belgesi](https://ocr-d.de/en/spec/ocrd_eval) · [Unicode UAX #15](https://www.unicode.org/reports/tr15/)
 - Geifman ve El-Yaniv, otomatik karar verilen örneklerin payını ve bu kararlardaki hata oranını birlikte değerlendiren yaklaşımı açıklıyor. Aşağıdaki plan bu iki ölçütü form alanlarına uyarlıyor. [Selective Classification for Deep Neural Networks](https://papers.neurips.cc/paper_files/paper/2017/hash/4a8423d5e91fda00bb7e46540e2b0cf1-Abstract.html)

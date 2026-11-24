@@ -27,4 +27,4 @@ Basılı çizgi ve etiketleri işaret bölgesinden uzak tutma önerisi, optik i�
 
 Önce aynı okuma yöntemi ve tarama koşullarıyla baskı düzenlerini karşılaştır. Sonra model adaylarını aynı baskı ve örnek kümesi üzerinde karşılaştır. Doğru soru ve seçenek eşleşmesini, otomatik kabul hatasını, insan incelemesi yükünü, el yazısı doğruluğunu ve sayfa eşleme hatalarını ayrı raporla. Baskı süresi, sayfa sayısı ve doldurma kolaylığını da kaydet. [Ortak değerlendirme planı](ornekler-ve-basari-olcutleri.md)
 
-Pilot başlamadan kaynak form dosyasını, kullanılabilir baskı kenar boşluklarını ve sayfaların tek ya da çift taraflı basımını doğrula. Baskı seçimini pilot sonuçları ve kurumun basım süreci üzerinden #16’da kayda al.
+Pilot başlamadan kaynak form dosyasını, kullanılabilir baskı kenar boşluklarını ve sayfaların tek ya da çift taraflı basımını doğrula. Baskı seçimini pilot sonuçları ve kurumun basım süreci üzerinden #16’da kayda al. [Pilot öncesi kurum bilgileri](kurum-bilgileri.md)
