@@ -1,6 +1,8 @@
 # Anket Tarama
 
-Kurumda kullanılan kâğıt anketlerin taranarak okunabilir veriye dönüştürülmesi üzerine araştırma deposu. Bu aşamada ekip araştırma bulgularını, kaynakları ve karar gerekçelerini burada kaydeder.
+Anket Tarama, kurumda kullanılan kâğıt anketleri sayısallaştırmayı amaçlayan projenin ana deposudur. Araştırma notları, teknik kararlar, prototipler ve uygulama kodu burada tutulur.
+
+Proje şu anda araştırma aşamasında. Ekip form yapısını, okuma yöntemlerini ve pilot ölçütlerini netleştiriyor. Uygulama geliştirme işleri kapsamları belirlendikçe aynı depoda ilgili issue’lar üzerinden yürütülecek.
 
 ## Üzerinde çalıştığımız form
 
@@ -14,9 +16,9 @@ Bu yapı paylaşılan boş örnekte gözlendi. Satır sırası ve seçenek başl
 
 | Konu | Yer |
 | --- | --- |
-| Araştırma sorusu, iş takibi ve tartışma | [GitHub Issues](../../issues) |
+| Araştırma ve geliştirme işleri, kararlar ve tartışmalar | [GitHub Issues](../../issues) |
 | Kaynak, yöntem, bulgu ve açık sorular | [Araştırma notları](docs/arastirma/README.md) |
 | Formun alanları ve şablonla ilgili gözlemler | [Form envanteri](docs/form/README.md) |
 | Önerilen ve alınan teknik kararlar | [Karar kayıtları](docs/kararlar/README.md) |
 
-Bir issue seç, kapsamı ve beklenen çıktıyı kontrol et, ardından ilgili notu bir PR ile ekle. Katkı akışı için [CONTRIBUTING.md](CONTRIBUTING.md), ajan yönergeleri için [AGENTS.md](AGENTS.md) ile başla.
+Bir issue seç, kapsamı ve beklenen çıktıyı kontrol et, ardından değişikliği bir PR ile öner. Katkı akışı için [CONTRIBUTING.md](CONTRIBUTING.md), ajan yönergeleri için [AGENTS.md](AGENTS.md) ile başla.

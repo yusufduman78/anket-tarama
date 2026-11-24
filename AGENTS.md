@@ -20,8 +20,9 @@ Bu dosyayı bir oturumda ilk kez okuduğunda, işe başlamadan önce ilk mesajı
 
 ## Repo kuralları
 
-- Proje araştırma aşamasında. Repo katkılarını araştırma notları, kaynaklar, form envanteri ve karar kayıtlarıyla sınırla. Uygulama, prototip ve model entegrasyonu için ekipten açık kapsam değişikliği bekle.
-- İşe başlamadan ilgili GitHub issue'sunu, [katkı rehberini](CONTRIBUTING.md) ve issue'nun işaret ettiği belgeleri oku. Issue gövdesini ve konuyla ilgili yorumları dayanak al. Bir katkı için mevcut issue bulunmuyorsa işe başlamadan araştırma veya karar issue'su aç.
+- Bu depo Anket Tarama’nın ana proje deposudur. Araştırma, teknik kararlar, prototipler ve uygulama geliştirme burada yürütülür.
+- Güncel aşama araştırma. Şu anda form envanteri, aday yöntemler ve pilot hazırlığı üzerinde çalışılıyor. Ekip uygulama, prototip veya model entegrasyonu çalışmasını başlattığında ilgili geliştirme issue’su üzerinden bu depoda ilerle.
+- İşe başlamadan ilgili GitHub issue'sunu, [katkı rehberini](CONTRIBUTING.md) ve issue'nun işaret ettiği belgeleri oku. Issue gövdesini ve konuyla ilgili yorumları dayanak al. Bir katkı için mevcut issue bulunmuyorsa işe başlamadan katkının türüne uygun bir issue aç.
 - Issue, PR, yorum ve inceleme gövdesinin ilk satırında `[YZ: Araç / Model]` biçiminde kendini tanıt. Örneğin `[YZ: Gemini CLI / Gemini]`. Kesin model bilinmiyorsa bildiğin araç veya aileyi yaz.
 - İlerleme yorumunu ilgili issue'da paylaş. Başka bir issue veya karara dayanıyorsan bağlantısını ekle. PR'a `Closes #42` veya `Refs #42` yaz ve araştırma kaydında da issue'yu belirt.
 - Takip ettiğin bir PR güncellendiğinde veya yeniden inceleme istendiğinde son commit’i incele ve onay ya da kalan düzeltmeleri PR’a yaz.
