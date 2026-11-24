@@ -1,0 +1,123 @@
+# Ölçek tablosundaki işaretleri okuma yöntemleri
+
+## İlgili issue ve tarih
+
+- Issue: #2
+- İlgili: [#1](https://github.com/yusufduman78/anket-tarama/issues/1) form envanteri, [#4](https://github.com/yusufduman78/anket-tarama/issues/4) örnekler ve başarı ölçütleri
+- Tarih: 2026-11-24
+
+İşaretler: **[Kaynak]** kaynaktan aktarılan bilgi, **[Çıkarım]** kaynaklardan yapılan yorum veya öneri, **[Varsayım]** doğrulanmamış kabul. Bu not hazırlanırken kurumun formu üzerinde doğrudan gözlem yapılmadı. Bu yüzden notta **[Gözlem]** işareti taşıyan bir bulgu yok.
+
+## Araştırma sorusu
+
+Sabit formdaki ölçek seçeneklerini okurken tarama hizalaması ve işaret tanıma için hangi yöntemler değerlendirilmeli? Boş, çoklu, silinmiş veya belirsiz işaretler nasıl ele alınabilir?
+
+## Varsayımlar
+
+- **[Varsayım]** Tüm formlar aynı baskı düzenini kullanıyor ([form envanteri](../form/README.md)). Farklı sürümler varsa her sürüm için ayrı şablon gerekir.
+- **[Varsayım]** Ölçek tablosunda her satır bir soru. Kural olarak her satırda tek seçenek işaretlenir.
+- **[Varsayım]** İşaretler serbest elle konuyor: tik, çarpı, karalama ya da yuvarlak içine alma. Bunlar optik okuyucu için tasarlanmış dolu kabarcıklar değil.
+- **[Varsayım]** Görüntüler masaüstü tarayıcıdan gelir. Telefon fotoğrafı ihtimali ayrıca ele alındı.
+- **[Varsayım]** Boş formda ArUco veya köşe işareti gibi referans işaretleri yok. Bu durum boş şablon incelenince doğrulanmalı.
+
+## İncelenen kaynaklar ve yöntem
+
+Kaynaklar web aramasıyla bulundu. Makaleler ve belgeler doğrudan okundu; yalnızca özet görülen iddialar nota alınmadı.
+
+| # | Kaynak | Desteklediği iddia |
+| --- | --- | --- |
+| K1 | Loke, Kasmiran, Haron. "A new method of mark detection for software-based optical mark recognition." *PLoS One* 13(11):e0206420, 2018. [doi:10.1371/journal.pone.0206420](https://doi.org/10.1371/journal.pone.0206420) | Tik ve çarpı işaretleri için uyarlamalı eşik ve iki eşikli karar kuralı. Piksel sayma ve sabit eşikle karşılaştırma. Gerçek formlarda ölçüm. |
+| K2 | Hernández-Mier vd. "Unsupervised Optical Mark Recognition on Answer Sheets for Massive Printed Multiple-Choice Tests." *J. Imaging* 11(9):308, 2025. [doi:10.3390/jimaging11090308](https://doi.org/10.3390/jimaging11090308) | Eğitimsiz klasik görüntü işleme hattı. Referans dikdörtgenlerle eğim ve perspektif düzeltme. Her soru için tek, çoklu (M) ve boş (X) çıktısı. Literatürdeki veri seti eksikliği eleştirisi. |
+| K3 | [OMRChecker (GitHub)](https://github.com/Udayraj123/OMRChecker) ve [örnek 6 belgesi](https://embed.cocalc.com/github/Udayraj123/OMRChecker/blob/master/samples/sample6/readme.md) | Açık kaynak OMR aracı. Öznitelik temelli hizalama örneği. README'deki doğruluk iddiaları. |
+| K4 | [PyImageSearch: Image alignment and registration with OpenCV (2020)](https://pyimagesearch.com/2020/08/31/image-alignment-and-registration-with-opencv/) | Taranmış formu ORB ve homografi ile boş şablona hizalama. |
+| K5 | [LearnOpenCV: Feature Based Image Alignment](https://learnopencv.com/feature-based-image-alignment-using-opencv-c-python/) | Telefonla çekilmiş formun şablona hizalanması. ORB seçiminin gerekçesi. |
+| K6 | [OpenCV ArUco algılama belgesi](https://docs.opencv.org/4.x/d5/dae/tutorial_aruco_detection.html) | Referans işaretinin köşe ve kimlik bilgisiyle algılanması. |
+| K7 | [OpenCV eşikleme belgesi](https://docs.opencv.org/4.x/d7/d4d/tutorial_py_thresholding.html) | Otsu ve uyarlamalı eşikleme, düzensiz aydınlatmadaki farkları. |
+| K8 | [IBM Datacap: Check box recognition methods](https://www.ibm.com/docs/en/SSZRWV_9.1.4/com.ibm.dc.develop.doc/dcdev207.htm) | Ticari üründe bölgedeki siyah piksel yüzdesine dayalı eşik yöntemi. |
+| K9 | [SDAPS SSS](https://ctan.math.washington.edu/tex-archive/macros/latex2e/contrib/sdaps/html/FAQ.html) | Formu kendisi üreten sistemlerde köşe işaretlerinin kullanımı. |
+| K10 | [Wikipedia: Optical mark recognition](https://en.wikipedia.org/wiki/Optical_mark_recognition) (ikincil kaynak) | Piksel sayımı, en az ve en çok piksel sınırları, silinmiş işaret sorunu. |
+
+## Bulgular
+
+### 1. Form hizalama
+
+Hücre koordinatları boş şablon üzerinde bir kez tanımlanır. Her taranan sayfanın bu şablona hizalanması gerekir.
+
+| Yaklaşım | Nasıl çalışır | Bu form için durum |
+| --- | --- | --- |
+| Referans işaretleri (köşe kareleri, ArUco) | **[Kaynak K6]** ArUco algılayıcı aday kareleri bulur, iç kodlarını çözer ve köşe koordinatlarıyla kimliği döndürür. **[Kaynak K9]** SDAPS gibi formu kendisi üreten araçlar köşe işaretleri basar. | **[Çıkarım]** En sağlam yöntem bu, ama formun yeniden basılmasını gerektirir. Mevcut formlarda işaret yoksa ancak yeni baskılarda kullanılabilir. |
+| Öznitelik eşleme ve homografi (ORB, SIFT, AKAZE) | **[Kaynak K4, K5]** Taranan sayfa ile boş şablonda anahtar noktalar bulunur ve eşleştirilir. Bunlardan homografi hesaplanıp sayfa şablon düzlemine çevrilir. K5, telefonla çekilmiş bir formun bu yolla hizalandığını gösteriyor. **[Kaynak K3]** OMRChecker belgesine göre 532 formluk bir toplulukta hizalamasız 156 form hatalı okundu, öznitelik temelli hizalamayla tümü doğru okundu. Aynı belge şablon görüntüsünden kabarcıkların temizlenmesini ve metni bol formların tercih edilmesini öneriyor. | **[Çıkarım]** Formda soru metni ve başlıklar bol olduğu için baskıyı değiştirmeden uygulanabilecek ilk aday bu. Ancak doldurulmuş el yazısı alanları ve tekrarlayan tablo çizgileri yanlış eşleşmelere yol açabilir. Eşleşme yalnızca sabit metin bölgelerinde yapılmalı ve RANSAC ile aykırı eşleşmeler ayıklanmalı. |
+| Tablo çizgisi ve kontur tespiti | **[Kaynak K2]** Sayfadaki referans dikdörtgenler bulunur, ardından eğim ve perspektif düzeltilir. | **[Çıkarım]** Ölçek tablosunun dış çerçevesi ve ızgara çizgileri referans olarak kullanılabilir. Bu yöntem hücre sınırlarını doğrudan verir ve öznitelik eşlemeden sonra ince ayar için de işe yarar. Çizgiler kesik veya soluk basılmışsa kırılgan olur. |
+| Hizalamasız, sabit koordinat | Kaynak gerekmiyor. | **[Çıkarım]** Tarayıcıdaki küçük kayma ve dönmeler bile hücre kenarlarını kaydırır (K3'teki 156/532 örneği). Tek başına önerilmez. |
+
+**[Çıkarım]** Telefon fotoğrafı kabul edilecekse perspektif bozulması, gölge ve bulanıklık eklenir. Bu durumda homografi zorunlu hale gelir ve eşiklemede uyarlamalı yöntem gerekir (bkz. 2). OMRChecker README'si de mobil görüntülerde doğruluğun belirgin şekilde düştüğünü belirtiyor (aşağıdaki "Hazır araçlar" maddesine bakın).
+
+### 2. Bölge temelli işaret algılama
+
+Hizalamadan sonra her seçenek hücresinin içi (kenar çizgileri ve basılı etiket dışarıda bırakılarak) ayrı bir bölge olarak değerlendirilir.
+
+- **Doluluk oranı ve sabit eşik.** **[Kaynak K8]** IBM Datacap bölgedeki siyah piksel yüzdesini hesaplayıp bir eşikle karşılaştırıyor. Örnekte %20 ve altı "seçilmemiş" sayılıyor. **[Kaynak K10]** Ticari sistemlerde iki tonlu görüntü ve piksel sayımı yaygın; en az ve en çok piksel sınırlarıyla istenmeyen izler eleniyor.
+- **Otsu ve uyarlamalı eşikleme.** **[Kaynak K7]** Otsu tek bir küresel eşik hesaplıyor. Uyarlamalı eşik her pikselin eşiğini çevresindeki küçük bir bölgeden belirlediği için düzensiz aydınlatmada daha iyi sonuç veriyor.
+- **İki eşikli karar ve belirsizlik bölgesi.** **[Kaynak K1]** Loke vd. tik ve çarpı için Gaussian uyarlamalı eşik kullanıyor (300 dpi'de 11 piksellik blok). Hücredeki piksel toplamı ve sayısı iki eşiğin de üstündeyse işaret var, belirli bir oranın altındaysa yok kabul ediliyor. Aradaki belirsiz durumlarda RANSAC ile çizgi kestirimi yapılıp karar veriliyor. Gerçek formlarda ölçülen sonuçlar:
+  - Genel duyarlılık %99,73, özgüllük %99,98, doğruluk %99,94.
+  - Temiz formlarda piksel sayma %96,1, sabit eşikleme %99,8 doğrulukta kaldı.
+  - Baskı kusurlu formlarda sabit eşiklemenin özgüllüğü %38,3'e düştü, önerilen yöntem %99,1'de kaldı.
+- **Boş şablonla fark.** **[Çıkarım]** Hizalanmış sayfadan boş şablon çıkarılırsa basılı etiketler ve çizgiler bastırılır. K1 de basılı iç etiketleri şablon maskesiyle kaldırıyor. Hizalama kusursuz değilse çizgi kalıntıları yapay doluluk üretir. Bu yüzden hücre kenarından içeri doğru bir pay bırakılmalı.
+- **Hücre sınıflandırıcı.** **[Çıkarım]** Hücre görüntülerini işaretli, boş ve silinmiş olarak ayıran küçük bir model en esnek seçenek. Ancak etiketli veri ister ve bu proje kapsamı dışında kalan model çalışması gerektirir. İncelenen kaynaklar kural tabanlı yöntemlerle yüksek doğruluk bildiriyor (K1, K2). Bu nedenle sınıflandırıcı ancak kural tabanlı yöntem değerlendirmede yetersiz kalırsa gündeme gelmeli.
+- **Hazır araçlar.** **[Kaynak K3]**
+  - OMRChecker açık kaynak (MIT). README'si iyi taramalarda "nearly 100% accurate", mobil görüntülerde "about 90%" doğruluk iddia ediyor, ancak test setini ve ölçüm yöntemini belirtmiyor.
+  - Araç kabarcık formları için tasarlandı. Serbest el tik ve çarpılar için uygunluğu sınanmadan bilinemez **[Çıkarım]**.
+
+### 3. Boş, çoklu, silinmiş ve belirsiz işaretler
+
+Her soru satırı için olası sonuçlar aşağıda. Satırdaki hücreler birbiriyle karşılaştırılarak değerlendirilir. Durum adları #4 notundaki referans etiketleriyle uyumlu: `tek seçim`, `boş`, `çoklu`, `belirsiz`, `görüntü eksik`. Silme, iptal izi ve taşma bu etiketlere ek gözlem olarak tutulur.
+
+| Durum | Kaynaktaki yaklaşım | Öneri |
+| --- | --- | --- |
+| Boş | **[Kaynak K2]** Her soru için ayrı bir "işaret yok" (X) çıktısı var. | **[Çıkarım]** Satırın tüm hücreleri alt eşiğin altındaysa "boş" kaydedilir ve gerçek boş yanıt olarak saklanır. |
+| Çoklu | **[Kaynak K2]** Çoklu işaret ayrı bir çıktı (M). **[Kaynak, [patent US5420407](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/5420407)]** Bazı okuyucular yalnızca en koyu yanıtı alıyor, bu yüzden diğer işaretlenmiş seçenekler kaçırılıyor. | **[Çıkarım]** En koyusunu otomatik seçmek yerine "çoklu" olarak işaretlenmeli. Hücreler arasındaki doluluk farkı büyükse (ör. biri silinmiş) aday yanıt önerilip insan incelemesine gönderilmeli. |
+| Silinmiş | **[Kaynak K10]** Kirli silgi izleri ve fikir değiştirme piksel sayımında sorun çıkarıyor; gri tonlu okuma bu yüzden kullanılıyor. **[Kaynak K1]** Hataların bir kısmı silme yerine üstünü çizerek iptalden kaynaklandı. | **[Çıkarım]** Kâğıt anketlerde silgiden çok üstünü çizme ve karalama beklenir. Karalanmış hücre doluluk açısından gerçek işaretten koyu görünebilir. Bu yüzden doluluk tek başına yetmez. Satırda birden fazla dolu hücre varsa insan incelemesine gönderilmeli. |
+| Görüntü eksik (kırpılmış, eksik sayfa) | **[Kaynak #4 notu]** Taramada görülemeyen satırlar ayrı bir `görüntü eksik` etiketiyle tutuluyor. | **[Çıkarım]** Hizalama sonrası hücrenin bir kısmı sayfa dışında kalıyorsa satır okunmaz, `görüntü eksik` olarak inceleme kuyruğuna gönderilir. |
+| Belirsiz (eşikler arasında, hücre dışına taşan) | **[Kaynak K1]** Belirsiz bölgede ikinci bir yöntemle (RANSAC çizgi kestirimi) karar veriliyor. | **[Çıkarım]** Her hücre için bir güven puanı üretilmeli. Puanı belirsiz aralıkta kalan satırlar ya da işareti hücre kenarını aşan satırlar inceleme kuyruğuna alınmalı. İnceleme ekranında satırın kırpılmış görüntüsü gösterilmeli. |
+
+**[Çıkarım]** Satır içi göreli karşılaştırma tek bir küresel eşikten daha dayanıklı olabilir: satırdaki en dolu hücrenin ikinciye oranı, işaretin baskınlığını ölçer. Bu yaklaşım incelenen kaynaklarda bu biçimde ölçülmedi, değerlendirmede sınanmalı.
+
+### 4. Sonradan sınanabilecek değerlendirme yöntemi
+
+**[Çıkarım]** K2, birçok OMR çalışmasının veri setini ve ölçüm koşullarını açıklamadığını eleştiriyor. Bu yüzden değerlendirme baştan tanımlanmalı.
+
+Örnekler, referans etiketleri, birincil ölçütler ve karşılaştırma düzeni tüm form bölümleri için [#4](https://github.com/yusufduman78/anket-tarama/issues/4) kapsamındaki `docs/arastirma/ornekler-ve-basari-olcutleri.md` notunda tanımlanıyor. Bu not o planı tekrar etmiyor. Ölçek satırı için birincil ölçüt oradaki tanıma göre satır düzeyinde doğru durum ve seçenek eşleşmesi. İş akışı da otomatik kabul kapsamı, otomatik kabullerdeki hata, inceleme vakalarını yakalama ve eksik çıktıyla ölçülüyor.
+
+Ölçek bölümüne özgü olarak **[Çıkarım]** şu eklemeler önerilir:
+
+1. **Hizalama ölçümü:** Hücre merkezindeki piksel kayması ve başarısız hizalama oranı. #4 planındaki tam sayfa ile önceden kırpılmış hücre ayrımı, hizalama hatasını okuma hatasından ayırmak için kullanılır.
+2. **Hücre düzeyinde tanı ölçütü:** Hücre düzeyinde duyarlılık ve özgüllük, satır düzeyindeki birincil ölçüte ek tanı amaçlı raporlanır. Bu, sonuçları K1'deki ölçütlerle karşılaştırılabilir kılar.
+3. **Ölçeğe özgü zor örnekler:** Farklı kalemler (tükenmez, kurşun kalem, keçeli) ve işaret türleri (tik, çarpı, karalama, yuvarlak). Çözünürlük farkı (ör. 200 ve 300 dpi) ayrı bir tarama koşulu olarak denenir.
+4. **Karşılaştırılacak yöntemler:** Aynı örneklerde en az sabit eşik, Otsu, uyarlamalı eşik ile iki eşikli karar ve satır içi göreli karar sınanır. Eşikler #4 planındaki gibi ayar kümesinde seçilip sabit test kümesinde ölçülür.
+
+## Sınırlamalar
+
+- Ölçülen sonuçlar başka formlardan geliyor: K1 sağlık çalışması formları, K2 çoktan seçmeli sınav kâğıtları. Bizim formumuzdaki hücre boyutu, işaret türü ve doldurucu profili farklı olabilir.
+- K1 ve K2 kendi formlarını tasarlayabilen çalışmalar. Mevcut bir formu değiştirmeden okumak daha zor olabilir.
+- OMRChecker ve Wikipedia'daki doğruluk iddialarının ölçüm koşulları belirtilmemiş, karşılaştırma için kullanılmamalı.
+- Silinmiş ve üstü çizilmiş işaretler için eşik değerine bağlı nicel sonuç veren bir kaynak bulunamadı.
+
+## Belirsizlikler ve açık sorular
+
+Form ve tarama koşullarıyla ilgili sorular [#1](https://github.com/yusufduman78/anket-tarama/issues/1) (form envanteri) ve [#4](https://github.com/yusufduman78/anket-tarama/issues/4) notundaki açık sorularla ortak. Ölçek bölümü için öne çıkanlar:
+
+- Boş formda referans işareti, form kodu veya sürüm bilgisi var mı? (#1)
+- Hücreler boş kare mi, kabarcık mı, yoksa yalnızca tablo hücresi mi? İşaret türü nasıl yönlendiriliyor (ör. "X koyunuz")? (#1)
+- Tek seçim kuralı hangi satırlarda geçerli? İptal edilmiş işaret kurumda nasıl yorumlanıyor? (#1)
+- Formlar hangi cihazla taranacak? Telefon fotoğrafı kabul edilecek mi? (#4)
+- Ölçekte kaç seçenek var? Tablo birden fazla sayfaya yayılıyor mu? (#1)
+- İnsan incelemesi için kabul edilebilir iş yükü ne? Bu oran eşik seçimini belirler. (#4)
+
+## Karara etkisi
+
+**[Çıkarım]** Henüz karar önerisi yok. Bu not şu iki karar konusu için girdi sağlar:
+
+1. **Hizalama yöntemi:** Mevcut formlar için öznitelik eşleme ile tablo çizgisi ince ayarı mı, yoksa yeni baskılarda referans işaretleri mi?
+2. **İşaret karar kuralı ve inceleme politikası:** Hangi durumların otomatik kabul edileceği, hangilerinin insan incelemesine gideceği.
+
+Açık sorular yanıtlanıp boş şablon incelendikten sonra bu konular için karar issue'su açılabilir.
