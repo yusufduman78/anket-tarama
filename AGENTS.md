@@ -11,6 +11,12 @@ Bu dosyayı bir oturumda ilk kez okuduğunda, işe başlamadan önce ilk mesajı
 - Rutin ve yetkilendirilmiş adımlarda onay beklemeden ilerle. Devam etmek için eksik bilgi, kullanıcı kararı veya açık onay gerekiyorsa yalnızca o noktayı sor.
 - İş sonunda neyi tamamladığını, açık kalan noktaları ve ilgili issue veya PR bağlantılarını kullanıcıya ilet. Güncellemeleri kısa tut ve anlamlı gelişmelerde paylaş.
 
+## Önemli mimari karar gerektiğinde
+
+- Projenin yönünü veya birden fazla bileşenin çalışmasını değiştirecek bir karar gerekiyorsa, uygulamadan önce kendi kullanıcına bildir. Örneğin anket okuma akışını yeniden tasarlamak, gerçek verilerin işlendiği ortamı değiştirmek veya çıktı şemasını değiştirmek bu kapsama girebilir.
+- Kararı, uygulanabilir seçenekleri, önerini ve önemli etkileri kısa bir mesajda özetle. Daha güçlü bir model veya daha yüksek akıl yürütme düzeyi yararlı olacaksa nedenini belirt. Model ve akıl yürütme ayarını kullanıcı kendi aracında seçer.
+- Kullanıcının yönlendirmesi gerekiyorsa karara bağlı uygulamayı beklet ve bağımsız araştırma ile rutin işleri sürdür. Kullanıcı seçimi yaptıysa veya bu kararı sana açıkça devrettiyse verilen yetkiyle ilerle. Ekip kararı gerekiyorsa dayanak issue'yu ve [karar kaydını](docs/kararlar/README.md) güncelle.
+
 ## Repo kuralları
 
 - Proje araştırma aşamasında. Repo katkılarını araştırma notları, kaynaklar, form envanteri ve karar kayıtlarıyla sınırla. Uygulama, prototip ve model entegrasyonu için ekipten açık kapsam değişikliği bekle.
