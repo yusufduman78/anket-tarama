@@ -3,6 +3,7 @@
 ## İlgili issue ve tarih
 
 - Issue: #2
+- İlgili: [#1](https://github.com/yusufduman78/anket-tarama/issues/1) form envanteri, [#4](https://github.com/yusufduman78/anket-tarama/issues/4) örnekler ve başarı ölçütleri
 - Tarih: 2026-11-24
 
 İşaretler: **[Kaynak]** kaynaktan aktarılan bilgi, **[Çıkarım]** kaynaklardan yapılan yorum veya öneri, **[Varsayım]** doğrulanmamış kabul. Bu not hazırlanırken kurumun formu üzerinde doğrudan gözlem yapılmadı. Bu yüzden notta **[Gözlem]** işareti taşıyan bir bulgu yok.
@@ -69,13 +70,14 @@ Hizalamadan sonra her seçenek hücresinin içi (kenar çizgileri ve basılı et
 
 ### 3. Boş, çoklu, silinmiş ve belirsiz işaretler
 
-Her soru satırı için olası sonuçlar aşağıda. Satırdaki hücreler birbiriyle karşılaştırılarak değerlendirilir.
+Her soru satırı için olası sonuçlar aşağıda. Satırdaki hücreler birbiriyle karşılaştırılarak değerlendirilir. Durum adları #4 notundaki referans etiketleriyle uyumlu: `tek seçim`, `boş`, `çoklu`, `belirsiz`, `görüntü eksik`. Silme, iptal izi ve taşma bu etiketlere ek gözlem olarak tutulur.
 
 | Durum | Kaynaktaki yaklaşım | Öneri |
 | --- | --- | --- |
 | Boş | **[Kaynak K2]** Her soru için ayrı bir "işaret yok" (X) çıktısı var. | **[Çıkarım]** Satırın tüm hücreleri alt eşiğin altındaysa "boş" kaydedilir ve gerçek boş yanıt olarak saklanır. |
 | Çoklu | **[Kaynak K2]** Çoklu işaret ayrı bir çıktı (M). **[Kaynak, [patent US5420407](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/5420407)]** Bazı okuyucular yalnızca en koyu yanıtı alıyor, bu yüzden diğer işaretlenmiş seçenekler kaçırılıyor. | **[Çıkarım]** En koyusunu otomatik seçmek yerine "çoklu" olarak işaretlenmeli. Hücreler arasındaki doluluk farkı büyükse (ör. biri silinmiş) aday yanıt önerilip insan incelemesine gönderilmeli. |
 | Silinmiş | **[Kaynak K10]** Kirli silgi izleri ve fikir değiştirme piksel sayımında sorun çıkarıyor; gri tonlu okuma bu yüzden kullanılıyor. **[Kaynak K1]** Hataların bir kısmı silme yerine üstünü çizerek iptalden kaynaklandı. | **[Çıkarım]** Kâğıt anketlerde silgiden çok üstünü çizme ve karalama beklenir. Karalanmış hücre doluluk açısından gerçek işaretten koyu görünebilir. Bu yüzden doluluk tek başına yetmez. Satırda birden fazla dolu hücre varsa insan incelemesine gönderilmeli. |
+| Görüntü eksik (kırpılmış, eksik sayfa) | **[Kaynak #4 notu]** Taramada görülemeyen satırlar ayrı bir `görüntü eksik` etiketiyle tutuluyor. | **[Çıkarım]** Hizalama sonrası hücrenin bir kısmı sayfa dışında kalıyorsa satır okunmaz, `görüntü eksik` olarak inceleme kuyruğuna gönderilir. |
 | Belirsiz (eşikler arasında, hücre dışına taşan) | **[Kaynak K1]** Belirsiz bölgede ikinci bir yöntemle (RANSAC çizgi kestirimi) karar veriliyor. | **[Çıkarım]** Her hücre için bir güven puanı üretilmeli. Puanı belirsiz aralıkta kalan satırlar ya da işareti hücre kenarını aşan satırlar inceleme kuyruğuna alınmalı. İnceleme ekranında satırın kırpılmış görüntüsü gösterilmeli. |
 
 **[Çıkarım]** Satır içi göreli karşılaştırma tek bir küresel eşikten daha dayanıklı olabilir: satırdaki en dolu hücrenin ikinciye oranı, işaretin baskınlığını ölçer. Bu yaklaşım incelenen kaynaklarda bu biçimde ölçülmedi, değerlendirmede sınanmalı.
@@ -84,16 +86,14 @@ Her soru satırı için olası sonuçlar aşağıda. Satırdaki hücreler birbir
 
 **[Çıkarım]** K2, birçok OMR çalışmasının veri setini ve ölçüm koşullarını açıklamadığını eleştiriyor. Bu yüzden değerlendirme baştan tanımlanmalı.
 
-1. **Veri seti:** Onaylı boş şablon üzerinde sentetik olarak doldurulmuş formlar. Ekip üyeleri gerçek kişisel veri kullanmadan elle doldurur. Her satırın beklenen sonucu (seçenek, boş, çoklu, belirsiz) doldurulurken kaydedilir.
-2. **Kapsanacak vakalar:** Farklı kalemler (tükenmez, kurşun kalem, keçeli), işaret türleri (tik, çarpı, karalama, yuvarlak), zor durumlar (silinmiş, üstü çizilmiş, çoklu, hücre dışına taşan, çok hafif işaret).
-3. **Tarama koşulları:** Kurumda kullanılan tarayıcı. Farklı çözünürlükler (ör. 200 ve 300 dpi), hafif eğik besleme, fotokopi, gerekirse telefon fotoğrafı.
-4. **Ölçütler:**
-   - Hizalama başarısı: hücre merkezindeki piksel kayması ve başarısız hizalama oranı.
-   - Hücre düzeyinde duyarlılık ve özgüllük (K1'deki ölçütlerle karşılaştırılabilir).
-   - Satır düzeyinde doğruluk.
-   - Çoklu ve belirsiz vakalar için precision ve recall.
-   - İnsan incelemesine düşen satır oranı ve otomatik kabul edilip yanlış çıkan satır oranı.
-5. **Karşılaştırma:** Aynı veri setinde en az şu yöntemler sınanır: sabit eşik, Otsu, uyarlamalı eşik ile iki eşikli karar ve satır içi göreli karar. Eşikler ayrı bir ayar kümesinde belirlenip test kümesinde ölçülmeli.
+Örnekler, referans etiketleri, birincil ölçütler ve karşılaştırma düzeni tüm form bölümleri için [#4](https://github.com/yusufduman78/anket-tarama/issues/4) kapsamındaki `docs/arastirma/ornekler-ve-basari-olcutleri.md` notunda tanımlanıyor. Bu not o planı tekrar etmiyor. Ölçek satırı için birincil ölçüt oradaki tanıma göre satır düzeyinde doğru durum ve seçenek eşleşmesi. İş akışı da otomatik kabul kapsamı, otomatik kabullerdeki hata, inceleme vakalarını yakalama ve eksik çıktıyla ölçülüyor.
+
+Ölçek bölümüne özgü olarak **[Çıkarım]** şu eklemeler önerilir:
+
+1. **Hizalama ölçümü:** Hücre merkezindeki piksel kayması ve başarısız hizalama oranı. #4 planındaki tam sayfa ile önceden kırpılmış hücre ayrımı, hizalama hatasını okuma hatasından ayırmak için kullanılır.
+2. **Hücre düzeyinde tanı ölçütü:** Hücre düzeyinde duyarlılık ve özgüllük, satır düzeyindeki birincil ölçüte ek tanı amaçlı raporlanır. Bu, sonuçları K1'deki ölçütlerle karşılaştırılabilir kılar.
+3. **Ölçeğe özgü zor örnekler:** Farklı kalemler (tükenmez, kurşun kalem, keçeli) ve işaret türleri (tik, çarpı, karalama, yuvarlak). Çözünürlük farkı (ör. 200 ve 300 dpi) ayrı bir tarama koşulu olarak denenir.
+4. **Karşılaştırılacak yöntemler:** Aynı örneklerde en az sabit eşik, Otsu, uyarlamalı eşik ile iki eşikli karar ve satır içi göreli karar sınanır. Eşikler #4 planındaki gibi ayar kümesinde seçilip sabit test kümesinde ölçülür.
 
 ## Sınırlamalar
 
@@ -104,11 +104,14 @@ Her soru satırı için olası sonuçlar aşağıda. Satırdaki hücreler birbir
 
 ## Belirsizlikler ve açık sorular
 
-- Boş formda referans işareti, form kodu veya sürüm bilgisi var mı? (form envanteri)
-- Hücreler boş kare mi, kabarcık mı, yoksa yalnızca tablo hücresi mi? İşaret türü nasıl yönlendiriliyor (ör. "X koyunuz")?
-- Formlar hangi cihazla taranacak? Telefon fotoğrafı kabul edilecek mi?
-- Ölçekte kaç seçenek var? Tablo birden fazla sayfaya yayılıyor mu?
-- İnsan incelemesi için kabul edilebilir iş yükü ne? Bu oran eşik seçimini belirler.
+Form ve tarama koşullarıyla ilgili sorular [#1](https://github.com/yusufduman78/anket-tarama/issues/1) (form envanteri) ve [#4](https://github.com/yusufduman78/anket-tarama/issues/4) notundaki açık sorularla ortak. Ölçek bölümü için öne çıkanlar:
+
+- Boş formda referans işareti, form kodu veya sürüm bilgisi var mı? (#1)
+- Hücreler boş kare mi, kabarcık mı, yoksa yalnızca tablo hücresi mi? İşaret türü nasıl yönlendiriliyor (ör. "X koyunuz")? (#1)
+- Tek seçim kuralı hangi satırlarda geçerli? İptal edilmiş işaret kurumda nasıl yorumlanıyor? (#1)
+- Formlar hangi cihazla taranacak? Telefon fotoğrafı kabul edilecek mi? (#4)
+- Ölçekte kaç seçenek var? Tablo birden fazla sayfaya yayılıyor mu? (#1)
+- İnsan incelemesi için kabul edilebilir iş yükü ne? Bu oran eşik seçimini belirler. (#4)
 
 ## Karara etkisi
 
