@@ -55,7 +55,11 @@ Kaynaklar web aramasıyla bulundu. Makaleler ve belgeler doğrudan okundu; yaln�
 
 ### 1. Form hizalama
 
-Hücre koordinatları boş şablon üzerinde bir kez tanımlanır. Her taranan sayfanın bu şablona hizalanması gerekir.
+**[Çıkarım]** Önerilen akışta boş şablon ile tablo çizgilerinin rolleri ayrı:
+
+- **Boş şablon (her sayfa için bir tane):** Taranan sayfanın tipini tanımak, sayfayı şablon düzlemine hizalamak ve beklenen soru düzenini doğrulamak için kullanılır. Beklenen düzen, satır ve sütun sayısıyla soru sırasından oluşur. Şablon hücre sınırları için yalnızca yaklaşık bir arama bölgesi verir.
+- **Tablo çizgileri:** Hizalanmış görüntüde hücre sınırlarını bulmak ve doğrulamak için kullanılır. Bulunan ızgara şablondaki beklenen düzenle uyuşmazsa sayfa insan incelemesine gider. Örneğin satır sayısı eksik ya da fazla çıkabilir.
+- **Sabit şablon koordinatları:** Hizalanmış sayfada hücreleri şablondaki sabit konumlardan almak, pilotta ayrı bir karşılaştırma adayı olarak ölçülür (bkz. 4).
 
 | Yaklaşım | Nasıl çalışır | Bu form için durum |
 | --- | --- | --- |
@@ -66,8 +70,11 @@ Hücre koordinatları boş şablon üzerinde bir kez tanımlanır. Her taranan s
 
 **[Çıkarım]** Formun düzeni (bkz. "Form düzeninin özeti") hizalamaya iki ek gereksinim getiriyor:
 
-- **Sayfa tanıma:** İki sayfada ölçek başlıkları aynı ve basılı sayfa numarası yok. Sayfa, kendine özgü bölümlerinden tanınabilir: sayfa 1'de üst bilgi alanları, sayfa 2'de açık uçlu soru tablosu var. Her sayfa için ayrı bir şablon tutulmalı. Sayfa sırası karışmış veya bir sayfa eksikse form `görüntü eksik` olarak incelemeye düşmeli.
-- **Satır ve sütun eşlemesi:** Hücreler şablondaki sabit piksel konumlarından değil, tablo çizgilerinden çıkarılmalı. Sütunlar seçenek başlıklarına, satırlar soru sırasına bağlanmalı. Envanter de bu fotoğraflardaki piksel koordinatlarının örneğe özgü olduğunu belirtiyor.
+- **Sayfa tanıma:** İki sayfada ölçek başlıkları aynı ve basılı sayfa numarası yok. Sayfa, kendine özgü bölümlerinden tanınabilir: sayfa 1'de üst bilgi alanları, sayfa 2'de açık uçlu soru tablosu var. Her sayfa için ayrı bir şablon tutulmalı. Sayfa sorunları üç ayrı durum olarak ele alınmalı:
+  - **Sıra hatası:** İki sayfa okunabiliyor ve güvenle aynı forma bağlanabiliyorsa, sayfa tipine göre yeniden sıralanır. Sıra hatası ayrıca sayılır ve satırlar normal biçimde okunur.
+  - **Eksik veya kırpılmış sayfa:** O sayfanın satırları `görüntü eksik` olarak kaydedilir.
+  - **Belirsiz form eşleşmesi:** Sayfaların aynı forma ait olduğu belirsizse form insan incelemesine gider. İki sayfanın taramada aynı forma nasıl bağlanacağı açık bir soru (bkz. açık sorular).
+- **Satır ve sütun eşlemesi:** Önerilen akışta hücre sınırları şablondaki sabit piksel konumlarından değil, hizalanmış görüntüdeki tablo çizgilerinden çıkarılır. Sütunlar seçenek başlıklarına, satırlar soru sırasına bağlanmalı. Envanter de bu fotoğraflardaki piksel koordinatlarının örneğe özgü olduğunu belirtiyor.
 
 **[Çıkarım]** Telefon fotoğrafı kabul edilecekse perspektif bozulması, gölge ve bulanıklık eklenir. Bu durumda homografi zorunlu hale gelir ve eşiklemede uyarlamalı yöntem gerekir (bkz. 2). OMRChecker README'si de mobil görüntülerde doğruluğun belirgin şekilde düştüğünü belirtiyor (aşağıdaki "Hazır araçlar" maddesine bakın).
 
@@ -114,8 +121,8 @@ Her soru satırı için olası sonuçlar aşağıda. Satırdaki hücreler birbir
 1. **Hizalama ölçümü:** Hücre merkezindeki piksel kayması ve başarısız hizalama oranı. #4 planındaki tam sayfa ile önceden kırpılmış hücre ayrımı, hizalama hatasını okuma hatasından ayırmak için kullanılır.
 2. **Hücre düzeyinde tanı ölçütü:** Hücre düzeyinde duyarlılık ve özgüllük, satır düzeyindeki birincil ölçüte ek tanı amaçlı raporlanır. Bu, sonuçları K1'deki ölçütlerle karşılaştırılabilir kılar.
 3. **Ölçeğe özgü zor örnekler:** Farklı kalemler (tükenmez, kurşun kalem, keçeli) ve işaret türleri (tik, çarpı, karalama, yuvarlak). Çözünürlük farkı (ör. 200 ve 300 dpi) ayrı bir tarama koşulu olarak denenir. Dar **Fikrim yok** sütununa ve çok satırlı uzun sorulara konan işaretler ile komşu sütuna taşan işaretler ayrıca örneklenir.
-4. **Sütun ve satır tipine göre raporlama:** Sonuçlar seçenek sütununa (özellikle dar **Fikrim yok** sütunu) ve satır yüksekliğine (tek satırlık ve çok satırlı sorular) göre ayrıca raporlanır. Sayfa tanıma ve sayfa sırası hataları da ayrı sayılır. Bir tam form 26 satır ve 130 hücre içerir.
-5. **Karşılaştırılacak yöntemler:** Aynı örneklerde en az sabit eşik, Otsu, uyarlamalı eşik ile iki eşikli karar ve satır içi göreli karar sınanır. Eşikler #4 planındaki gibi ayar kümesinde seçilip sabit test kümesinde ölçülür.
+4. **Sütun ve satır tipine göre raporlama:** Sonuçlar seçenek sütununa (özellikle dar **Fikrim yok** sütunu) ve satır yüksekliğine (tek satırlık ve çok satırlı sorular) göre ayrıca raporlanır. Sayfa tanıma hataları, düzeltilen sıra hataları, eksik sayfalar ve insan incelemesine giden belirsiz form eşleşmeleri ayrı sayılır. Bir tam form 26 satır ve 130 hücre içerir.
+5. **Karşılaştırılacak yöntemler:** Hücre bulma için iki aday sınanır: hizalanmış sayfada sabit şablon koordinatları ve tablo çizgilerinden hücre çıkarma. İşaret kararı için aynı örneklerde en az sabit eşik, Otsu, uyarlamalı eşik ile iki eşikli karar ve satır içi göreli karar sınanır. Eşikler #4 planındaki gibi ayar kümesinde seçilip sabit test kümesinde ölçülür.
 
 ## Sınırlamalar
 
