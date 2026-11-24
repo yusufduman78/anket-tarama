@@ -26,12 +26,14 @@ Paylaşımına izin verilmiş boş şablonu, gerçek katılımcı bilgisi içerm
 
 | Bölüm | Temel örnekler | Zor örnekler |
 | --- | --- | --- |
-| Ölçek | Her seçenek için tek işaret, tamamen boş ve çoklu işaretli satırlar | Soluk tik veya çarpı, silinmiş ya da üstü çizilmiş işaret, kenara taşma, komşu iki hücre, baskı lekesi |
-| Kısa el yazısı | Sentetik ad ve soyad, Türkçe karakterler, birden fazla sözcük, boş alan | Benzer harfler, bitişik yazı, taşma, düzeltme, tamamen veya kısmen okunaksız metin |
+| Ölçek | Her seçenek için tek işaret, tamamen boş ve çoklu işaretli satırlar | Kısa ve birden fazla satıra yayılan sorularda farklı hücre yükseklikleri, soluk tik veya çarpı, silme, taşma ve baskı lekesi |
+| Kısa el yazısı | Sentetik kısa alan değerleri, Türkçe karakterler, birden fazla sözcük, boş alan | Kısaltmalar, benzer harfler, bitişik yazı, taşma, düzeltme, tamamen veya kısmen okunaksız metin |
 | Açık uçlu | Boş, kısa, tek satırlı ve çok satırlı cevaplar | Uzun cevap, üstü çizilen kelime, satır kayması, komşu cevap alanına taşma, kısmen kırpılmış metin |
 | Sayfa ve tarama | Temiz tam sayfa, şablonda çoklu sayfa varsa tam form ve sayfa sırası | Eğiklik, soluk fotokopi, kırpma, gölge, eksik ya da yinelenen sayfa. Telefon fotoğrafı yalnızca bu kanal değerlendirilecekse ayrı grupta ölçülür. |
 
 Temiz bir temel taramadan sonra aynı kâğıdın yeniden taranması, tek bir tarama koşulunun etkisini görmeye yarar. Karışık zor örnekler ayrı raporlanır. Kasıtlı olarak zor örneklerin oranı artırılmış bir kümeden kurumun günlük hata oranı çıkarılamaz.
+
+Farklı yükseklikteki ölçek satırlarında işaretin doğru soru ve seçenekle eşleşmesini ayrıca ölç. Birden fazla form düzeni doğrulanırsa sonuçları düzen bazında da raporla. [Form envanteri](../form/README.md)
 
 ### 2. Referans etiketleri
 

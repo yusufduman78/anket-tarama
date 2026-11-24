@@ -4,11 +4,11 @@ Kurumda kullanılan kâğıt anketlerin taranarak okunabilir veriye dönüştür
 
 ## Üzerinde çalıştığımız form
 
-- Üst bölümde ad, soyad ve cinsiyet gibi el yazısıyla doldurulan alanlar var.
+- Üst bölümde el yazısıyla doldurulan kısa alanlar var. Alan listesi boş şablon üzerinden doğrulanacak.
 - Ölçek tablosunda her satır bir soru, her seçenek ayrı bir sütun. Örnek seçenekler katılıyorum, kararsızım ve katılmıyorum.
 - Açık uçlu bölümde her sorunun karşısında el yazısıyla doldurulan bir yanıt alanı var.
 
-İlk araştırma aynı form düzeninin kullanıldığı varsayımıyla başlıyor. Form sürümleri ve sayfa düzeni, boş örnek incelendiğinde doğrulanacak.
+İlk araştırma genel bölüm sırasının korunduğu varsayımıyla başlıyor. Soru uzunluğu değiştiğinde tablo hücrelerinin boyutu değişebilir. Form sürümleri ve sayfa düzeni, boş örnekler üzerinden doğrulanacak.
 
 ## Nereye yazılır?
 
