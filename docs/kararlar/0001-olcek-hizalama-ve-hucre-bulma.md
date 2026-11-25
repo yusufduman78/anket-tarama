@@ -54,6 +54,14 @@ Değerlendirme ölçütleri, [#4 planındaki](../arastirma/ornekler-ve-basari-ol
 2. **C ile hizalama karşılaştırması.** #16'daki köşe işaretli aday baskının aynı fotoğraflarını iki kez işle. İlkinde basılı metne, ikincisinde köşe işaretlerine göre hizala. Her ikisinde de aynı tablo çizgisi ve işaret okuma yöntemini kullan. Hizalama hatasını, yanlış soru veya seçenek eşleşmesini ve incelemeye düşen vaka oranını karşılaştır.
 3. **Sayfa kimliği.** Şablon, sayfa ve nüsha kodunun katkısını #15 ve #16 kapsamında sayfa tanıma ve eşleme ölçümlerinde ayrıca değerlendir.
 
+### Soru satırını doğrulama
+
+1. Tablo çizgilerinden bulunan satırı beklenen soru sırasıyla eşleştir. İşareti kaydetmeden önce sol hücredeki basılı soru metnini OCR ile oku ve envanterdeki beklenen soru metniyle karşılaştır. Satır sınırı, basılı metin veya soru eşleşmesi doğrulanamazsa vakayı sayfa bağlamıyla insan incelemesine gönder. [Form envanteri](../form/README.md) · [İnsan incelemesi](../arastirma/insan-incelemesi.md)
+2. Bölünen 16. sorunun metnini, sayfaların aynı nüshaya ait olduğu doğrulanırsa iki parçadan birleştir ve tek soru olarak doğrula. Tam formda 26 soru birer kez ve beklenen sırada bulunmalı. Bu kontrol sağlanmazsa form incelemeye gider. Eksik sayfa senaryosunda doğrulanabilen yanıtları koru ve eksik alanları ilgili #35 beklentisine göre işaretle.
+3. #35'teki temiz ve bölünen satır örneklerine ek olarak soluk veya kesik çizgili bir örnekte bu kontrolü ölç. Çizgi bulunamaması ve soru metni uyuşmazlığı nedeniyle incelemeye giden satırları ayrı say. Doğru eşleştiği hâlde incelemeye giden satırların oranını ve otomatik olarak yanlış soruya bağlanan yanıt sayısını raporla. Yanlış bağlantı hedefi sıfır. Metin benzerliği eşiğini, çok satırlı soruları ve elle doldurulup fotoğraflanan formları da kapsayan pilot örnekleriyle değerlendir. A ve C karşılaştırmasında aynı doğrulamayı kullan.
+
+[Baran'ın önerisi](https://github.com/yusufduman78/anket-tarama/issues/20#issuecomment-7155727782)
+
 Ekip kararı #20'de kaydedildiğinde bu bölüm güncellenecek ve durum `Kabul edildi` ya da `Reddedildi` olarak değiştirilecek.
 
 ## Etkiler ve yeniden değerlendirme koşulları
