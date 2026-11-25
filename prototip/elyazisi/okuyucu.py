@@ -17,6 +17,7 @@ import re
 import unicodedata
 
 import cv2
+import regex
 
 from .kirpici import ACIK_ALAN_KODLARI, UST_ALAN_KODLARI, AlanKirpimi, kirp
 from .motor import MetinMotoru, SadeceKirpmaMotoru
@@ -25,6 +26,7 @@ TUM_METIN_KODLARI = UST_ALAN_KODLARI + ACIK_ALAN_KODLARI
 SOZLUK_OTOMATIK_ESIK = 0.90
 SOZLUK_ONERI_ESIK = 0.65
 GUVEN_OTOMATIK_ESIK = 0.80
+GRAFEM = regex.compile(r"\X")
 
 
 # --------------------------------------------------------------------------- #4 metin ölçütleri
@@ -37,7 +39,7 @@ def metin_normalize(metin: str | None) -> str:
     return re.sub(r"\s+", " ", nfc).strip()
 
 
-def _levenshtein(a: list | str, b: list | str) -> int:
+def _levenshtein(a: list[str], b: list[str]) -> int:
     if a == b:
         return 0
     if not a:
@@ -56,22 +58,28 @@ def _levenshtein(a: list | str, b: list | str) -> int:
     return onceki[-1]
 
 
+def karakter_hatalari(tahmin: str | None, referans: str | None) -> tuple[int, int]:
+    """Düzenleme sayısını ve referanstaki grafem kümesi sayısını ver."""
+    t = GRAFEM.findall(metin_normalize(tahmin))
+    r = GRAFEM.findall(metin_normalize(referans))
+    return _levenshtein(t, r), len(r)
+
+
+def kelime_hatalari(tahmin: str | None, referans: str | None) -> tuple[int, int]:
+    """Düzenleme sayısını ve referanstaki kelime sayısını ver."""
+    t_kelimeler = metin_normalize(tahmin).split()
+    r_kelimeler = metin_normalize(referans).split()
+    return _levenshtein(t_kelimeler, r_kelimeler), len(r_kelimeler)
+
+
 def cer(tahmin: str | None, referans: str | None) -> float:
-    """#4 kuralına göre karakter hata oranı (Character Error Rate)."""
-    t = metin_normalize(tahmin)
-    r = metin_normalize(referans)
-    if not r:
-        return 0.0 if not t else 1.0
-    return _levenshtein(t, r) / len(r)
+    hata, birim = karakter_hatalari(tahmin, referans)
+    return hata / birim if birim else float(bool(hata))
 
 
 def wer(tahmin: str | None, referans: str | None) -> float:
-    """#4 kuralına göre kelime hata oranı (noktalama ait olduğu kelimeyle kalır)."""
-    t_kelimeler = metin_normalize(tahmin).split()
-    r_kelimeler = metin_normalize(referans).split()
-    if not r_kelimeler:
-        return 0.0 if not t_kelimeler else 1.0
-    return _levenshtein(t_kelimeler, r_kelimeler) / len(r_kelimeler)
+    hata, birim = kelime_hatalari(tahmin, referans)
+    return hata / birim if birim else float(bool(hata))
 
 
 # --------------------------------------------------------------------------- kısa alan sözlük
@@ -267,8 +275,8 @@ def oku(
             ))
             continue
 
-        ham = metin_normalize(ms.metin)
-        if not ham:
+        ham = unicodedata.normalize("NFC", ms.metin)
+        if not ham.strip():
             # Kutu dolu görünüyordu ama motor metin üretemedi -> güvenli biçimde incelemeye.
             sonuc["alanlar"].append(_kayit(
                 kod, bolum, sayfa_no,
@@ -287,11 +295,15 @@ def oku(
         if bolum == "ust_bilgi" and sozlukler and kod in sozlukler:
             norm_deger, _, gerekce = sozluk_eslestir(ham, sozlukler[kod])
 
-        if ms.guven is not None and ms.guven < GUVEN_OTOMATIK_ESIK:
+        if ms.guven is None:
+            gerekce = gerekce or "guven_puani_yok"
+        elif not GUVEN_OTOMATIK_ESIK <= ms.guven <= 1:
             gerekce = gerekce or "dusuk_guven"
 
         karar = "insan incelemesi gerekli" if gerekce else "otomatik kabul"
-        son_deger = norm_deger if (norm_deger is not None and karar == "otomatik kabul") else ham
+        son_deger = None
+        if karar == "otomatik kabul":
+            son_deger = norm_deger if norm_deger is not None else ham
         sonuc["alanlar"].append(_kayit(
             kod, bolum, sayfa_no,
             durum="okunabilir",

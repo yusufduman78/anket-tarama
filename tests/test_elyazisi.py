@@ -20,6 +20,7 @@ from prototip.elyazisi import (
     wer,
 )
 from prototip.elyazisi.kirpici import ACIK_ALAN_KODLARI, UST_ALAN_KODLARI, AlanKirpimi, _bos_kontrol
+from prototip.elyazisi.olc import senaryo_degerlendir
 from prototip.elyazisi.okuyucu import sozluk_eslestir
 
 PILOT_KLASOR = os.path.join("docs", "arastirma", "pilot-ornekleri")
@@ -55,6 +56,34 @@ class ElYazisiTestleri(unittest.TestCase):
         self.assertAlmostEqual(wer("Uygulamalı Veri Bilim", "Uygulamalı Veri Bilimi"), 1 / 3)
         self.assertEqual(cer("", ""), 0.0)
         self.assertEqual(cer("Metin", ""), 1.0)
+        self.assertEqual(cer("a", "a👩‍🔬"), 0.5)
+
+    def test_olcum_ham_metni_ve_toplu_referans_uzunlugunu_kullanir(self):
+        uzun = "b c d e f g h i 👩‍🔬"
+        referans = {
+            "UST_BOLUM": {"durum": "okunabilir", "deger": "Bilişim"},
+            "ACIK_01": {"durum": "okunabilir", "deger": "a"},
+            "ACIK_02": {"durum": "okunabilir", "deger": uzun},
+        }
+        motor = _SahteMotor({"UST_BOLUM": "Bilişim", "ACIK_02": uzun}, guven=None)
+        cikti = oku(os.path.join(PILOT_KLASOR, "temiz.pdf"), motor=motor,
+                    sayfa_gruplamasi="doğrulanmış")
+        sonuc = senaryo_degerlendir({"beklenen": {}}, cikti, referans, motor_aktif=True)
+        self.assertEqual(sonuc["otomatik_kabul"], 0)
+        self.assertEqual(sonuc["kisa_tam_eslesme"], "1/1")
+        self.assertEqual(sonuc["acik_cer"], "0.056")
+        self.assertEqual(sonuc["acik_wer"], "0.100")
+
+    def test_guven_puani_olmayan_metin_onaylanmaz_ve_ham_saklanir(self):
+        ham = "Bilişim\n  Enstitüsü"
+        motor = _SahteMotor({"ACIK_01": ham}, guven=None)
+        sonuc = oku(os.path.join(PILOT_KLASOR, "temiz.pdf"), motor=motor,
+                    sayfa_gruplamasi="doğrulanmış")
+        alan = next(a for a in sonuc["alanlar"] if a["alan_kodu"] == "ACIK_01")
+        self.assertEqual(alan["inceleme_karari"], "insan incelemesi gerekli")
+        self.assertEqual(alan["inceleme_gerekcesi"], "guven_puani_yok")
+        self.assertEqual(alan["ham_deger"], ham)
+        self.assertIsNone(alan["deger"])
 
     def test_bos_kutu_on_filtresi(self):
         beyaz = np.full((60, 400), 255, dtype=np.uint8)

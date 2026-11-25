@@ -73,7 +73,8 @@ python -m prototip.elyazisi.olc docs/arastirma/pilot-ornekleri --motor tesseract
 1. **Bölge kırpma (`kirpici.py`):** Tablo çizgilerinden Sayfa 1'deki 4 üst bilgi satırını (basılı etiket payı çıkarılarak) ve Sayfa 2'deki 5 açık uçlu yanıt kutusunu kırpar. İki sayfa arasında kayma olsa da (`bolunen-satir.pdf`) açık uçlu tablo sol dış çerçevenin ikinci parçasından dinamik olarak bulunur.
 2. **Boş kutu ön filtresi:** Koyu piksel sayısı ve oranı eşik altında kalan kutular VLM/OCR motoruna gönderilmeden `boş` olarak işaretlenir; böylece boş kutularda halüsinasyon önlenir ve 4 GB VRAM'de süre kazanılır.
 3. **Takılabilir yerel motorlar (`motor.py`):** `SadeceKirpmaMotoru` (varsayılan, dolu kutuları otomatik kabul etmez), yerel `OllamaMotoru` (`localhost` dışına istek atmayı reddeder, kırpımı en fazla 1024 px'e ölçekler) ve `TesseractMotoru` (CLI).
-4. **Ölçüm (`olc.py`):** `beklenen.json` üzerindeki 9 metin alanını `#4` kurallarıyla (Unicode NFC, Türkçe karakter ve büyük/küçük harf korunumu; kısa alanlarda Exact Match, açık uçlularda CER/WER) ve `#15` güvenli sayfa gruplamasıyla doğrular.
+4. **İnsan incelemesi:** Ollama ve Tesseract adaptörleri güven puanı üretmediğinden dolu alanların ham metni ve varsa sözlük önerisi incelemeye gider. İnceleme bekleyen metin kesinleşmiş değer olarak işlenmez.
+5. **Ölçüm (`olc.py`):** `beklenen.json` üzerindeki 9 metin alanını `#4` kurallarıyla ve `#15` güvenli sayfa gruplamasıyla doğrular. Ham metin kısa alanlarda tam eşleşme, açık uçlu alanlarda toplam düzenleme hatasının toplam referans grafem veya kelime sayısına bölünmesiyle ölçülür.
 
 ### Sınırlar
 

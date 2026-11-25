@@ -123,20 +123,24 @@ def senaryo_degerlendir(senaryo: dict, cikti: dict, referans: dict, motor_aktif:
     acik_cer_str = "-"
     acik_wer_str = "-"
     if motor_aktif:
-        kisa_ref = [k for k in UST_ALAN_KODLARI if k in mevcut_alanlar and ref[k]["durum"] == "okunabilir"]
+        okunabilir = {
+            k: (alanlar.get(k, {}).get("ham_deger"), ref[k]["deger"])
+            for k in mevcut_alanlar
+            if ref[k]["durum"] == "okunabilir" and okuyucu.metin_normalize(ref[k]["deger"])
+        }
+        kisa_ref = [okunabilir[k] for k in UST_ALAN_KODLARI if k in okunabilir]
         if kisa_ref:
             eslesen = sum(
-                1 for k in kisa_ref
-                if okuyucu.metin_normalize(alanlar.get(k, {}).get("deger"))
-                == okuyucu.metin_normalize(ref[k]["deger"])
+                okuyucu.metin_normalize(tahmin) == okuyucu.metin_normalize(beklenen)
+                for tahmin, beklenen in kisa_ref
             )
             kisa_eslesme_str = f"{eslesen}/{len(kisa_ref)}"
-        acik_ref = [k for k in ACIK_ALAN_KODLARI if k in mevcut_alanlar and ref[k]["durum"] == "okunabilir"]
+        acik_ref = [okunabilir[k] for k in ACIK_ALAN_KODLARI if k in okunabilir]
         if acik_ref:
-            cer_toplam = sum(okuyucu.cer(alanlar.get(k, {}).get("deger"), ref[k]["deger"]) for k in acik_ref)
-            wer_toplam = sum(okuyucu.wer(alanlar.get(k, {}).get("deger"), ref[k]["deger"]) for k in acik_ref)
-            acik_cer_str = f"{cer_toplam / len(acik_ref):.3f}"
-            acik_wer_str = f"{wer_toplam / len(acik_ref):.3f}"
+            cer_hatalari, grafemler = zip(*(okuyucu.karakter_hatalari(t, r) for t, r in acik_ref))
+            wer_hatalari, kelimeler = zip(*(okuyucu.kelime_hatalari(t, r) for t, r in acik_ref))
+            acik_cer_str = f"{sum(cer_hatalari) / sum(grafemler):.3f}"
+            acik_wer_str = f"{sum(wer_hatalari) / sum(kelimeler):.3f}"
 
     return {
         "kontroller": kontroller,
