@@ -33,4 +33,4 @@ Eksik satır çizgisi örneğinde olduğu gibi, bu soruların incelemeye yönlen
 
 ## Elle doldurulmuş örneklerle sonraki ölçüm
 
-Aynı boş formu kurgu değerlerle doldurup sayfaları bütün kenarları görünecek şekilde fotoğraflayın. İki sayfanın aynı nüshaya ait olduğunu ve beklenen cevapları ayrı bir kayıtla belirtin. İlk örnekte kısa bir üst alan, bir açık uçlu cevap, bir tek işaret ve bir boş satır olması temel ölçüm için yeterli. Bu fotoğraflarla yapılan el yazısı ölçümü, programatik metinli bu paketin sayfa eşleme sonuçlarından ayrı raporlanır.
+Aynı boş formu kurgu değerlerle doldurup sayfaları bütün kenarları görünecek şekilde fotoğraflayın. İki sayfanın aynı nüshaya ait olduğunu ve beklenen cevapları ayrı bir kayıtla belirtin. İlk üç nüshanın doldurma tablosu, fotoğraf koşulları ve beklenen sonuçları [elle doldurma planında](elle-doldurma-plani.md). Bu fotoğraflarla yapılan el yazısı ölçümü, programatik metinli bu paketin sayfa eşleme sonuçlarından ayrı raporlanır.
