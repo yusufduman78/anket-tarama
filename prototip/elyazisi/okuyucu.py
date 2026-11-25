@@ -1,0 +1,307 @@
+"""Türkçe el yazısı alanları (4 üst bilgi + 5 açık uçlu) okuyucusu ve #4 metin ölçütleri.
+
+Kurallar:
+- Sayfa gruplaması (#15): Çok sayfalı girdiler `sayfa_gruplamasi="doğrulanmış"` verilmedikçe
+  birleştirilmez; form `belirsiz_eslesme` gerekçesiyle insan incelemesine gider.
+- Puanlama normalizasyonu (#4): Unicode NFC, baştaki/sondaki boşlukların kaldırılması,
+  satır sonu ve ardışık boşlukların tek boşluğa indirilmesi. Türkçe harfler, büyük/küçük
+  harf ve noktalama korunur.
+- Çıktı şeması (#17): `ham_deger` korunur; kısa alanlarda opsiyonel sözlük eşleştirmesi
+  `norm_deger` alanında tutulur.
+"""
+from __future__ import annotations
+
+import difflib
+import os
+import re
+import unicodedata
+
+import cv2
+
+from .kirpici import ACIK_ALAN_KODLARI, UST_ALAN_KODLARI, AlanKirpimi, kirp
+from .motor import MetinMotoru, SadeceKirpmaMotoru
+
+TUM_METIN_KODLARI = UST_ALAN_KODLARI + ACIK_ALAN_KODLARI
+SOZLUK_OTOMATIK_ESIK = 0.90
+SOZLUK_ONERI_ESIK = 0.65
+GUVEN_OTOMATIK_ESIK = 0.80
+
+
+# --------------------------------------------------------------------------- #4 metin ölçütleri
+
+def metin_normalize(metin: str | None) -> str:
+    """#4 puanlama kuralı: Unicode NFC, kırpma ve boşluk sadeleştirme; harf/büyük-küçük korunur."""
+    if not metin:
+        return ""
+    nfc = unicodedata.normalize("NFC", metin)
+    return re.sub(r"\s+", " ", nfc).strip()
+
+
+def _levenshtein(a: list | str, b: list | str) -> int:
+    if a == b:
+        return 0
+    if not a:
+        return len(b)
+    if not b:
+        return len(a)
+    onceki = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        simdiki = [i]
+        for j, cb in enumerate(b, 1):
+            ekle = onceki[j] + 1
+            sil = simdiki[j - 1] + 1
+            degistir = onceki[j - 1] + (0 if ca == cb else 1)
+            simdiki.append(min(ekle, sil, degistir))
+        onceki = simdiki
+    return onceki[-1]
+
+
+def cer(tahmin: str | None, referans: str | None) -> float:
+    """#4 kuralına göre karakter hata oranı (Character Error Rate)."""
+    t = metin_normalize(tahmin)
+    r = metin_normalize(referans)
+    if not r:
+        return 0.0 if not t else 1.0
+    return _levenshtein(t, r) / len(r)
+
+
+def wer(tahmin: str | None, referans: str | None) -> float:
+    """#4 kuralına göre kelime hata oranı (noktalama ait olduğu kelimeyle kalır)."""
+    t_kelimeler = metin_normalize(tahmin).split()
+    r_kelimeler = metin_normalize(referans).split()
+    if not r_kelimeler:
+        return 0.0 if not t_kelimeler else 1.0
+    return _levenshtein(t_kelimeler, r_kelimeler) / len(r_kelimeler)
+
+
+# --------------------------------------------------------------------------- kısa alan sözlük
+
+def sozluk_eslestir(ham: str, adaylar: list[str] | None) -> tuple[str | None, float, str | None]:
+    """Kısa alan ham çıktısını bilinen kurum listesiyle karşılaştır.
+
+    Dönüş: (norm_deger, benzerlik, inceleme_gerekcesi)
+    """
+    if not adaylar or not ham:
+        return None, 0.0, None
+    temiz = metin_normalize(ham)
+    if temiz in adaylar:
+        return temiz, 1.0, None
+
+    en_iyi = None
+    en_yuksek = 0.0
+    for aday in adaylar:
+        oran = difflib.SequenceMatcher(None, temiz, aday).ratio()
+        if oran > en_yuksek:
+            en_yuksek = oran
+            en_iyi = aday
+
+    if en_iyi is not None and en_yuksek >= SOZLUK_OTOMATIK_ESIK:
+        return en_iyi, round(en_yuksek, 4), "kisaltma_eslestirme"
+    if en_iyi is not None and en_yuksek >= SOZLUK_ONERI_ESIK:
+        return en_iyi, round(en_yuksek, 4), "kisaltma_eslestirme"
+    return None, round(en_yuksek, 4), "sozluk_eslesmedi"
+
+
+# --------------------------------------------------------------------------- kayıt yardımcısı
+
+def _kayit(
+    alan_kodu: str,
+    bolum: str,
+    sayfa_no: int,
+    durum: str,
+    deger: str | None,
+    inceleme_karari: str,
+    ham_deger: str | None = None,
+    norm_deger: str | None = None,
+    guven_puani: float | None = None,
+    inceleme_gerekcesi: str | None = None,
+    **ek,
+) -> dict:
+    k = {
+        "alan_kodu": alan_kodu,
+        "bolum": bolum,
+        "sayfa_no": sayfa_no,
+        "durum": durum,
+        "ham_deger": ham_deger,
+        "norm_deger": norm_deger,
+        "deger": deger,
+        "guven_puani": guven_puani,
+        "inceleme_karari": inceleme_karari,
+    }
+    if inceleme_gerekcesi:
+        k["inceleme_gerekcesi"] = inceleme_gerekcesi
+    k.update(ek)
+    return k
+
+
+def _bolum_ve_sayfa(kod: str) -> tuple[str, int]:
+    if kod in UST_ALAN_KODLARI:
+        return "ust_bilgi", 1
+    return "acik_uclu", 2
+
+
+# --------------------------------------------------------------------------- ana okuma
+
+def oku(
+    pdf: str,
+    motor: MetinMotoru | None = None,
+    sayfa_gruplamasi: str | None = None,
+    sozlukler: dict[str, list[str]] | None = None,
+    kirpim_klasoru: str | None = None,
+) -> dict:
+    """Bir PDF'teki 4 üst kısa alan ve 5 açık uçlu el yazısı alanını oku.
+
+    `motor` verilmezse `SadeceKirpmaMotoru` kullanılır: boş kutular `boş` olarak otomatik
+    kabul edilir, dolu kutular `motor_yapilandirilmadi` gerekçesiyle incelemeye yönlendirilir.
+    """
+    aktif_motor: MetinMotoru = motor if motor is not None else SadeceKirpmaMotoru()
+    kirpma = kirp(pdf)
+    sayfalar = kirpma["sayfalar"]
+    sonuc = {
+        "girdi": pdf,
+        "motor": aktif_motor.ad,
+        "sayfa_sayisi": kirpma["sayfa_sayisi"],
+        "notlar": [],
+        "alanlar": [],
+    }
+    for s in sayfalar:
+        sonuc["notlar"].extend(f"sayfa {s['indeks'] + 1}: {n}" for n in s["notlar"])
+
+    tipler = [s["tip"] for s in sayfalar]
+    if len(sayfalar) > 1 and sayfa_gruplamasi != "doğrulanmış":
+        sonuc.update(
+            birlesik_form_sayisi=0,
+            inceleme_karari="insan incelemesi gerekli",
+            inceleme_gerekcesi="belirsiz_eslesme",
+        )
+        return sonuc
+    if None in tipler or len(set(tipler)) != len(tipler):
+        sonuc.update(
+            birlesik_form_sayisi=0,
+            inceleme_karari="insan incelemesi gerekli",
+            inceleme_gerekcesi="sayfa_tipi_belirsiz",
+        )
+        return sonuc
+
+    sonuc["birlesik_form_sayisi"] = 1
+    sonuc["sayfa_sira_hatasi"] = tipler != sorted(tipler)
+    eksik_sayfalar = [t for t in (1, 2) if t not in tipler]
+    sonuc["eksik_sayfalar"] = eksik_sayfalar
+
+    if kirpim_klasoru:
+        os.makedirs(kirpim_klasoru, exist_ok=True)
+    dosya_oneki = os.path.splitext(os.path.basename(pdf))[0]
+
+    bulunan_kirpimlar: dict[str, AlanKirpimi] = {}
+    sinir_hatali_tipler: set[int] = set()
+    for s in sayfalar:
+        if s["kirpimlar"] is None:
+            sinir_hatali_tipler.add(s["tip"])
+        else:
+            for k in s["kirpimlar"]:
+                bulunan_kirpimlar[k.alan_kodu] = k
+
+    for kod in TUM_METIN_KODLARI:
+        bolum, sayfa_no = _bolum_ve_sayfa(kod)
+        if sayfa_no in eksik_sayfalar:
+            sonuc["alanlar"].append(_kayit(
+                kod, bolum, sayfa_no,
+                durum="görüntü eksik",
+                deger=None,
+                inceleme_karari="insan incelemesi gerekli",
+                inceleme_gerekcesi="eksik_sayfa",
+            ))
+            continue
+
+        kirpim = bulunan_kirpimlar.get(kod)
+        if kirpim is None or sayfa_no in sinir_hatali_tipler:
+            sonuc["alanlar"].append(_kayit(
+                kod, bolum, sayfa_no,
+                durum="belirsiz",
+                deger=None,
+                inceleme_karari="insan incelemesi gerekli",
+                inceleme_gerekcesi="alan_siniri_dogrulanamadi",
+            ))
+            continue
+
+        kirpim_yolu = None
+        if kirpim_klasoru:
+            kirpim_yolu = os.path.join(kirpim_klasoru, f"{dosya_oneki}_{kod}.png")
+            cv2.imwrite(kirpim_yolu, kirpim.goruntu)
+
+        ek = {
+            "kutu": list(kirpim.kutu),
+            "doluluk_orani": kirpim.doluluk_orani,
+            "koyu_piksel": kirpim.koyu_piksel,
+        }
+        if kirpim_yolu:
+            ek["kirpim_referansi"] = kirpim_yolu
+
+        # Ön filtre: boş kutu modele gönderilmez (halüsinasyon önleme ve hız kazancı).
+        if kirpim.bos_mu:
+            sonuc["alanlar"].append(_kayit(
+                kod, bolum, sayfa_no,
+                durum="boş",
+                deger=None,
+                inceleme_karari="otomatik kabul",
+                ham_deger="",
+                sure_sn=0.0,
+                **ek,
+            ))
+            continue
+
+        ms = aktif_motor.oku_kirpim(kirpim.goruntu, kod, bolum)
+        sonuc["notlar"].extend(ms.notlar)
+        ek["sure_sn"] = round(ms.sure_sn, 4)
+
+        if ms.gerekce:
+            sonuc["alanlar"].append(_kayit(
+                kod, bolum, sayfa_no,
+                durum="belirsiz",
+                deger=None,
+                inceleme_karari="insan incelemesi gerekli",
+                ham_deger=None,
+                guven_puani=ms.guven,
+                inceleme_gerekcesi=ms.gerekce,
+                **ek,
+            ))
+            continue
+
+        ham = metin_normalize(ms.metin)
+        if not ham:
+            # Kutu dolu görünüyordu ama motor metin üretemedi -> güvenli biçimde incelemeye.
+            sonuc["alanlar"].append(_kayit(
+                kod, bolum, sayfa_no,
+                durum="okunaksız",
+                deger=None,
+                inceleme_karari="insan incelemesi gerekli",
+                ham_deger="",
+                guven_puani=ms.guven,
+                inceleme_gerekcesi="okunaksiz",
+                **ek,
+            ))
+            continue
+
+        norm_deger = None
+        gerekce = None
+        if bolum == "ust_bilgi" and sozlukler and kod in sozlukler:
+            norm_deger, _, gerekce = sozluk_eslestir(ham, sozlukler[kod])
+
+        if ms.guven is not None and ms.guven < GUVEN_OTOMATIK_ESIK:
+            gerekce = gerekce or "dusuk_guven"
+
+        karar = "insan incelemesi gerekli" if gerekce else "otomatik kabul"
+        son_deger = norm_deger if (norm_deger is not None and karar == "otomatik kabul") else ham
+        sonuc["alanlar"].append(_kayit(
+            kod, bolum, sayfa_no,
+            durum="okunabilir",
+            deger=son_deger,
+            inceleme_karari=karar,
+            ham_deger=ham,
+            norm_deger=norm_deger,
+            guven_puani=ms.guven,
+            inceleme_gerekcesi=gerekce,
+            **ek,
+        ))
+
+    return sonuc
