@@ -339,6 +339,46 @@
         ],
         "yanlis_soru_eslesmesi_sayisi": 0
       }
+    },
+    {
+      "girdi": "soluk-cizgi.pdf",
+      "girdi_baglami": {
+        "sayfa_gruplamasi": "doğrulanmış"
+      },
+      "kaynak_girdi": "temiz.pdf",
+      "cizgi_degisiklikleri": [
+        {
+          "sayfa": 1,
+          "konum": "OLCEK_01 ile OLCEK_02 arasındaki yatay çizgi",
+          "islem": "kaldırıldı"
+        },
+        {
+          "sayfa": 2,
+          "konum": "OLCEK_16 ile OLCEK_17 arasındaki yatay çizgi",
+          "islem": "soluklaştırıldı ve aralıklı kesildi"
+        }
+      ],
+      "referans_sayfa_sirasi": [
+        "PILOT-A/1",
+        "PILOT-A/2"
+      ],
+      "beklenen": {
+        "birlesik_form_sayisi": 1,
+        "referans": "PILOT-A",
+        "incelemeye_gidecek_alanlar": [
+          "OLCEK_01",
+          "OLCEK_02"
+        ],
+        "dogru_okunursa_kabul_edilebilir_alanlar": [
+          "OLCEK_16",
+          "OLCEK_17"
+        ],
+        "dogru_eslesmesi_beklenen_alanlar": [
+          "OLCEK_15",
+          "OLCEK_26"
+        ],
+        "yanlis_soru_eslesmesi_sayisi": 0
+      }
     }
   ]
 }
