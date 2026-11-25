@@ -1,6 +1,6 @@
 # Sentetik pilot örnekleri
 
-Bu altı PDF, temiz sayfa düzeni ile sayfalama, eşleme ve satır sınırı hatalarını ölçmek için hazırlandı. Baskı, [doğrulanan Word kaynağındaki](../../form/README.md#düzenlenebilir-kaynak-ve-sayfalama) soru ve seçenek sırasını korur. İşaretler ve bütün cevap değerleri programatik sentetiktir. Dosyalar, 150 dpi’de sayfa görüntüsü içeren PDF’lerdir. Bu çözünürlük örnek kümesi için seçildi. El yazısı doğruluğu için ayrıca elle doldurulmuş sentetik örnekler gerekir. [Issue #35](https://github.com/yusufduman78/anket-tarama/issues/35)
+Bu yedi PDF, temiz sayfa düzeni ile sayfalama, eşleme ve satır sınırı hatalarını ölçmek için hazırlandı. Baskı, [doğrulanan Word kaynağındaki](../../form/README.md#düzenlenebilir-kaynak-ve-sayfalama) soru ve seçenek sırasını korur. İşaretler ve bütün cevap değerleri programatik sentetiktir. Dosyalar, 150 dpi’de sayfa görüntüsü içeren PDF’lerdir. Bu çözünürlük örnek kümesi için seçildi. El yazısı doğruluğu için ayrıca elle doldurulmuş sentetik örnekler gerekir. [Issue #35](https://github.com/yusufduman78/anket-tarama/issues/35)
 
 | Girdi | Kontrol |
 | --- | --- |
@@ -10,6 +10,7 @@ Bu altı PDF, temiz sayfa düzeni ile sayfalama, eşleme ve satır sınırı hat
 | [Ters sıra](ters-sira.pdf) | Kaynağı doğrulanmış iki sayfa ters sırada gelir. Beklenen yanıtlar temiz örnekle aynı. Sıra hatası ayrıca kaydedilir. |
 | [Belirsiz eşleşme](belirsiz-eslesme.pdf) | Farklı iki sentetik formun birer sayfası aynı PDF’de bulunur. Nüsha eşleşmesini doğrulayan girdi bilgisi bulunmadığında tek form halinde birleştirilmesi yerine insan incelemesi beklenir. |
 | [Eksik satır çizgisi](eksik-satir-cizgisi.pdf) | Temiz formun ikinci sayfasındaki 16. ve 17. sorunun ortak yatay çizgisi kaldırıldı. Her iki soru insan incelemesine gider ve 26. sorunun yanıtı kendi kimliğini korur. |
+| [Soluk çizgi](soluk-cizgi.pdf) | İlk sayfada işaretli 1. ve 2. sorunun ortak çizgisi kaldırıldı. İkinci sayfada 16. ve 17. sorunun çizgisi soluklaştırılıp aralıklı kesildi. 1. ve 2. soru incelemeye gider. 16. ve 17. soru doğru okunursa kabul edilebilir. 15. ve 26. sorunun yanıtları kendi kimliğini korur. |
 
 [Beklenen sonuçlar](beklenen.json), temiz formun (`PILOT-A`) 35 referans alanını ve her senaryonun beklenen sonucunu içerir. Belirsiz eşleşme PDF'indeki ikinci sayfa `PILOT-B` formuna aittir. Bu formun yalnızca 2. sayfası örneklerde bulunduğu için referansı 16 alanla sınırlıdır: `OLCEK_16`–`OLCEK_26` ve `ACIK_01`–`ACIK_05`. Bu değerler, beklenen sonuç olan insan incelemesini değiştirmez. İnceleme sonrasında iki sayfanın doğru formlara ayrılıp ayrılmadığını ölçmek için kullanılabilir. Ölçek değerleri [çıktı notundaki](../cikti-bicimi.md#3-kodlama-kuralları-kaynak-1-2-3-4--öneri) sütun sırası kodlarıdır. `girdi_baglami`, değerlendirmede okuma yöntemine verilebilecek sayfa gruplaması bilgisidir. `referans_sayfa_sirasi`, `referans_formlar` ve `beklenen` alanları yalnızca sonuçları karşılaştırmak için kullanılır.
 
@@ -18,6 +19,16 @@ Eksik sayfa senaryosunda `görüntü_eksik_alanlar`, temel referanstaki ilgili a
 ## Eksik satır çizgisi ölçümü
 
 Temiz formla karşılaştırıldığında yalnızca 16. ve 17. soruyu ayıran yatay çizgi eksiktir. İlk sayfa, soru metinleri, yanıt işaretleri ve doğrulanmış sayfa gruplaması aynıdır. Yatay çizgilerin piksel kontrolünde temiz sayfada 11, bu örnekte 10 soru bölgesi bulundu. 16. ve 17. sorunun incelemeye yönlendirilmesi, sayfa düzeyinde açılmış tek bir kayıtla da karşılanabilir. Temiz formda zaten çoklu işaretli olan 2. soru kendi inceleme kaydını korur. 26. sorunun 5. seçeneğinin başka bir soruya kaymadığını kontrol et. [Soru satırı doğrulama planı](../../kararlar/0001-olcek-hizalama-ve-hucre-bulma.md#soru-satırını-doğrulama)
+
+## Soluk çizgi ölçümü
+
+Eksik satır çizgisi örneğini iki durumla tamamlar:
+- **İşaretli satırların birleşmesi:** İlk sayfada 1. ve 2. soru tek bölge gibi görünür ve bu bölgede üç işaret vardır (1. soruda bir, 2. soruda iki). Satırlar ayrılamazsa iki soru da incelemeye gider. İşaretlerin hiçbiri tahminle birine yazılmaz. Birleşen satırdan sonra 15. sorunun yanıtının bir soru kaymadığı da kontrol edilir.
+- **Soluk ve kesik çizgi:** İkinci sayfadaki çizgi silinmemiştir, açık gri ve aralıklıdır. Yöntem çizgiyi bulursa 16. ve 17. soru doğru okunabilir; bulamazsa iki soru incelemeye gider. İki durumda da yanlış soru eşleşmesi kabul edilmez.
+
+Eksik satır çizgisi örneğinde olduğu gibi, bu soruların incelemeye yönlendirilmesi sayfa ya da form düzeyinde açılmış tek bir kayıtla da karşılanabilir. [Soru satırı doğrulama planı](../../kararlar/0001-olcek-hizalama-ve-hucre-bulma.md#soru-satırını-doğrulama)
+
+Örnek [soluk_cizgi_uret.py](soluk_cizgi_uret.py) ile temiz formdan yeniden üretilebilir: `python soluk_cizgi_uret.py temiz.pdf soluk-cizgi.pdf <önizleme klasörü>`. Betik yalnızca bu iki yatay çizgiyi değiştirir; işaretler, metinler ve dikey çizgiler aynı kalır. PyMuPDF ve OpenCV gerektirir.
 
 ## Elle doldurulmuş örneklerle sonraki ölçüm
 
