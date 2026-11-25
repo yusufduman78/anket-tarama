@@ -1,0 +1,7 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Yerel ölçüm çıktıları
+olcum*.json

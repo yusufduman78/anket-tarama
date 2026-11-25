@@ -1,0 +1,342 @@
+"""Ölçek tablosu okuyucu (karar kaydı 0001, A yöntemi, temel sürüm).
+
+Akış:
+1. PDF sayfalarını gri görüntüye çevir.
+2. Her sayfada ölçek tablosunun başlığını, satır ayırıcılarını ve seçenek sütunlarını
+   tablo çizgilerinden bul. Sayfa tipini (1 veya 2) sayfadaki diğer bölümlerden tanı.
+3. Sayfaları sıraya koy; üstte başlığı olmayan ikinci sayfanın ilk satırını önceki
+   sayfanın son satırına ekle (bölünen satır).
+4. Bulunan satırları şablondaki 26 sorunun beklenen satır yükseklikleriyle hizala.
+   Bir satır iki şablon satırını kapsıyorsa (eksik çizgi) o sorular incelemeye gider.
+5. Her hücrede doluluk oranını ölç ve satır durumunu belirle.
+
+Bu sürüm soru metnini okumaz (OCR yok). Basılı soru metni doğrulaması ikinci adımda
+eklenecek. Görüntüler aynı çözünürlükte varsayılır; fotoğraf ve tarama için ölçek
+normalizasyonu ayrıca ele alınmalıdır.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+import cv2
+import numpy as np
+import pymupdf
+
+SORU_SAYISI = 26
+SECENEK_SAYISI = 5
+
+# Eşikler (150 dpi sentetik örneklerde ayarlandı; gerçek taramada yeniden ayarlanmalı)
+KOYU = 160            # çizgi tespiti için gri eşik
+IS_KOYU = 140         # işaret pikseli için gri eşik
+CIZGI_UZUNLUK = 60    # morfolojik çizgi çekirdeği (piksel)
+HUCRE_PAYI = 8        # hücre kenarından içeri bırakılan pay (piksel)
+ISARET_ESIK = 0.020   # bu oranın üstü işaretli
+BELIRSIZ_ESIK = 0.008 # bu oran ile ISARET_ESIK arası belirsiz
+HIZALAMA_TOLERANS = 0.20  # satır yüksekliğinde kabul edilen göreli fark
+
+
+# --------------------------------------------------------------------------- görüntü
+
+def pdf_sayfalari(yol: str) -> list[np.ndarray]:
+    """PDF'in her sayfasını gri görüntü olarak döndür."""
+    doc = pymupdf.open(yol)
+    sayfalar = []
+    for page in doc:
+        imgs = page.get_images(full=True)
+        if imgs:
+            info = doc.extract_image(imgs[0][0])
+            gri = cv2.imdecode(np.frombuffer(info["image"], np.uint8), cv2.IMREAD_GRAYSCALE)
+        else:  # görüntü gömülü değilse sayfayı 150 dpi'de çiz
+            pix = page.get_pixmap(dpi=150, colorspace=pymupdf.csGRAY)
+            gri = np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.width)
+        sayfalar.append(gri)
+    return sayfalar
+
+
+def _cizgi_maskesi(gri: np.ndarray, yon: str) -> np.ndarray:
+    bw = (gri < KOYU).astype(np.uint8) * 255
+    cekirdek = (CIZGI_UZUNLUK, 1) if yon == "yatay" else (1, CIZGI_UZUNLUK)
+    k = cv2.getStructuringElement(cv2.MORPH_RECT, cekirdek)
+    return cv2.morphologyEx(bw, cv2.MORPH_OPEN, k) > 0
+
+
+def _grupla(degerler, bosluk=2) -> list[tuple[int, int]]:
+    gruplar: list[list[int]] = []
+    for v in degerler:
+        if gruplar and v - gruplar[-1][-1] <= bosluk:
+            gruplar[-1].append(int(v))
+        else:
+            gruplar.append([int(v)])
+    return [(g[0], g[-1]) for g in gruplar]
+
+
+def _yatay_cizgiler(yatay: np.ndarray, x0: int, x1: int) -> list[int]:
+    kapsama = yatay[:, x0:x1].sum(axis=1) / max(1, x1 - x0)
+    return [a for a, _ in _grupla(np.where(kapsama > 0.5)[0])]
+
+
+# --------------------------------------------------------------------------- sayfa yapısı
+
+@dataclass
+class Satir:
+    sayfa: int          # girdideki sayfa sırası (0'dan)
+    parcalar: list      # [(sayfa_idx, y0, y1)]
+    yukseklik: int = 0
+
+    def __post_init__(self):
+        self.yukseklik = sum(y1 - y0 for _, y0, y1 in self.parcalar)
+
+
+@dataclass
+class SayfaYapisi:
+    indeks: int
+    tip: int | None                      # 1, 2 veya tanınamadı
+    sutunlar: list[tuple[int, int]]      # beş seçenek sütunu (x0, x1)
+    satirlar: list[tuple[int, int]]      # başlık dışı ölçek satırları (y0, y1)
+    ustte_baslik: bool                   # ölçek tablosu sayfada başlıkla mı başlıyor
+    altta_yarim: bool                    # son satır tekrar eden başlıktan sonra mı (bölünen)
+    notlar: list[str] = field(default_factory=list)
+
+
+def _sutunlar(dikey: np.ndarray) -> tuple[list[tuple[int, int]], bool]:
+    """Seçenek sütun sınırlarını ve açık uçlu tablo varlığını dikey çizgilerden bul."""
+    xs = [a for a, _ in _grupla(np.where(dikey.sum(axis=0) > 30)[0], bosluk=6)]
+    acik_uclu = any(470 <= x <= 510 for x in xs)  # açık uçlu tablonun soru/yanıt ayracı
+    adaylar = [x for x in xs if x > 400 and not (470 <= x <= 510)]
+    # dış çerçeve dahil sınırlar: soru|1|2|3|4|5|çerçeve
+    if len(adaylar) < SECENEK_SAYISI + 1:
+        return [], acik_uclu
+    sinirlar = adaylar[: SECENEK_SAYISI + 1]
+    sutunlar = [(sinirlar[i] + 3, sinirlar[i + 1]) for i in range(SECENEK_SAYISI)]
+    return sutunlar, acik_uclu
+
+
+def sayfa_yapisi(indeks: int, gri: np.ndarray) -> SayfaYapisi:
+    yatay = _cizgi_maskesi(gri, "yatay")
+    dikey = _cizgi_maskesi(gri, "dikey")
+    sutunlar, acik_uclu = _sutunlar(dikey)
+    notlar: list[str] = []
+
+    soru_cizgileri = _yatay_cizgiler(yatay, 170, 400)
+    secenek_cizgileri = _yatay_cizgiler(yatay, 450, 1150)
+    # Yalnızca seçenek bölgesinde görünen çizgi: "Önem Ölçeği" ile seçenek başlıkları arası.
+    baslik_ici = [y for y in secenek_cizgileri if all(abs(y - s) > 3 for s in soru_cizgileri)]
+
+    # Ölçek tablosunun alt sınırı: sol dış çerçevenin ilk kesintisiz parçasının sonu.
+    sol = dikey[:, 140:160].any(axis=1)
+    parcalar = [p for p in _grupla(np.where(sol)[0], bosluk=3) if p[1] - p[0] > 100]
+    tablo_alt = parcalar[0][1] if parcalar else gri.shape[0]
+
+    # Başlık bantları: her baslik_ici çizgisinin hemen üstündeki ve altındaki ayırıcı.
+    tum = sorted(set(secenek_cizgileri))
+    basliklar = []
+    for b in baslik_ici:
+        ust = max((y for y in tum if y < b - 3), default=None)
+        alt = min((y for y in tum if y > b + 3), default=None)
+        if ust is not None and alt is not None:
+            basliklar.append((ust, alt))
+
+    ayiricilar = [y for y in tum if y <= tablo_alt + 3]
+    ilk_baslik_ust = basliklar[0][0] if basliklar else None
+    ustte_baslik = bool(basliklar) and ilk_baslik_ust is not None and ilk_baslik_ust <= 200
+    # Sayfa 1'de ölçek tablosundan önce üst bilgi satırları vardır.
+    ust_bilgi = bool(basliklar) and sum(1 for y in ayiricilar if y < basliklar[0][0]) >= 4
+
+    # Satırlar: tablo bölgesindeki ardışık ayırıcılar arası, başlık bantları hariç.
+    if basliklar:
+        bas = basliklar[0][1]
+    else:  # başlıksız sayfa (önceki sayfadan devam): tablo sayfa üstünden başlar
+        bas = ayiricilar[0] if ayiricilar else 0
+    satirlar = []
+    onceki = bas
+    for y in ayiricilar:
+        if y <= onceki + 3:
+            continue
+        aralik = (onceki, y)
+        if any(b0 - 3 <= aralik[0] and aralik[1] <= b1 + 3 for b0, b1 in basliklar):
+            onceki = y
+            continue
+        satirlar.append(aralik)
+        onceki = y
+    # Tablo alt sınırına kadar kapanmamış son parça (bölünen satırın üst parçası)
+    altta_yarim = False
+    if len(basliklar) > 1 and satirlar and satirlar[-1][0] >= basliklar[-1][1] - 3:
+        altta_yarim = True
+
+    if ust_bilgi:
+        tip = 1
+    elif acik_uclu:
+        tip = 2
+    else:
+        tip = None
+        notlar.append("sayfa tipi tanınamadı")
+    if not sutunlar:
+        notlar.append("seçenek sütunları bulunamadı")
+    return SayfaYapisi(indeks, tip, sutunlar, satirlar, ustte_baslik, altta_yarim, notlar)
+
+
+# --------------------------------------------------------------------------- hizalama
+
+def sablon_yukseklikleri(sablon_pdf: str) -> list[int]:
+    """Şablondan 26 sorunun beklenen satır yüksekliklerini çıkar."""
+    yapilar = [sayfa_yapisi(i, g) for i, g in enumerate(pdf_sayfalari(sablon_pdf))]
+    yapilar.sort(key=lambda s: s.tip or 9)
+    yukseklikler = [y1 - y0 for s in yapilar for y0, y1 in s.satirlar]
+    if len(yukseklikler) != SORU_SAYISI:
+        raise ValueError(f"şablonda {len(yukseklikler)} satır bulundu, {SORU_SAYISI} bekleniyordu")
+    return yukseklikler
+
+
+def hizala(bulunan: list[int], sablon: list[int], sablon_bas: int = 0, sablon_son: int | None = None):
+    """Bulunan satır yüksekliklerini şablon satırlarına hizala.
+
+    Dönen liste her bulunan satır için (ilk_soru_indeksi, kapsanan_soru_sayisi, maliyet).
+    Bir bulunan satır 1–3 şablon satırını kapsayabilir; 1'den fazlası eksik çizgi demektir.
+    """
+    t = sablon[sablon_bas:sablon_son]
+    n, m = len(bulunan), len(t)
+    INF = float("inf")
+    dp = [[INF] * (m + 1) for _ in range(n + 1)]
+    geri = [[None] * (m + 1) for _ in range(n + 1)]
+    dp[0][0] = 0.0
+    for i in range(1, n + 1):
+        for j in range(1, m + 1):
+            for k in (1, 2, 3):
+                if j - k < 0 or dp[i - 1][j - k] == INF:
+                    continue
+                hedef = sum(t[j - k:j])
+                fark = abs(bulunan[i - 1] - hedef) / hedef
+                maliyet = dp[i - 1][j - k] + fark + (0.05 if k > 1 else 0.0)
+                if maliyet < dp[i][j]:
+                    dp[i][j] = maliyet
+                    geri[i][j] = k
+    if dp[n][m] == INF:
+        return None
+    sonuc = []
+    i, j = n, m
+    while i > 0:
+        k = geri[i][j]
+        hedef = sum(t[j - k:j])
+        sonuc.append((sablon_bas + j - k, k, abs(bulunan[i - 1] - hedef) / hedef))
+        i, j = i - 1, j - k
+    return list(reversed(sonuc))
+
+
+# --------------------------------------------------------------------------- işaret
+
+def doluluk(gri: np.ndarray, parcalar, sutun: tuple[int, int]) -> float:
+    x0, x1 = sutun[0] + HUCRE_PAYI, sutun[1] - HUCRE_PAYI
+    koyu = alan = 0
+    for _, y0, y1 in parcalar:
+        a0, a1 = y0 + HUCRE_PAYI, y1 - HUCRE_PAYI
+        if a1 <= a0:
+            continue
+        bolge = gri[a0:a1, x0:x1]
+        koyu += int((bolge < IS_KOYU).sum())
+        alan += bolge.size
+    return koyu / alan if alan else 0.0
+
+
+# --------------------------------------------------------------------------- ana okuma
+
+def alan_kodu(i: int) -> str:
+    return f"OLCEK_{i + 1:02d}"
+
+
+def kayit(kod, durum, deger, karar, gerekce=None, **ek):
+    k = {"alan_kodu": kod, "durum": durum, "deger": deger, "inceleme_karari": karar}
+    if gerekce:
+        k["inceleme_gerekcesi"] = gerekce
+    k.update(ek)
+    return k
+
+
+def oku(pdf: str, sablon: list[int], sayfa_gruplamasi: str = "doğrulanmış") -> dict:
+    """Bir PDF'teki ölçek yanıtlarını oku. Dönen sözlük form ve alan kayıtlarını içerir."""
+    goruntuler = pdf_sayfalari(pdf)
+    yapilar = [sayfa_yapisi(i, g) for i, g in enumerate(goruntuler)]
+    sonuc = {"girdi": pdf, "sayfa_sayisi": len(yapilar), "notlar": [], "alanlar": []}
+    for s in yapilar:
+        sonuc["notlar"] += [f"sayfa {s.indeks + 1}: {n}" for n in s.notlar]
+
+    tipler = [s.tip for s in yapilar]
+    if sayfa_gruplamasi != "doğrulanmış":
+        # Sayfaların aynı nüshaya ait olduğu bilinmiyor: birleştirme yok, form incelemeye.
+        sonuc.update(birlesik_form_sayisi=0, inceleme_karari="insan incelemesi gerekli",
+                     inceleme_gerekcesi="belirsiz_eslesme")
+        return sonuc
+    if None in tipler or len(set(tipler)) != len(tipler):
+        sonuc.update(birlesik_form_sayisi=0, inceleme_karari="insan incelemesi gerekli",
+                     inceleme_gerekcesi="sayfa_tipi_belirsiz")
+        return sonuc
+
+    sonuc["birlesik_form_sayisi"] = 1
+    sonuc["sayfa_sira_hatasi"] = tipler != sorted(tipler)
+    yapilar.sort(key=lambda s: s.tip)
+    eksik_sayfalar = [t for t in (1, 2) if t not in tipler]
+    sonuc["eksik_sayfalar"] = eksik_sayfalar
+
+    # Satırları sayfa sırasıyla topla; başlıksız ikinci sayfanın ilk satırı bölünen satırdır.
+    satirlar: list[Satir] = []
+    for s in yapilar:
+        for n, (y0, y1) in enumerate(s.satirlar):
+            parca = (s.indeks, y0, y1)
+            devam = (n == 0 and not s.ustte_baslik and satirlar
+                      and yapilar[0].altta_yarim and s.tip == 2)
+            if devam:
+                onceki = satirlar.pop()
+                satirlar.append(Satir(onceki.sayfa, onceki.parcalar + [parca]))
+                sonuc["bolunen_satir"] = True
+            else:
+                satirlar.append(Satir(s.indeks, [parca]))
+
+    # Şablonla hizala. Eksik sayfa varsa yalnızca mevcut sayfanın sorularıyla.
+    sablon_bas, sablon_son = 0, None
+    if eksik_sayfalar == [2]:
+        sablon_son = len(yapilar[0].satirlar) if not yapilar[0].altta_yarim else None
+    elif eksik_sayfalar == [1]:
+        sablon_bas = SORU_SAYISI - len(satirlar)
+    hizalama = hizala([s.yukseklik for s in satirlar], sablon, sablon_bas, sablon_son)
+
+    kapsanan = set()
+    sutunlar = yapilar[0].sutunlar or (yapilar[-1].sutunlar if yapilar else [])
+    if hizalama is None:
+        sonuc["notlar"].append("satırlar şablonla hizalanamadı")
+        for i in range(SORU_SAYISI):
+            sonuc["alanlar"].append(kayit(alan_kodu(i), "belirsiz", None, "insan incelemesi gerekli",
+                                          "satir_sayisi_uyusmazligi"))
+        return sonuc
+
+    for satir, (ilk, adet, fark) in zip(satirlar, hizalama):
+        kodlar = [alan_kodu(i) for i in range(ilk, ilk + adet)]
+        kapsanan.update(range(ilk, ilk + adet))
+        oranlar = [round(doluluk(goruntuler[satir.parcalar[0][0]], satir.parcalar, c), 4)
+                   if len({p[0] for p in satir.parcalar}) == 1 else
+                   round(max(doluluk(goruntuler[p[0]], [p], c) for p in satir.parcalar), 4)
+                   for c in sutunlar]
+        if adet > 1 or fark > HIZALAMA_TOLERANS:
+            for kod in kodlar:
+                sonuc["alanlar"].append(kayit(kod, "belirsiz", None, "insan incelemesi gerekli",
+                                              "satir_siniri_dogrulanamadi", doluluk=oranlar))
+            continue
+        isaretli = [i + 1 for i, o in enumerate(oranlar) if o >= ISARET_ESIK]
+        belirsiz = [i + 1 for i, o in enumerate(oranlar) if BELIRSIZ_ESIK <= o < ISARET_ESIK]
+        kod = kodlar[0]
+        if belirsiz:
+            sonuc["alanlar"].append(kayit(kod, "belirsiz", None, "insan incelemesi gerekli",
+                                          "belirsiz_isaret", doluluk=oranlar))
+        elif len(isaretli) > 1:
+            sonuc["alanlar"].append(kayit(kod, "çoklu", ";".join(map(str, isaretli)),
+                                          "insan incelemesi gerekli", "coklu_isaret", doluluk=oranlar))
+        elif len(isaretli) == 1:
+            sonuc["alanlar"].append(kayit(kod, "tek seçim", str(isaretli[0]), "otomatik kabul",
+                                          doluluk=oranlar))
+        else:
+            sonuc["alanlar"].append(kayit(kod, "boş", None, "otomatik kabul", doluluk=oranlar))
+
+    for i in range(SORU_SAYISI):
+        if i not in kapsanan:
+            sonuc["alanlar"].append(kayit(alan_kodu(i), "görüntü eksik", None,
+                                          "insan incelemesi gerekli", "eksik_sayfa"))
+    sonuc["alanlar"].sort(key=lambda k: k["alan_kodu"])
+    return sonuc
