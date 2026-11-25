@@ -9,6 +9,7 @@ Her senaryo için okuyucunun çıktısını beklenen.json ile karşılaştırır
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 import os
 import sys
@@ -317,68 +318,106 @@ def _metin_ozeti(cikti: dict) -> str:
     return f"{m['doğrulandı']} / {m['çelişki']} / {m['doğrulanamadı']}" if m else "-"
 
 
-def farkli_baski_olcumu(klasor: str, beklenen: dict, gecici: str) -> dict:
-    """Okunan formlar şablondan farklı yerleşimli bir baskıdaysa şablon o baskıdan hazırlanmalı.
+YERLESIM_GEREKCELERI = {"satir_siniri_dogrulanamadi", "yerlesim_belirsiz", "sayfa_bukuk", "eksik_sayfa",
+                        "soru_metni_celiskisi"}
 
-    fotograf_uret.farkli_baski ile temiz formun sütunları kaydırılmış, satır aralıkları doğrusal
-    olmayan biçimde değiştirilmiş bir "baskısı" üretilir. Bu baskının fotoğrafından (2. sayfa ters
-    çekilmiş) sablon_hazirla ile şablon hazırlanır; aynı baskının fotoğrafları bu şablonla okunur."""
-    temiz = os.path.join(klasor, "temiz.pdf")
+
+def _sablonla_oku(sayfalar: list, sablon_fotolari: list, koseler, ref: dict, gecici: str, etiket: str):
+    """Fotoğraflardan şablon hazırla; aynı baskının açılı ve gölgeli fotoğraflarını bu şablonla oku.
+
+    Dönen: (yollar ya da hata metni, geometri, [(profil, otomatik kabul, hatalı, yerleşim kaynaklı inceleme)])."""
+    try:
+        duz, geo, yollar = sablon_hazirla.sablon_hazirla(sablon_fotolari, koseler)
+    except ValueError as e:
+        return str(e), None, []
+    dosyalar = []
+    for i, g in enumerate(duz):
+        dosyalar.append(os.path.join(gecici, f"{etiket}-sablon-{i + 1}.png"))
+        cv2.imwrite(dosyalar[-1], g)
+    sablon = okuyucu.sablon_yukle(dosyalar)
+    hizalayici = hizalama.Hizalayici(sablon)
+    sonuc = []
+    for p_no, p_ad in enumerate(("açılı", "gölgeli")):
+        yollar_ = []
+        for i, g in enumerate(sayfalar):
+            yollar_.append(os.path.join(gecici, f"{etiket}-{p_no}-{i + 1}.jpg"))
+            foto = fotograf_uret.fotografla(g, fotograf_uret.PROFILLER[p_ad], 8400 + 10 * p_no + i)
+            cv2.imencode(".jpg", foto.goruntu)[1].tofile(yollar_[-1])
+        c = _oku(yollar_, sablon, "doğrulanmış", hizalayici)
+        otomatik, hatali = _okuma_ozeti(c, ref)
+        yerlesim = sorted(a["alan_kodu"] for a in c.get("alanlar", [])
+                          if a.get("inceleme_gerekcesi") in YERLESIM_GEREKCELERI)
+        if c.get("birlesik_form_sayisi") != 1:
+            yerlesim = [f"form okunmadı: {c.get('inceleme_gerekcesi')}"]
+        sonuc.append((p_ad, otomatik, hatali, yerlesim))
+    return yollar, geo, sonuc
+
+
+def sablon_hazirlama_olcumu(klasor: str, beklenen: dict, gecici: str) -> dict:
+    """Boş baskının fotoğrafından şablon hazırlama (sablon_hazirla) ve o şablonla okuma.
+
+    İki baskı denenir: temiz.pdf ve fotograf_uret.farkli_baski ile sütunları kaydırılmış, satır
+    aralıkları doğrusal olmayan biçimde değişmiş bir baskı. Şablon fotoğrafında 2. sayfa ters
+    çekilmiştir. Çekim koşulları:
+    - daraltılmış kadraj: kâğıdın köşeleri ve kenarları görünmez (PR #48 incelemesindeki durum),
+    - açık zemin: kâğıt zeminden ayrılmaz,
+    - ikisi birden ve güçlü perspektifle daraltılmış kadraj,
+    - elle verilen kâğıt köşeleri (köşeler kadrajın dışında).
+    Her koşulda şablon hazırlanmalı; aynı baskının açılı ve gölgeli fotoğrafları bu şablonla
+    yanlış otomatik kabul olmadan okunmalı ve hiçbir alan yerleşim kaynaklı incelemeye gitmemeli.
+    İşaret eşiğine takılan alanlar (belirsiz_isaret, #50) ayrıca sayılmaz."""
     ref = _ref_olcek(beklenen["referans_formlar"]["PILOT-A"])
+    temiz = okuyucu.pdf_sayfalari(os.path.join(klasor, "temiz.pdf"))
+    baskilar = {"temiz baskı": temiz, "farklı baskı": [fotograf_uret.farkli_baski(g) for g in temiz]}
     kontroller = []
-    baski = [fotograf_uret.farkli_baski(g) for g in okuyucu.pdf_sayfalari(temiz)]
+    toplam_otomatik = 0
+    toplam_hatali = 0
 
-    varsayilan = [okuyucu.sayfa_yapisi(i, g) for i, g in enumerate(baski)]
+    varsayilan = [okuyucu.sayfa_yapisi(i, g) for i, g in enumerate(baskilar["farklı baskı"])]
     kontroller.append(("farklı baskı varsayılan (temiz.pdf) geometrisiyle okunamıyor",
                        [y.tip for y in varsayilan] != [1, 2]
                        or sum(len(y.satirlar) for y in varsayilan) != okuyucu.SORU_SAYISI,
                        f"sayfa tipleri {[y.tip for y in varsayilan]}, satırlar {[len(y.satirlar) for y in varsayilan]}"))
 
-    sablon_fotolari = [fotograf_uret.fotografla(g, fotograf_uret.PROFILLER["düz"], 8000 + i).goruntu
-                       for i, g in enumerate(baski)]
-    sablon_fotolari[1] = cv2.rotate(sablon_fotolari[1], cv2.ROTATE_180)
-    try:
-        sayfalar, geo = sablon_hazirla.sablon_hazirla(sablon_fotolari)
-    except ValueError as e:
-        kontroller.append(("baskının fotoğrafından şablon hazırlandı", False, str(e)))
-        return {"girdi": "farklı baskı: fotoğraftan şablon", "cikti": {"notlar": []},
-                "degerlendirme": {"kontroller": kontroller, "otomatik_kabul": "-", "otomatik_kabul_hatasi": 0,
-                                  "inceleme": "-"}}
-    yollar = []
-    for i, g in enumerate(sayfalar):
-        yollar.append(os.path.join(gecici, f"baski-sablon-{i + 1}.png"))
-        cv2.imwrite(yollar[-1], g)
-    sablon = okuyucu.sablon_yukle(yollar)
-    kontroller.append(("baskının fotoğrafından şablon hazırlandı (2. sayfa ters çekilmiş)",
-                       geo != okuyucu.VARSAYILAN_GEOMETRI and sablon.sayfa1_soru == 15,
-                       f"geometri {geo.ozet()}"))
-    hizalayici = hizalama.Hizalayici(sablon)
-    toplam_otomatik = 0
-    for p_no, p_ad in enumerate(("açılı", "gölgeli", "ters tutulmuş")):
-        yollar = []
-        for i, g in enumerate(baski):
-            yollar.append(os.path.join(gecici, f"baski-{p_no}-{i + 1}.jpg"))
-            foto = fotograf_uret.fotografla(g, fotograf_uret.PROFILLER[p_ad], 8100 + 10 * p_no + i)
-            cv2.imencode(".jpg", foto.goruntu)[1].tofile(yollar[-1])
-        c = _oku(yollar, sablon, "doğrulanmış", hizalayici)
-        otomatik, hatali = _okuma_ozeti(c, ref)
-        toplam_otomatik += otomatik
-        # Bu bölüm şablonu ve geometriyi sınar. Yalnız OCR yüzünden incelemeye giden satırlar
-        # (soru_metni_dogrulanamadi) güvenli kayıptır; ayrıca sayılıp raporlanır.
-        ocr_kaybi = sorted(a["alan_kodu"] for a in c.get("alanlar", [])
-                           if a.get("inceleme_gerekcesi") == "soru_metni_dogrulanamadi")
-        diger = sorted(a["alan_kodu"] for a in c.get("alanlar", []) if a["inceleme_karari"] != KABUL
-                       and a["alan_kodu"] != "OLCEK_02"
-                       and a.get("inceleme_gerekcesi") != "soru_metni_dogrulanamadi")
-        kontroller.append((f"farklı baskının fotoğrafı ({p_ad}) kendi şablonuyla okundu",
-                           c.get("birlesik_form_sayisi") == 1 and not hatali and not diger
-                           and otomatik + len(set(ocr_kaybi) - {"OLCEK_02"}) == 25,
-                           f"gerekçe {c.get('inceleme_gerekcesi')}, otomatik kabul {otomatik}/26, "
-                           f"hatalı: {hatali or 'yok'}, OCR kaybı: {ocr_kaybi or 'yok'}, "
-                           f"başka nedenle inceleme: {diger or 'yok'}"))
-    return {"girdi": "farklı baskı: fotoğraftan şablon", "cikti": {"notlar": []},
+    acik = dataclasses.replace(fotograf_uret.PROFILLER["düz"], zemin=215)
+    kosullar = [
+        ("düz çekim", fotograf_uret.PROFILLER["düz"], False, False),
+        ("daraltılmış kadraj", fotograf_uret.PROFILLER["düz"], True, False),
+        ("açık zemin", acik, False, False),
+        ("açık zemin, daraltılmış kadraj", acik, True, False),
+        ("güçlü perspektif, daraltılmış kadraj", fotograf_uret.PROFILLER["açılı"], True, False),
+        ("elle verilen köşeler, daraltılmış kadraj", fotograf_uret.PROFILLER["açılı"], True, True),
+    ]
+    for b_ad, sayfalar in baskilar.items():
+        for k_no, (k_ad, profil, dar, elle) in enumerate(kosullar):
+            fotolar, koseler = [], []
+            for i, g in enumerate(sayfalar):
+                f = fotograf_uret.fotografla(g, profil, 8300 + i)
+                if dar:
+                    f = fotograf_uret.kadraji_daralt(f, g)
+                h, w = g.shape
+                kagit = cv2.perspectiveTransform(np.float32([[0, 0], [w, 0], [w, h], [0, h]]).reshape(-1, 1, 2),
+                                                 f.donusum).reshape(4, 2)
+                fotolar.append(f.goruntu)
+                koseler.append(kagit if elle else None)
+            fotolar[1] = cv2.rotate(fotolar[1], cv2.ROTATE_180)
+            if elle:  # ters çekilen sayfanın köşeleri de döndürülmüş fotoğrafa taşınır
+                fh, fw = fotolar[1].shape
+                koseler[1] = np.float32([[fw - 1 - x, fh - 1 - y] for x, y in koseler[1]])
+            yollar, geo, okumalar = _sablonla_oku(sayfalar, fotolar, koseler, ref, gecici, f"b{k_no}{len(b_ad)}")
+            if geo is None:
+                kontroller.append((f"{b_ad}, {k_ad}: şablon hazırlandı", False, yollar))
+                continue
+            ayrinti = "; ".join(f"{p}: otomatik kabul {o}/26, hatalı {h or 'yok'}, yerleşim kaynaklı inceleme {y or 'yok'}"
+                                for p, o, h, y in okumalar)
+            basarili = all(not h and not y for _, _, h, y in okumalar)
+            toplam_otomatik += sum(o for _, o, _, _ in okumalar)
+            toplam_hatali += sum(len(h) for _, _, h, _ in okumalar)
+            kontroller.append((f"{b_ad}, {k_ad}: şablon hazırlandı ve okundu", basarili,
+                               f"düzleştirme {yollar}; {ayrinti}"))
+    return {"girdi": "fotoğraftan şablon hazırlama (iki baskı, altı çekim koşulu)", "cikti": {"notlar": []},
             "degerlendirme": {"kontroller": kontroller, "otomatik_kabul": toplam_otomatik,
-                              "otomatik_kabul_hatasi": 0, "inceleme": "-"}}
+                              "otomatik_kabul_hatasi": toplam_hatali, "inceleme": "-"}}
 
 
 def rapor(sonuclar: list[dict]) -> str:
@@ -472,7 +511,7 @@ def main(argv=None) -> int:
         with tempfile.TemporaryDirectory(prefix="anket-foto-") as gecici:
             sonuclar += fotograf_olcumu(args.klasor, beklenen, sablon, hizalayici, gecici)
             sonuclar.append(fotograf_negatifleri(args.klasor, beklenen, sablon, hizalayici, gecici))
-            sonuclar.append(farkli_baski_olcumu(args.klasor, beklenen, gecici))
+            sonuclar.append(sablon_hazirlama_olcumu(args.klasor, beklenen, gecici))
 
     if args.json:
         with open(args.json, "w", encoding="utf-8") as f:

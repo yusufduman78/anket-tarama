@@ -143,8 +143,10 @@ class Hizalayici:
                                   notlar=["iki şablon sayfası yakın skor verdi"])
 
         sh, sw = s.goruntu.shape
-        genislik = np.ptp(ic_noktalar[:, 0]) / sw
-        yukseklik = np.ptp(ic_noktalar[:, 1]) / sh
+        # Kapsama, şablonun basılı alanına göre ölçülür (şablonun kenar payı geniş olabilir).
+        ax0, ay0, ax1, ay1 = s.alan
+        genislik = np.ptp(ic_noktalar[:, 0]) / max(1, ax1 - ax0)
+        yukseklik = np.ptp(ic_noktalar[:, 1]) / max(1, ay1 - ay0)
         if genislik < KAPSAMA or yukseklik < KAPSAMA:
             return HizalamaSonucu(False, tip=s.tip, tutarli=n, skorlar=skorlar, gerekce="hizalama_zayif",
                                   notlar=[f"eşleşme kapsaması {genislik:.2f} × {yukseklik:.2f}"])

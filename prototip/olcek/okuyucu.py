@@ -255,11 +255,37 @@ def _sablon_olcekle(gri: np.ndarray) -> np.ndarray:
     return cv2.resize(gri, None, fx=k, fy=k, interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_CUBIC)
 
 
+def _dis_cerceve(dikey: np.ndarray, xs: list[int]) -> tuple[int, int] | None:
+    """Tablonun sol ve sağ dış çerçevesi: dikey uzantısı (en uzun kesintisiz parçasının başı ve
+    sonu) birbirine yakın ve aralarındaki uzaklık en büyük olan uzun çizgi çifti."""
+    h = dikey.shape[0]
+    uzanti = {}
+    for x in xs:
+        # Hafif eğik ya da yer yer kesik çizgi için geniş pencere ve küçük boşluk toleransı.
+        sutun = dikey[:, max(0, x - 5):x + 6].any(axis=1)
+        parcalar = _grupla(np.where(sutun)[0], bosluk=20)
+        if parcalar:
+            uzanti[x] = max(parcalar, key=lambda p: p[1] - p[0])
+    en_iyi = None
+    for i, a in enumerate(xs):
+        for b in xs[i + 1:]:
+            if a not in uzanti or b not in uzanti:
+                continue
+            (a0, a1), (b0, b1) = uzanti[a], uzanti[b]
+            if a1 - a0 < 0.3 * h or abs(a0 - b0) > 0.02 * h or abs(a1 - b1) > 0.02 * h:
+                continue
+            if en_iyi is None or b - a > en_iyi[1] - en_iyi[0]:
+                en_iyi = (a, b)
+    return en_iyi
+
+
 def geometri_cikar(sayfalar: list[np.ndarray]) -> Geometri:
     """Şablonun iki düz sayfasından tablo geometrisini çıkar.
 
-    - Sayfa 1'deki uzun dikey çizgiler: en soldaki, ölçek tablosunun sol çerçevesi; en sağdaki
-      altı çizgi, soru|1|2|3|4|5|sağ çerçeve sınırları.
+    - Sayfa 1'deki tablonun dış çerçevesi: aynı yükseklikte başlayıp biten (dikey uzantıları
+      örtüşen) ve en geniş aralığı veren uzun dikey çizgi çifti. Seçenek sınırları yalnızca bu iki
+      çerçevenin arasındaki çizgilerden alınır (soru|1|2|3|4|5 ve sağ çerçeve). Tablo dışındaki
+      çizgiler (kâğıt kenarı, kadraj kenarı) böylece sütun sayılmaz.
     - Sayfa 2'de sayfa 1'de olmayan uzun dikey çizgi: açık uçlu tablonun ayracı.
     - Başlık sınırı: iki sayfadaki ilk ölçek satırının ortası (sayfa 2'de tablo başlığı üstte).
     Çıkan geometri şablonun kendisinde doğrulanır: sayfa tipleri 1 ve 2, toplam 26 satır.
@@ -269,25 +295,33 @@ def geometri_cikar(sayfalar: list[np.ndarray]) -> Geometri:
     hatalar = []
     for s1, s2 in (sayfalar, sayfalar[::-1]):
         h = s1.shape[0]
-        x1 = _dikey_konumlar(_cizgi_maskesi(s1, "dikey"), int(0.08 * h))
+        dikey1 = _cizgi_maskesi(s1, "dikey")
+        x1 = _dikey_konumlar(dikey1, int(0.08 * h))
         x2 = _dikey_konumlar(_cizgi_maskesi(s2, "dikey"), int(0.08 * h))
-        if len(x1) < SECENEK_SAYISI + 2:
-            hatalar.append(f"sayfa 1'de {len(x1)} uzun dikey çizgi")
+        cerceve = _dis_cerceve(dikey1, x1)
+        if cerceve is None:
+            hatalar.append(f"sayfa 1'de tablo çerçevesi bulunamadı ({len(x1)} uzun dikey çizgi)")
             continue
-        secenek = tuple(int(x) for x in x1[-(SECENEK_SAYISI + 1):])
-        if min(np.diff(secenek)) < 40 or secenek[0] - x1[0] < 100:
+        sol, sag = cerceve
+        ic = [x for x in x1 if sol + GEOMETRI_TOLERANS < x < sag - GEOMETRI_TOLERANS]
+        if len(ic) < SECENEK_SAYISI:
+            hatalar.append(f"çerçeve içinde {len(ic)} dikey çizgi, {SECENEK_SAYISI} bekleniyordu")
+            continue
+        secenek = tuple(int(x) for x in ic[-SECENEK_SAYISI:]) + (int(sag),)
+        if min(np.diff(secenek)) < 40 or secenek[0] - sol < 100:
             hatalar.append(f"sütun sınırları olağan dışı: {secenek}")
             continue
-        ayrac = [x for x in x2 if all(abs(x - y) > GEOMETRI_TOLERANS for y in x1) and x1[0] < x < secenek[-1]]
+        x1 = [x for x in x1 if sol - GEOMETRI_TOLERANS <= x <= sag + GEOMETRI_TOLERANS]
+        ayrac = [x for x in x2 if all(abs(x - y) > GEOMETRI_TOLERANS for y in x1) and sol < x < secenek[-1]]
         if len(ayrac) != 1:
             hatalar.append(f"açık uçlu ayraç bulunamadı ({ayrac})")
             continue
-        taslak = Geometri(int(x1[0]), secenek, int(ayrac[0]), h)
+        taslak = Geometri(int(sol), secenek, int(ayrac[0]), h)
         y1, y2 = sayfa_yapisi(0, s1, taslak), sayfa_yapisi(1, s2, taslak)
         if not (y1.satirlar and y2.satirlar):
             hatalar.append("ölçek satırları bulunamadı")
             continue
-        geo = Geometri(int(x1[0]), secenek, int(ayrac[0]), (y1.satirlar[0][0] + y2.satirlar[0][0]) // 2)
+        geo = Geometri(int(sol), secenek, int(ayrac[0]), (y1.satirlar[0][0] + y2.satirlar[0][0]) // 2)
         y1, y2 = sayfa_yapisi(0, s1, geo), sayfa_yapisi(1, s2, geo)
         sayi = len(y1.satirlar) + len(y2.satirlar)
         if (y1.tip, y2.tip) == (1, 2) and sayi == SORU_SAYISI:
