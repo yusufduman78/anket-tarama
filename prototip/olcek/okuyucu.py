@@ -10,9 +10,11 @@ Akış:
    Bir satır iki şablon satırını kapsıyorsa (eksik çizgi) o sorular incelemeye gider.
 5. Her hücrede doluluk oranını ölç ve satır durumunu belirle.
 
-Bu sürüm soru metnini okumaz (OCR yok). Basılı soru metni doğrulaması ikinci adımda
-eklenecek. Görüntüler aynı çözünürlükte varsayılır; fotoğraf ve tarama için ölçek
-normalizasyonu ayrıca ele alınmalıdır.
+Fotoğraf ve taramalar için oku() bir hizalama.Hizalayici ile çağrılır; her sayfa önce
+şablon boyutuna hizalanır. Hizalayıcı verilmezse görüntülerin şablonla aynı çözünürlükte
+ve düz olduğu varsayılır (sentetik PDF'ler).
+
+Bu sürüm soru metnini okumaz (OCR yok). Basılı soru metni doğrulaması sonraki adımda eklenecek.
 """
 from __future__ import annotations
 
@@ -33,6 +35,8 @@ HUCRE_PAYI = 8        # hücre kenarından içeri bırakılan pay (piksel)
 ISARET_ESIK = 0.020   # bu oranın üstü işaretli
 BELIRSIZ_ESIK = 0.008 # bu oran ile ISARET_ESIK arası belirsiz
 HIZALAMA_TOLERANS = 0.20  # satır yüksekliğinde kabul edilen göreli fark
+BUKULME_ESIK = 4.0    # bir tablo çizgisinin sütunlar arasındaki en büyük dikey sapması (piksel);
+                      # HUCRE_PAYI'nın yarısı. Üstü, kâğıt kıvrımı gibi düzeltilemeyen bozulma.
 
 
 # --------------------------------------------------------------------------- görüntü
@@ -51,6 +55,18 @@ def pdf_sayfalari(yol: str) -> list[np.ndarray]:
             gri = np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.width)
         sayfalar.append(gri)
     return sayfalar
+
+
+def girdi_goruntuleri(girdi) -> list[np.ndarray]:
+    """PDF yolu, tek görüntü yolu ya da sıralı görüntü yolları listesinden gri sayfalar."""
+    if isinstance(girdi, (list, tuple)):
+        return [g for yol in girdi for g in girdi_goruntuleri(yol)]
+    if str(girdi).lower().endswith(".pdf"):
+        return pdf_sayfalari(girdi)
+    gri = cv2.imdecode(np.fromfile(girdi, np.uint8), cv2.IMREAD_GRAYSCALE)
+    if gri is None:
+        raise ValueError(f"görüntü okunamadı: {girdi}")
+    return [gri]
 
 
 def _cizgi_maskesi(gri: np.ndarray, yon: str) -> np.ndarray:
@@ -175,6 +191,29 @@ def sayfa_yapisi(indeks: int, gri: np.ndarray) -> SayfaYapisi:
     return SayfaYapisi(indeks, tip, sutunlar, satirlar, ustte_baslik, altta_yarim, notlar)
 
 
+def cizgi_sapmasi(gri: np.ndarray, yapi: SayfaYapisi) -> float:
+    """Ölçek satırı sınır çizgilerinin sütundan sütuna en büyük dikey sapması (piksel).
+
+    Düz bir kâğıtta her yatay çizgi bütün sütunlarda aynı yüksekliktedir. Kâğıt kıvrıksa
+    çizgi dalgalanır; homografi bunu düzeltemez ve hücre sınırları güvenilmez olur.
+    """
+    if not yapi.sutunlar:
+        return 0.0
+    yatay = _cizgi_maskesi(gri, "yatay")
+    araliklar = [(150, yapi.sutunlar[0][0] - 8)] + list(yapi.sutunlar)
+    en = 0.0
+    for b in sorted({y for satir in yapi.satirlar for y in satir}):
+        ust = max(0, b - 15)
+        konumlar = []
+        for x0, x1 in araliklar:
+            satirlar = np.where(yatay[ust:b + 16, x0 + 5:x1 - 5].any(axis=1))[0]
+            if len(satirlar):
+                konumlar.append(ust + satirlar.mean())
+        if len(konumlar) > 1:
+            en = max(en, max(konumlar) - min(konumlar))
+    return float(en)
+
+
 # --------------------------------------------------------------------------- hizalama
 
 @dataclass
@@ -232,15 +271,27 @@ def hizala(bulunan: list[int], sablon: list[int], sablon_bas: int = 0, sablon_so
 
 # --------------------------------------------------------------------------- işaret
 
-def doluluk(gri: np.ndarray, parcalar, sutun: tuple[int, int]) -> float:
+def tablo_cizgileri(gri: np.ndarray) -> np.ndarray:
+    """Sayfadaki yatay ve dikey tablo çizgisi pikselleri (2 piksel genişletilmiş).
+
+    Hücre doluluğu ölçülürken bu pikseller sayılmaz. Kâğıt kıvrımı veya küçük hizalama
+    hatasıyla hücre içine giren çizgi parçası böylece işaret sayılmaz.
+    """
+    cizgi = (_cizgi_maskesi(gri, "yatay") | _cizgi_maskesi(gri, "dikey")).astype(np.uint8)
+    return cv2.dilate(cizgi, np.ones((5, 5), np.uint8)) > 0
+
+
+def doluluk(gri: np.ndarray, parcalar, sutun: tuple[int, int], cizgi: np.ndarray | None = None) -> float:
     x0, x1 = sutun[0] + HUCRE_PAYI, sutun[1] - HUCRE_PAYI
     koyu = alan = 0
     for _, y0, y1 in parcalar:
         a0, a1 = y0 + HUCRE_PAYI, y1 - HUCRE_PAYI
         if a1 <= a0:
             continue
-        bolge = gri[a0:a1, x0:x1]
-        koyu += int((bolge < IS_KOYU).sum())
+        bolge = gri[a0:a1, x0:x1] < IS_KOYU
+        if cizgi is not None:
+            bolge &= ~cizgi[a0:a1, x0:x1]
+        koyu += int(bolge.sum())
         alan += bolge.size
     return koyu / alan if alan else 0.0
 
@@ -259,16 +310,37 @@ def kayit(kod, durum, deger, karar, gerekce=None, **ek):
     return k
 
 
-def oku(pdf: str, sablon: Sablon, sayfa_gruplamasi: str | None = None) -> dict:
-    """Bir PDF'teki ölçek yanıtlarını oku. Dönen sözlük form ve alan kayıtlarını içerir.
+def oku(girdi, sablon: Sablon, sayfa_gruplamasi: str | None = None, hizalayici=None) -> dict:
+    """Bir girdideki ölçek yanıtlarını oku. Dönen sözlük form ve alan kayıtlarını içerir.
 
+    girdi: PDF yolu, görüntü yolu ya da aynı nüshanın sayfalarına ait görüntü yolları listesi.
     sayfa_gruplamasi: Birden çok sayfanın aynı nüshaya ait olduğu dışarıdan doğrulanmışsa
     "doğrulanmış" verilir. Verilmezse çok sayfalı girdiler birleştirilmez ve incelemeye gider;
     sayfaların aynı forma ait olduğu varsayılmaz.
+    hizalayici: Verilirse (hizalama.Hizalayici) her sayfa önce şablona hizalanır. Fotoğraf ve
+    taramalar için gerekir. Bir sayfa hizalanamazsa form okunmaz ve incelemeye gider.
     """
-    goruntuler = pdf_sayfalari(pdf)
+    goruntuler = girdi_goruntuleri(girdi)
+    sonuc = {"girdi": girdi, "sayfa_sayisi": len(goruntuler), "notlar": [], "alanlar": []}
+    hizalama_tipleri = None
+    if hizalayici is not None:
+        sonuclar = [hizalayici.hizala(g) for g in goruntuler]
+        sonuc["hizalama"] = [r.ozet() for r in sonuclar]
+        basarisiz = [(i, r) for i, r in enumerate(sonuclar) if not r.basarili]
+        if basarisiz:
+            for i, r in basarisiz:
+                sonuc["notlar"].append(f"sayfa {i + 1}: hizalanamadı ({r.gerekce}; {'; '.join(r.notlar)})")
+            sonuc.update(birlesik_form_sayisi=0, inceleme_karari="insan incelemesi gerekli",
+                         inceleme_gerekcesi=basarisiz[0][1].gerekce)
+            return sonuc
+        goruntuler = [r.goruntu for r in sonuclar]
+        hizalama_tipleri = [r.tip for r in sonuclar]
     yapilar = [sayfa_yapisi(i, g) for i, g in enumerate(goruntuler)]
-    sonuc = {"girdi": pdf, "sayfa_sayisi": len(yapilar), "notlar": [], "alanlar": []}
+    if hizalama_tipleri is not None:
+        for s, t in zip(yapilar, hizalama_tipleri):
+            if s.tip != t:  # hizalamanın seçtiği sayfa ile tablo yapısı çelişiyor
+                s.notlar.append(f"hizalama sayfa {t} dedi, yapı sayfa {s.tip}")
+                s.tip = None
     for s in yapilar:
         sonuc["notlar"] += [f"sayfa {s.indeks + 1}: {n}" for n in s.notlar]
 
@@ -316,6 +388,12 @@ def oku(pdf: str, sablon: Sablon, sayfa_gruplamasi: str | None = None) -> dict:
     hizalama = hizala([s.yukseklik for s in satirlar], sablon.yukseklikler, sablon_bas, sablon_son)
 
     kapsanan = set()
+    cizgiler = [tablo_cizgileri(g) for g in goruntuler]
+    sapmalar = {s.indeks: round(cizgi_sapmasi(goruntuler[s.indeks], s), 2) for s in yapilar}
+    sonuc["cizgi_sapmasi"] = [sapmalar[i] for i in sorted(sapmalar)]
+    bukuk = {i for i, v in sapmalar.items() if v > BUKULME_ESIK}
+    for i in sorted(bukuk):
+        sonuc["notlar"].append(f"sayfa {i + 1}: tablo çizgileri {sapmalar[i]} piksel sapıyor (kâğıt kıvrık)")
     sutunlar = yapilar[0].sutunlar or (yapilar[-1].sutunlar if yapilar else [])
     if hizalama is None:
         # Görünen sayfanın yerleşimi beklenen soru aralığıyla eşleşmiyor: o aralık incelemeye.
@@ -332,10 +410,16 @@ def oku(pdf: str, sablon: Sablon, sayfa_gruplamasi: str | None = None) -> dict:
     for satir, (ilk, adet, fark) in zip(satirlar, hizalama):
         kodlar = [alan_kodu(i) for i in range(ilk, ilk + adet)]
         kapsanan.update(range(ilk, ilk + adet))
-        oranlar = [round(doluluk(goruntuler[satir.parcalar[0][0]], satir.parcalar, c), 4)
+        oranlar = [round(doluluk(goruntuler[satir.parcalar[0][0]], satir.parcalar, c,
+                                 cizgiler[satir.parcalar[0][0]]), 4)
                    if len({p[0] for p in satir.parcalar}) == 1 else
-                   round(max(doluluk(goruntuler[p[0]], [p], c) for p in satir.parcalar), 4)
+                   round(max(doluluk(goruntuler[p[0]], [p], c, cizgiler[p[0]]) for p in satir.parcalar), 4)
                    for c in sutunlar]
+        if {p[0] for p in satir.parcalar} & bukuk:
+            for kod in kodlar:
+                sonuc["alanlar"].append(kayit(kod, "belirsiz", None, "insan incelemesi gerekli",
+                                              "sayfa_bukuk", doluluk=oranlar))
+            continue
         if adet > 1 or fark > HIZALAMA_TOLERANS:
             for kod in kodlar:
                 sonuc["alanlar"].append(kayit(kod, "belirsiz", None, "insan incelemesi gerekli",

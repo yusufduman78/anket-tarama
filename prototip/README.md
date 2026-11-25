@@ -18,10 +18,28 @@ pip install -r requirements.txt
 python -m prototip.olcek.olc docs/arastirma/pilot-ornekleri
 ```
 
-Komut her senaryo için `beklenen.json`'daki kontrolleri çalıştırır ve Markdown rapor yazdırır. Bir kontrol başarısız olursa çıkış kodu 1 olur. `--json dosya.json` ayrıntılı alan kayıtlarını (durum, değer, inceleme kararı, hücre doluluk oranları) yazar.
+Komut her senaryo için `beklenen.json`'daki kontrolleri çalıştırır ve Markdown rapor yazdırır. Bir kontrol başarısız olursa çıkış kodu 1 olur. `--json dosya.json` ayrıntılı alan kayıtlarını (durum, değer, inceleme kararı, hücre doluluk oranları, hizalama bilgisi) yazar.
+
+Ölçüm, PDF senaryolarına ek olarak aynı senaryoların sentetik fotoğraflarını da üretip okur (yaklaşık 1,5 dakika). Yalnızca PDF senaryoları için `--fotografsiz` verin.
+
+Fotoğraf ya da tarama okumak için:
+
+```python
+from prototip.olcek import hizalama, okuyucu
+sablon = okuyucu.sablon_yukle("docs/arastirma/pilot-ornekleri/temiz.pdf")
+hizalayici = hizalama.Hizalayici("docs/arastirma/pilot-ornekleri/temiz.pdf")
+sonuc = okuyucu.oku(["sayfa-1.jpg", "sayfa-2.jpg"], sablon, "doğrulanmış", hizalayici)
+```
+
+Sayfaların aynı nüshaya ait olduğu bilinmiyorsa `"doğrulanmış"` verilmez; form incelemeye gider.
 
 ### Nasıl çalışır
 
+0. **Fotoğraf hizalama** (`hizalama.py`, yalnız hizalayıcı verilirse): [0001](../docs/kararlar/0001-olcek-hizalama-ve-hucre-bulma.md)'deki A yönteminin hizalama adımı.
+   - Şablonun iki sayfasında ORB öznitelikleri çıkarılır. İşaretlerin düştüğü seçenek hücreleri maskelenir; eşleşmeler basılı metin ve tablo yapısından gelir.
+   - Fotoğraf her iki şablon sayfasıyla eşlenir, RANSAC ile homografi bulunur. En çok tutarlı eşleşme veren sayfa, sayfa tipidir. Ters tutulmuş fotoğraf da hizalanır.
+   - Görüntü şablon boyutuna (1241×1754) düzeltilir. Işık farkları, görüntü kâğıt parlaklığı tahminine bölünerek dengelenir.
+   - Şu durumlarda sayfa okunmaz, form incelemeye gider: tutarlı eşleşme 120'den az (`hizalama_basarisiz`); iki şablon sayfası yakın skor veriyor (`sayfa_tipi_belirsiz`); eşleşmeler sayfanın küçük bir bölgesinde (`hizalama_zayif`); sayfanın bir köşesi fotoğraf dışında (`sayfa_kismen_gorunur`). Hizalamanın seçtiği sayfa tipi tablo yapısıyla çelişirse de form incelemeye gider.
 1. **Sayfa yapısı:** Her sayfada yatay ve dikey tablo çizgileri bulunur.
    - Ölçek başlığı, yalnızca seçenek sütunlarında görünen çizgiden tanınır.
    - Seçenek sütunları dikey çizgilerden çıkarılır.
@@ -31,11 +49,12 @@ Komut her senaryo için `beklenen.json`'daki kontrolleri çalıştırır ve Mark
 4. **Soruya bağlama:** Bulunan satırların yükseklikleri, şablondaki 26 sorunun beklenen yükseklikleriyle sırasıyla hizalanır.
    - Bir satır iki ya da üç şablon satırını kapsıyorsa çizgi eksik demektir; bu sorular `satir_siniri_dogrulanamadi` gerekçesiyle incelemeye gider.
    - Böylece eksik çizgiden sonraki sorular kaymaz.
-5. **İşaret:** Her hücrede kenardan 8 piksel içeride koyu piksel oranı ölçülür.
+5. **İşaret:** Her hücrede kenardan 8 piksel içeride koyu piksel oranı ölçülür. Sayfada bulunan tablo çizgisi pikselleri sayılmaz; böylece hücreye giren eğik bir çizgi parçası işaret sayılmaz.
    - `≥ 0,020`: işaretli; `0,008–0,020`: belirsiz.
    - Tek işaret `tek seçim`, birden fazlası `çoklu` (incelemeye), hiç işaret yoksa `boş` olur.
 6. **Sayfa gruplaması:** Çok sayfalı bir girdi, sayfaların aynı nüshaya ait olduğu açıkça bildirilmedikçe (`sayfa_gruplamasi="doğrulanmış"`) birleştirilmez; form `belirsiz_eslesme` ile incelemeye gider. Ölçümde bu bilgi `beklenen.json`'daki `girdi_baglami`'ndan gelir; eksikse doğrulanmış sayılmaz.
-7. **Eksik sayfa:** Görünen sayfa, şablondaki kendi soru aralığına hizalanır (ör. sayfa 1 için 1–15). Aralık bulunan satır sayısından çıkarılmaz; böylece aynı sayfadaki eksik bir çizgi son soruyu "görüntü eksik" yapmaz. Yerleşim aralıkla eşleşmezse o aralık `yerlesim_belirsiz` ile incelemeye gider.
+7. **Kâğıt kıvrımı:** Her satır sınır çizgisinin sütundan sütuna dikey sapması ölçülür. Bir sayfada 4 pikseli (hücre payının yarısı) aşarsa kâğıt kıvrık sayılır; homografi bunu düzeltemediği için o sayfanın soruları `sayfa_bukuk` ile incelemeye gider. Ölçülen değer çıktıda `cizgi_sapmasi` alanındadır.
+8. **Eksik sayfa:** Görünen sayfa, şablondaki kendi soru aralığına hizalanır (ör. sayfa 1 için 1–15). Aralık bulunan satır sayısından çıkarılmaz; böylece aynı sayfadaki eksik bir çizgi son soruyu "görüntü eksik" yapmaz. Yerleşim aralıkla eşleşmezse o aralık `yerlesim_belirsiz` ile incelemeye gider.
 
 ### Ölçümde neler kontrol ediliyor
 
@@ -44,11 +63,18 @@ Komut her senaryo için `beklenen.json`'daki kontrolleri çalıştırır ve Mark
 - **Zorunlu doğru okuma:** İnceleme, görüntü eksik ya da "doğru okunursa kabul edilebilir" listelerinde olmayan her referans alanı, doğru değer ve durumla otomatik kabul edilmeli. Hiç okumayan ya da alan kodunu değiştiren bir çıktı bu kontrolde başarısız olur.
 - **Otomatik kabullerde hata:** Otomatik kabul edilen hiçbir alanın değeri referanstan farklı olmamalı.
 - **Güvenli varsayılan:** Çok sayfalı her girdi gruplama bilgisi verilmeden de okunur. Hiçbiri tek form olarak birleştirilmemeli ve hiçbir alan otomatik kabul edilmemeli.
+- **Sentetik fotoğraflar** (`fotograf_uret.py`): Pilot PDF'leri (bölünen satır hariç) dört profilde "fotoğraflanır": düz, açılı (perspektif), gölgeli (eğimli ışık ve gölge), ters tutulmuş. Her profil döndürme, ölçek değişimi, bulanıklık, gürültü ve JPEG sıkıştırma da içerir. Görüntüler geçici klasöre yazılır, depoya eklenmez.
+  - Her fotoğraf senaryosunda PDF senaryosunun bütün kontrolleri aynen geçerli.
+  - **Hizalama hatası:** Üretici gerçek dönüşümü bildiği için hata piksel olarak ölçülür. Sayfanın basılı bölgesinde en fazla 4 piksel olmalı.
+  - **Okunmaması gerekenler:** Alt kenarı kırpılmış sayfalar ve formsuz bir kâğıt fotoğrafı okunmamalı.
+  - **Kıvrık kâğıt:** 3 ve 8 piksel kıvrımla beşer deneme. Yanlış otomatik kabul olmamalı; 8 piksel kıvrım yakalanmalı.
+- `bolunen-satir.pdf`, Word–PDF dönüşümünden çıkan farklı bir sayfa düzeni; basılı formun fotoğrafı bu düzende olmadığı için fotoğraf ölçümüne alınmaz.
 
 ### Sınırlar
 
 - **Şablon kaynağı:** Şablon satır yükseklikleri şimdilik `temiz.pdf`'ten alınıyor. Pilotta boş formdan alınmalı.
-- **Çözünürlük:** Görüntülerin aynı çözünürlükte olduğu varsayılıyor. Fotoğraf ve taramalar için hizalama (homografi) ve ölçek normalizasyonu henüz yok.
+- **Sentetik fotoğraf gerçek fotoğraf değildir:** Geometri ve ışık bozulmaları programatik. Gerçek kalem işaretleri, el yazısı, mercek bozulması, odak kayması ve parlama ile [elle doldurma planındaki](../docs/arastirma/pilot-ornekleri/elle-doldurma-plani.md) fotoğraflarla yeniden ölçülmeli. Hizalama eşikleri (120 tutarlı eşleşme, 1,5 kat skor farkı, 4 piksel çizgi sapması) bu sentetik kümede seçildi.
+- **Kâğıt kıvrımı düzeltilmiyor:** Kıvrık sayfa yakalanıp incelemeye gönderiliyor, düzeltilmiyor. 3 piksel kıvrım genellikle okunuyor, daha fazlası incelemeye gidiyor. Gerçek fotoğraflarda inceleme oranı yüksek çıkarsa parçalı (yerel) hizalama ya da C yöntemi (köşe işaretleri) değerlendirilebilir.
 - **Eşikler:** 150 dpi temiz sentetik örneklerde ayarlandı. Gerçek kalem işaretleri, silgi izi ve tarama gürültüsüyle yeniden ayarlanmalı.
 - **OCR yok:** Basılı soru metni okunmuyor. Soru metni doğrulaması (0001'deki "Soru satırını doğrulama") ikinci adımda eklenecek.
 - **Kapsam:** Üst bilgi ve açık uçlu alanlar okunmuyor.

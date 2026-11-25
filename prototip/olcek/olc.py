@@ -12,8 +12,12 @@ import argparse
 import json
 import os
 import sys
+import tempfile
 
-from . import okuyucu
+import cv2
+import numpy as np
+
+from . import fotograf_uret, hizalama, okuyucu
 
 KABUL = "otomatik kabul"
 
@@ -121,6 +125,105 @@ def senaryo_degerlendir(senaryo: dict, cikti: dict, referans: dict) -> dict:
             "inceleme": sum(1 for a in alanlar.values() if a["inceleme_karari"] != KABUL)}
 
 
+HIZALAMA_HATA_SINIRI = okuyucu.HUCRE_PAYI / 2  # piksel; hücre kenar payının yarısı
+
+# Fotoğrafı çekilecek senaryolar. bolunen-satir.pdf, Word–PDF dönüşümünün farklı sayfa düzenidir;
+# basılı formun fotoğrafı bu düzende olmadığı için hizalama ölçümüne alınmaz.
+FOTOGRAF_DISI = {"bolunen-satir.pdf"}
+
+
+def _hizalama_hatasi(H: list | None, M: np.ndarray, sayfa: np.ndarray) -> float | None:
+    """Gerçek dönüşüm (sayfa -> fotoğraf) ile bulunan homografinin (fotoğraf -> şablon)
+    bileşkesinin, sayfanın basılı bölgesindeki ızgarada en büyük kayması (piksel).
+    Basılı bölge dışındaki boş kenarlar okunmadığı için ölçülmez."""
+    if H is None:
+        return None
+    ys, xs = np.where(sayfa < 200)
+    ys, xs = np.mgrid[ys.min():ys.max() + 1:25, xs.min():xs.max() + 1:25]
+    p = np.float32(np.stack([xs.ravel(), ys.ravel()], 1)).reshape(-1, 1, 2)
+    q = cv2.perspectiveTransform(cv2.perspectiveTransform(p, M), np.array(H, np.float64))
+    return float(np.abs(q - p).max())
+
+
+def _fotograflari_yaz(pdf: str, profil, tohum: int, klasor: str, ad: str):
+    yollar, donusumler = [], []
+    sayfalar = okuyucu.pdf_sayfalari(pdf)
+    for i, sayfa in enumerate(sayfalar):
+        f = fotograf_uret.fotografla(sayfa, profil, tohum + i)
+        yol = os.path.join(klasor, f"{ad}-{i + 1}.jpg")
+        cv2.imencode(".jpg", f.goruntu)[1].tofile(yol)
+        yollar.append(yol)
+        donusumler.append(f.donusum)
+    return yollar, donusumler, sayfalar
+
+
+def fotograf_olcumu(klasor: str, beklenen: dict, sablon, hizalayici, gecici: str) -> list[dict]:
+    """Pilot PDF'lerinin sentetik fotoğraflarını hizalayıp aynı beklentilerle değerlendir."""
+    formlar = beklenen["referans_formlar"]
+    sonuclar = []
+    for p_no, (p_ad, profil) in enumerate(fotograf_uret.PROFILLER.items()):
+        for s_no, senaryo in enumerate(beklenen["senaryolar"]):
+            if senaryo["girdi"] in FOTOGRAF_DISI:
+                continue
+            yollar, donusumler, sayfalar = _fotograflari_yaz(
+                os.path.join(klasor, senaryo["girdi"]), profil, 1000 * p_no + 10 * s_no, gecici,
+                f"p{p_no}-s{s_no}")
+            gruplama = senaryo.get("girdi_baglami", {}).get("sayfa_gruplamasi")
+            cikti = okuyucu.oku(yollar, sablon, gruplama, hizalayici)
+            referans = formlar[senaryo["beklenen"].get("referans", "PILOT-A")]
+            d = senaryo_degerlendir(senaryo, cikti, referans)
+            hatalar = [_hizalama_hatasi(h.get("homografi"), M, sp)
+                       for h, M, sp in zip(cikti.get("hizalama", []), donusumler, sayfalar)]
+            en = max((x for x in hatalar if x is not None), default=None)
+            d["kontroller"].append((
+                f"hizalama hatası ≤ {HIZALAMA_HATA_SINIRI:g} px",
+                None not in hatalar and en <= HIZALAMA_HATA_SINIRI,
+                "sayfa başına " + ", ".join("hizalanamadı" if x is None else f"{x:.1f}" for x in hatalar)))
+            sonuclar.append({"girdi": f"fotoğraf ({p_ad}): {senaryo['girdi']}", "cikti": cikti,
+                             "degerlendirme": d, "ozet": True})
+    return sonuclar
+
+
+def fotograf_negatifleri(klasor: str, beklenen: dict, sablon, hizalayici, gecici: str) -> dict:
+    """Düzeltilemeyen fotoğraflar: kırpılmış ve formsuz sayfa okunmamalı; kıvrık kâğıtta yanlış
+    otomatik kabul olmamalı, güçlü kıvrım yakalanmalı."""
+    temiz = os.path.join(klasor, "temiz.pdf")
+    ref = _ref_olcek(beklenen["referans_formlar"]["PILOT-A"])
+    kontroller = []
+
+    yollar, _, _ = _fotograflari_yaz(temiz, fotograf_uret.KIRPILMIS, 7000, gecici, "kirpilmis")
+    c = okuyucu.oku(yollar, sablon, "doğrulanmış", hizalayici)
+    kontroller.append(("alt kenarı kırpılmış sayfalar okunmadı",
+                       c.get("birlesik_form_sayisi") == 0 and c.get("inceleme_gerekcesi") == "sayfa_kismen_gorunur",
+                       f"gerekçe {c.get('inceleme_gerekcesi')}"))
+
+    yol = os.path.join(gecici, "bos-kagit.jpg")
+    cv2.imencode(".jpg", fotograf_uret.bos_kagit(7100))[1].tofile(yol)
+    c = okuyucu.oku(yol, sablon, "doğrulanmış", hizalayici)
+    kontroller.append(("formsuz kâğıt fotoğrafı reddedildi",
+                       c.get("birlesik_form_sayisi") == 0 and not c.get("alanlar"),
+                       f"gerekçe {c.get('inceleme_gerekcesi')}"))
+
+    for p_no, (p_ad, profil) in enumerate(fotograf_uret.KIVRIK.items()):
+        guclu = profil.kivrim >= 8
+        for tohum in range(7200 + 100 * p_no, 7205 + 100 * p_no):
+            yollar, _, _ = _fotograflari_yaz(temiz, profil, tohum, gecici, f"kivrik-{tohum}")
+            c = okuyucu.oku(yollar, sablon, "doğrulanmış", hizalayici)
+            alanlar = c.get("alanlar", [])
+            hatali = [a["alan_kodu"] for a in alanlar if a["inceleme_karari"] == KABUL
+                      and (a["deger"], a["durum"]) != (ref[a["alan_kodu"]]["deger"], ref[a["alan_kodu"]]["durum"])]
+            otomatik = sum(1 for a in alanlar if a["inceleme_karari"] == KABUL)
+            yakalandi = c.get("birlesik_form_sayisi") == 0 or any(
+                a.get("inceleme_gerekcesi") in ("sayfa_bukuk", "yerlesim_belirsiz") for a in alanlar)
+            ad = f"{p_ad}, tohum {tohum}: yanlış otomatik kabul yok" + (" ve bozulma yakalandı" if guclu else "")
+            kontroller.append((ad, not hatali and (yakalandi or not guclu),
+                               f"otomatik kabul {otomatik}/26, hatalı: {', '.join(hatali) or 'yok'}; "
+                               f"çizgi sapması {c.get('cizgi_sapmasi')}; form gerekçesi {c.get('inceleme_gerekcesi')}"))
+    return {"girdi": "fotoğraf: kırpılmış, formsuz ve kıvrık kâğıt", "cikti": {"notlar": []},
+            "degerlendirme": {"kontroller": kontroller, "otomatik_kabul": "-", "otomatik_kabul_hatasi": 0,
+                              "inceleme": "-"}}
+
+
 def rapor(sonuclar: list[dict]) -> str:
     satirlar = ["# Ölçek okuyucu ölçümü", "",
                 "| Senaryo | Kontroller | Otomatik kabul | Otomatik kabul hatası | İncelemeye giden |",
@@ -132,6 +235,9 @@ def rapor(sonuclar: list[dict]) -> str:
                         f"{d['otomatik_kabul_hatasi']} | {d['inceleme']} |")
     satirlar.append("")
     for s in sonuclar:
+        # Fotoğraf senaryolarının ayrıntısı yalnızca başarısız kontrol varsa yazılır.
+        if s.get("ozet") and all(ok for _, ok, _ in s["degerlendirme"]["kontroller"]):
+            continue
         satirlar.append(f"## {s['girdi']}")
         for ad, ok, ayrinti in s["degerlendirme"]["kontroller"]:
             satirlar.append(f"- {'✅' if ok else '❌'} {ad}" + (f" ({ayrinti})" if ayrinti else ""))
@@ -146,6 +252,8 @@ def main(argv=None) -> int:
     ap.add_argument("klasor", help="pilot örnekleri klasörü (beklenen.json içerir)")
     ap.add_argument("--sablon", default=None, help="şablon PDF (varsayılan: klasördeki temiz.pdf)")
     ap.add_argument("--json", default=None, help="ayrıntılı çıktıyı bu dosyaya yaz")
+    ap.add_argument("--fotografsiz", action="store_true",
+                    help="sentetik fotoğraf hizalama ölçümünü atla (yalnız PDF senaryoları)")
     args = ap.parse_args(argv)
 
     with open(os.path.join(args.klasor, "beklenen.json"), encoding="utf-8") as f:
@@ -180,6 +288,12 @@ def main(argv=None) -> int:
             (f"{senaryo['girdi']} birleştirilmedi", cikti.get("birlesik_form_sayisi") == 0 and otomatik == 0,
              f"birleşik form {cikti.get('birlesik_form_sayisi')}, otomatik kabul {otomatik}"))
     sonuclar.append(varsayilan)
+
+    if not args.fotografsiz:
+        hizalayici = hizalama.Hizalayici(args.sablon or os.path.join(args.klasor, "temiz.pdf"))
+        with tempfile.TemporaryDirectory(prefix="anket-foto-") as gecici:
+            sonuclar += fotograf_olcumu(args.klasor, beklenen, sablon, hizalayici, gecici)
+            sonuclar.append(fotograf_negatifleri(args.klasor, beklenen, sablon, hizalayici, gecici))
 
     if args.json:
         with open(args.json, "w", encoding="utf-8") as f:
