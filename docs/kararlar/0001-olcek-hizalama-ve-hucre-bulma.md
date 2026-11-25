@@ -36,25 +36,23 @@ Değerlendirme ölçütleri, [#4 planındaki](../arastirma/ornekler-ve-basari-ol
 
 | Seçenek | Nasıl çalışır | Güçlü yön | Zayıf yön |
 | --- | --- | --- | --- |
-| **A. Öznitelik eşleme + tablo çizgisinden hücre** | Sayfa tipi tanınır. Sayfa, basılı metin bölgelerindeki ORB/AKAZE eşleşmeleri ve RANSAC'lı homografi ile boş şablona hizalanır. Hücreler hizalanmış görüntüdeki tablo çizgilerinden çıkarılır. Satırlar iki sayfa boyunca 26 soruya sırayla bağlanır. | Mevcut baskıda uygulanabilir. Değişken hücrelere ve sayfa geçişi kaymasına dayanıklı. | Çizgiler soluk veya kesikse hücre bulma kırılgan. Tekrarlayan tablo çizgileri yanlış öznitelik eşleşmesine yol açabilir. |
+| **A. Öznitelik eşleme + tablo çizgisinden hücre** | Sayfa tipi tanınır. Sayfa, basılı metin bölgelerindeki ORB/AKAZE eşleşmeleri ve RANSAC'lı homografi ile boş şablona hizalanır. Hücreler hizalanmış görüntüdeki tablo çizgilerinden çıkarılır. Satırlar iki sayfa boyunca 26 soruya sırayla bağlanır. | Mevcut baskıda uygulanabilir. Tespit edilen çizgilerden değişken hücre sınırları çıkarılabilir. | Çizgiler soluk veya kesikse hücre bulma kırılgan. Tekrarlayan tablo çizgileri yanlış öznitelik eşleşmesine yol açabilir. |
 | **B. Öznitelik eşleme + sabit şablon koordinatı** | Aynı hizalama yapılır, ancak hücreler şablonda bir kez tanımlanan sabit koordinatlardan alınır. | Uygulaması basit. Şablonla aynı sayfa dağılımında hızlı ve kararlı. | Sayfa geçişi kaydığında yanlış soruya bağlanma beklenir. Her baskı ve dağılım için ayrı şablon gerekir. |
-| **C. Köşe işaretleri (yeni baskı)** | Yeni baskıya dört köşe işareti eklenir. Hizalama bu işaretlerden yapılır; hücreler A veya B ile bulunur. Sayfa kodu eklenirse sayfa tanıma da kolaylaşır. | En kararlı hizalama. Sayfa kodu ile birlikte sayfa tanıma hatalarını azaltır. | Mevcut formlarda uygulanamaz. Geçiş döneminde eski baskı için A veya B yine gerekir. Kararı #16'ya bağlı. |
+| **C. Köşe işaretleri (yeni baskı)** | Yeni baskıya dört köşe işareti eklenir. Sayfa bu işaretlerle hizalanır ve hücreler A'daki gibi tablo çizgilerinden bulunur. | Görünür köşe işaretleri hizalama için doğrudan referans verir. | Yeni baskı ve taramada okunabilir kenar boşluğu gerektirir. Baskı kararı #16'ya bağlı. |
 
-**[Çıkarım]** C, A ve B'nin yerini almaz; hizalama adımını kolaylaştırır. Hücre bulma sorusu (tablo çizgisi mi, sabit koordinat mı) C seçilse de geçerli kalır.
+**[Çıkarım]** A ve C aynı hücre bulma adımını kullanabilir. Aralarındaki fark sayfa hizalamasının hangi referansla yapıldığıdır.
 
 ## Karar ve gerekçe
 
 **Henüz ekip kararı yok.** Bu kayıt pilot ölçümünden önce seçenekleri ve ölçütleri sabitlemek için açıldı.
 
-**[Öneri]** Pilotta **A ana aday**, **B karşılaştırma adayı** olarak ölçülsün. Gerekçe:
-- Mevcut formlar ve geçiş dönemi için baskı değişikliği gerektirmeyen bir yöntem şart.
-- #14 ve PR #28'deki sayfa geçişi kayması, hücrelerin sabit konumdan değil tablo yapısından bulunmasını gerektiriyor.
-- B, kontrollü 15 + 11 dağılımında A ile karşılaştırılabilir bir alt sınır veriyor.
+**[Öneri]** Önce mevcut baskıda **A**, ardından köşe işaretli aday baskıda **C** ölçülsün. Soru uzunluğu değiştiğinde sonraki satırlar ve sayfa geçişi kayabilir. Sayfa doğru hizalansa bile B'nin sabit koordinatları yanlış soru satırını gösterebilir. B ancak yerleşimi ve sayfalaması doğrulanmış sabit bir baskı için yeniden değerlendirilebilir. [Pilot önceliği tartışması](https://github.com/yusufduman78/anket-tarama/issues/20#issuecomment-7155596422)
 
-**Ölçüm planı:**
-- İlk karşılaştırma [#35'teki sentetik PDF'lerle](https://github.com/yusufduman78/anket-tarama/issues/35) yapılır: temiz, bölünen satır, eksik sayfa, ters sıra ve belirsiz eşleşme.
-- Elle doldurulup fotoğraflanan veya taranan sentetik formlar geldiğinde ölçüm tekrarlanır.
-- Baskı düzeni karşılaştırılırken yöntem, yöntem karşılaştırılırken baskı sabit tutulur (#16, #21).
+### Ölçüm planı
+
+1. **A ile başlangıç ölçümü.** #35'teki temiz, bölünen satır, eksik sayfa, ters sıra ve belirsiz eşleşme örneklerini kullan. Elle doldurulup fotoğraflanan veya taranan sentetik formlar geldiğinde ölçümü tekrarla. Soluk veya kesik çizgi nedeniyle hücre sınırları doğrulanamayan satırları incelemeye yönlendir.
+2. **C ile hizalama karşılaştırması.** #16'daki köşe işaretli aday baskının aynı fotoğraflarını iki kez işle. İlkinde basılı metne, ikincisinde köşe işaretlerine göre hizala. Her ikisinde de aynı tablo çizgisi ve işaret okuma yöntemini kullan. Hizalama hatasını, yanlış soru veya seçenek eşleşmesini ve incelemeye düşen vaka oranını karşılaştır.
+3. **Sayfa kimliği.** Şablon, sayfa ve nüsha kodunun katkısını #15 ve #16 kapsamında sayfa tanıma ve eşleme ölçümlerinde ayrıca değerlendir.
 
 Ekip kararı #20'de kaydedildiğinde bu bölüm güncellenecek ve durum `Kabul edildi` ya da `Reddedildi` olarak değiştirilecek.
 
@@ -66,7 +64,7 @@ Ekip kararı #20'de kaydedildiğinde bu bölüm güncellenecek ve durum `Kabul e
 - Sayfa eşleme (#15), bölünen satır birleştirmesinin ön koşuludur. Eşleşme doğrulanmadan soru kimliği atanmaz.
 
 **Yeniden değerlendirme koşulları:**
-- Kurum köşe işaretli yeni baskıya geçerse (#16), hizalama adımı C'ye göre güncellenir.
+- Kurum köşe işaretli baskıyı değerlendirdiğinde, hizalama için C'nin kullanımı pilot sonuçlarına ve #16'daki baskı kararına bağlanır.
 - Gerçek tarayıcı koşulları (çözünürlük, renk modu, fotokopi) #14'te netleşince ölçüm tekrarlanır.
 - Kurumda başka baskılar veya soru düzenleri bulunursa şablon yapısı yeniden değerlendirilir.
-- Pilotta A'nın hücre bulma hatası, B'den yüksek çıkarsa veya tablo çizgileri taramada güvenilir bulunamazsa seçenekler yeniden tartılır.
+- Pilotta tablo çizgileri sık kaybolursa veya hücreler yanlış soruya bağlanırsa, hücre bulma seçenekleri yeniden değerlendirilir.
