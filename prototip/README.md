@@ -10,6 +10,14 @@ Python 3.11 veya üstü gerekir.
 pip install -r requirements.txt
 ```
 
+Soru metni doğrulaması için [Tesseract](https://github.com/UB-Mannheim/tesseract/wiki) 5 ve Türkçe dil dosyası (`tur.traineddata`, [tessdata_best](https://github.com/tesseract-ocr/tessdata_best)) gerekir. Windows'ta:
+
+```
+winget install UB-Mannheim.TesseractOCR
+```
+
+`tur.traineddata` dosyasını bir klasöre koyup `TESSDATA_PREFIX` ile gösterin. Ayrıca `%LOCALAPPDATA%	essdata` ve Tesseract'ın kendi `tessdata` klasörü de aranır. Tesseract `PATH`'te değilse yolu `TESSERACT` ortam değişkeniyle verin. Tesseract yoksa ölçüm `--ocrsuz` ile çalıştırılabilir.
+
 ## Ölçek okuyucu (`olcek/`)
 
 [Karar kaydı 0001](../docs/kararlar/0001-olcek-hizalama-ve-hucre-bulma.md)'deki A yönteminin temel sürümü. Ölçek tablosundaki 26 sorunun işaretlerini okur, [sentetik pilot örnekleriyle](../docs/arastirma/pilot-ornekleri/README.md) karşılaştırır.
@@ -20,7 +28,7 @@ python -m prototip.olcek.olc docs/arastirma/pilot-ornekleri
 
 Komut her senaryo için `beklenen.json`'daki kontrolleri çalıştırır ve Markdown rapor yazdırır. Bir kontrol başarısız olursa çıkış kodu 1 olur. `--json dosya.json` ayrıntılı alan kayıtlarını (durum, değer, inceleme kararı, hücre doluluk oranları, hizalama bilgisi) yazar.
 
-Ölçüm, PDF senaryolarına ek olarak aynı senaryoların sentetik fotoğraflarını da üretip okur (yaklaşık 1,5 dakika). Yalnızca PDF senaryoları için `--fotografsiz` verin.
+Ölçüm, PDF senaryolarına ek olarak aynı senaryoların sentetik fotoğraflarını da üretip okur (soru metni doğrulamasıyla birlikte yaklaşık 2,5 dakika). Yalnızca PDF senaryoları için `--fotografsiz`, OCR'sız çalıştırmak için `--ocrsuz` verin.
 
 Fotoğraf ya da tarama okumak için:
 
@@ -28,7 +36,9 @@ Fotoğraf ya da tarama okumak için:
 from prototip.olcek import hizalama, okuyucu
 sablon = okuyucu.sablon_yukle("docs/arastirma/pilot-ornekleri/temiz.pdf")
 hizalayici = hizalama.Hizalayici("docs/arastirma/pilot-ornekleri/temiz.pdf")
-sonuc = okuyucu.oku(["sayfa-1.jpg", "sayfa-2.jpg"], sablon, "doğrulanmış", hizalayici)
+from prototip.olcek import soru_metni
+dogrulayici = soru_metni.MetinDogrulayici()
+sonuc = okuyucu.oku(["sayfa-1.jpg", "sayfa-2.jpg"], sablon, "doğrulanmış", hizalayici, dogrulayici)
 ```
 
 Sayfaların aynı nüshaya ait olduğu bilinmiyorsa `"doğrulanmış"` verilmez; form incelemeye gider.
@@ -54,7 +64,15 @@ Sayfaların aynı nüshaya ait olduğu bilinmiyorsa `"doğrulanmış"` verilmez;
    - Tek işaret `tek seçim`, birden fazlası `çoklu` (incelemeye), hiç işaret yoksa `boş` olur.
 6. **Sayfa gruplaması:** Çok sayfalı bir girdi, sayfaların aynı nüshaya ait olduğu açıkça bildirilmedikçe (`sayfa_gruplamasi="doğrulanmış"`) birleştirilmez; form `belirsiz_eslesme` ile incelemeye gider. Ölçümde bu bilgi `beklenen.json`'daki `girdi_baglami`'ndan gelir; eksikse doğrulanmış sayılmaz.
 7. **Kâğıt kıvrımı:** Her satır sınır çizgisinin sütundan sütuna dikey sapması ölçülür. Bir sayfada 4 pikseli (hücre payının yarısı) aşarsa kâğıt kıvrık sayılır; homografi bunu düzeltemediği için o sayfanın soruları `sayfa_bukuk` ile incelemeye gider. Ölçülen değer çıktıda `cizgi_sapmasi` alanındadır.
-8. **Eksik sayfa:** Görünen sayfa, şablondaki kendi soru aralığına hizalanır (ör. sayfa 1 için 1–15). Aralık bulunan satır sayısından çıkarılmaz; böylece aynı sayfadaki eksik bir çizgi son soruyu "görüntü eksik" yapmaz. Yerleşim aralıkla eşleşmezse o aralık `yerlesim_belirsiz` ile incelemeye gider.
+8. **Soru metni doğrulaması** (`soru_metni.py`, yalnız doğrulayıcı verilirse): [0001](../docs/kararlar/0001-olcek-hizalama-ve-hucre-bulma.md)'deki "Soru satırını doğrulama".
+   - Her satırın soru hücresi kesilir, tablo çizgileri silinir, hücre büyütülüp kendi eşiğiyle siyah-beyaza çevrilir. Bir sayfanın hücreleri aralarında boşlukla alt alta dizilip tek Tesseract (Türkçe) çağrısıyla okunur.
+   - Okunan metin, [`soru_metinleri.json`](olcek/soru_metinleri.json)'daki 26 basılı soru metniyle karşılaştırılır. Karşılaştırma büyük/küçük harf, Türkçe karakter ve noktalamaya duyarsızdır.
+   - **Doğrulandı:** Atanan soruya benzerlik ≥ 0,85, en iyi eşleşme atanan soru ve ikinci en iyiden en az 0,05 önde. 9. ve 11. soru gibi çok benzer sorular (normalleştirilmiş metinde 0,93) için fark şartı gerekli.
+   - **Çelişki:** Metin kesin olarak atanan soruların dışında bir soruyu gösteriyor. Hizalama o sayfada kaymış olabilir; sayfanın bütün satırları `soru_metni_celiskisi` ile incelemeye gider.
+   - **Doğrulanamadı:** Metin hiçbir soruya yeterince benzemiyor; yalnızca o satır `soru_metni_dogrulanamadi` ile incelemeye gider.
+   - Bölünen 16. sorunun iki parçasının metni birleştirilip doğrulanır. Birleşen satırlar (eksik çizgi) zaten incelemeye gider; metinleri ilgili soruların birleşimiyle karşılaştırılır.
+   - Satır kaydığında metinle yeniden konumlanma henüz yok; çelişkide sayfa incelemeye gönderilir.
+9. **Eksik sayfa:** Görünen sayfa, şablondaki kendi soru aralığına hizalanır (ör. sayfa 1 için 1–15). Aralık bulunan satır sayısından çıkarılmaz; böylece aynı sayfadaki eksik bir çizgi son soruyu "görüntü eksik" yapmaz. Yerleşim aralıkla eşleşmezse o aralık `yerlesim_belirsiz` ile incelemeye gider.
 
 ### Ölçümde neler kontrol ediliyor
 
@@ -68,6 +86,10 @@ Sayfaların aynı nüshaya ait olduğu bilinmiyorsa `"doğrulanmış"` verilmez;
   - **Hizalama hatası:** Üretici gerçek dönüşümü bildiği için hata piksel olarak ölçülür. Sayfanın basılı bölgesinde en fazla 4 piksel olmalı.
   - **Okunmaması gerekenler:** Alt kenarı kırpılmış sayfalar ve formsuz bir kâğıt fotoğrafı okunmamalı.
   - **Kıvrık kâğıt:** 3 ve 8 piksel kıvrımla beşer deneme. Yanlış otomatik kabul olmamalı; 8 piksel kıvrım yakalanmalı.
+- **Soru metni:** Her senaryoda çelişki olmamalı. Rapordaki son sütun doğrulanan / çelişki / doğrulanamayan satır sayısıdır.
+  - PDF senaryolarında her satır doğrulanmalı.
+  - Fotoğraf senaryolarında yalnızca `soru_metni_dogrulanamadi` ile incelemeye giden bir satır, zorunlu doğru okuma kontrolünden muaftır. Bu güvenli bir sonuçtur (yanlış kabul değil, otomasyon kaybı). Ancak form başına en fazla 2 olabilir.
+- **Satır değişimi:** Aynı yükseklikteki 1. ve 4. soru satırları işaretleriyle yer değiştirmiş bir sayfa ölçüm sırasında üretilir. Satır yükseklikleri değişmediği için hizalama bunu göremez. OCR olmadan iki yanıt yanlış soruya otomatik kabul ediliyor; doğrulamayla çelişki yakalanmalı ve iki soru da incelemeye gitmeli. `--ocrsuz` ile bu senaryo atlanır.
 - `bolunen-satir.pdf`, Word–PDF dönüşümünden çıkan farklı bir sayfa düzeni; basılı formun fotoğrafı bu düzende olmadığı için fotoğraf ölçümüne alınmaz.
 
 ### Sınırlar
@@ -76,5 +98,5 @@ Sayfaların aynı nüshaya ait olduğu bilinmiyorsa `"doğrulanmış"` verilmez;
 - **Sentetik fotoğraf gerçek fotoğraf değildir:** Geometri ve ışık bozulmaları programatik. Gerçek kalem işaretleri, el yazısı, mercek bozulması, odak kayması ve parlama ile [elle doldurma planındaki](../docs/arastirma/pilot-ornekleri/elle-doldurma-plani.md) fotoğraflarla yeniden ölçülmeli. Hizalama eşikleri (120 tutarlı eşleşme, 1,5 kat skor farkı, 4 piksel çizgi sapması) bu sentetik kümede seçildi.
 - **Kâğıt kıvrımı düzeltilmiyor:** Kıvrık sayfa yakalanıp incelemeye gönderiliyor, düzeltilmiyor. 3 piksel kıvrım genellikle okunuyor, daha fazlası incelemeye gidiyor. Gerçek fotoğraflarda inceleme oranı yüksek çıkarsa parçalı (yerel) hizalama ya da C yöntemi (köşe işaretleri) değerlendirilebilir.
 - **Eşikler:** 150 dpi temiz sentetik örneklerde ayarlandı. Gerçek kalem işaretleri, silgi izi ve tarama gürültüsüyle yeniden ayarlanmalı.
-- **OCR yok:** Basılı soru metni okunmuyor. Soru metni doğrulaması (0001'deki "Soru satırını doğrulama") ikinci adımda eklenecek.
+- **Soru metinleri** `temiz.pdf`'ten OCR ile çıkarılıp görüntüyle karşılaştırılarak elle düzeltildi. Kurumdan gelen Word kaynağıyla karşılaştırılmalı. Benzerlik eşikleri (0,85 ve 0,05) sentetik kümede seçildi.
 - **Kapsam:** Üst bilgi ve açık uçlu alanlar okunmuyor.

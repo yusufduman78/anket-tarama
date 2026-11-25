@@ -17,17 +17,31 @@ import tempfile
 import cv2
 import numpy as np
 
-from . import fotograf_uret, hizalama, okuyucu
+from . import fotograf_uret, hizalama, okuyucu, soru_metni
 
 KABUL = "otomatik kabul"
+
+# Soru metni doğrulayıcısı main() içinde bir kez kurulur; bütün okumalarda kullanılır.
+_metin_dogrulayici = None
+
+
+def _oku(*args, **kwargs):
+    return okuyucu.oku(*args, metin_dogrulayici=_metin_dogrulayici, **kwargs)
 
 
 def _ref_olcek(referans: dict) -> dict:
     return {k: v for k, v in referans.items() if k.startswith("OLCEK_")}
 
 
-def senaryo_degerlendir(senaryo: dict, cikti: dict, referans: dict) -> dict:
-    """Bir senaryonun sonucunu beklentiyle karşılaştır."""
+OCR_KAYBI_SINIRI = 2  # fotoğrafta, yalnız OCR yüzünden incelemeye giden satır sayısının form başına sınırı
+
+
+def senaryo_degerlendir(senaryo: dict, cikti: dict, referans: dict, serbest_gerekceler=()) -> dict:
+    """Bir senaryonun sonucunu beklentiyle karşılaştır.
+
+    serbest_gerekceler: Bu gerekçelerle incelemeye giden alanlar zorunlu otomatik kabul kontrolünden
+    muaftır (yanlış otomatik kabul kontrolü yine geçerlidir). Fotoğraf senaryolarında yalnızca
+    "soru_metni_dogrulanamadi" için kullanılır; sayısı ayrıca sınırlanır."""
     b = senaryo["beklenen"]
     ref = _ref_olcek(referans)
     kayitlar_listesi = cikti.get("alanlar", [])
@@ -99,6 +113,12 @@ def senaryo_degerlendir(senaryo: dict, cikti: dict, referans: dict) -> dict:
     kontrol("otomatik kabullerde hata yok", len(hatali) == beklenen_hata,
             f"hatalı: {', '.join(hatali) or 'yok'}")
 
+    # Soru metni: hizalamanın atadığı soruyla çelişen satır olmamalı.
+    if cikti.get("soru_metni"):
+        m = cikti["soru_metni"]
+        kontrol("soru metni çelişkisi yok", m["çelişki"] == 0,
+                f"doğrulanan {m['doğrulandı']}, çelişki {m['çelişki']}, doğrulanamayan {m['doğrulanamadı']}")
+
     # Kimlik kümesi: her ölçek alanı tam bir kez, başka kod yok.
     beklenen_kodlar = {okuyucu.alan_kodu(i) for i in range(okuyucu.SORU_SAYISI)}
     kodlar = [a["alan_kodu"] for a in kayitlar_listesi]
@@ -111,7 +131,8 @@ def senaryo_degerlendir(senaryo: dict, cikti: dict, referans: dict) -> dict:
     # Zorunlu doğru okuma: inceleme, görüntü eksik veya esnek listede olmayan her referans alanı
     # doğru değer ve durumla otomatik kabul edilmeli. Hiç okumayan çıktı burada başarısız olur.
     serbest = (set(b.get("incelemeye_gidecek_alanlar", [])) | eksik
-               | set(b.get("dogru_okunursa_kabul_edilebilir_alanlar", [])))
+               | set(b.get("dogru_okunursa_kabul_edilebilir_alanlar", []))
+               | {k for k, a in alanlar.items() if a.get("inceleme_gerekcesi") in serbest_gerekceler})
     zorunlu = sorted(k for k in ref if k not in serbest)
     yanlis = [k for k in zorunlu
               if not (alanlar.get(k, {}).get("inceleme_karari") == KABUL
@@ -169,9 +190,13 @@ def fotograf_olcumu(klasor: str, beklenen: dict, sablon, hizalayici, gecici: str
                 os.path.join(klasor, senaryo["girdi"]), profil, 1000 * p_no + 10 * s_no, gecici,
                 f"p{p_no}-s{s_no}")
             gruplama = senaryo.get("girdi_baglami", {}).get("sayfa_gruplamasi")
-            cikti = okuyucu.oku(yollar, sablon, gruplama, hizalayici)
+            cikti = _oku(yollar, sablon, gruplama, hizalayici)
             referans = formlar[senaryo["beklenen"].get("referans", "PILOT-A")]
-            d = senaryo_degerlendir(senaryo, cikti, referans)
+            d = senaryo_degerlendir(senaryo, cikti, referans, ("soru_metni_dogrulanamadi",))
+            ocr_kaybi = sorted(a["alan_kodu"] for a in cikti.get("alanlar", [])
+                               if a.get("inceleme_gerekcesi") == "soru_metni_dogrulanamadi")
+            d["kontroller"].append((f"yalnız OCR yüzünden incelemeye giden satır ≤ {OCR_KAYBI_SINIRI}",
+                                    len(ocr_kaybi) <= OCR_KAYBI_SINIRI, f"{', '.join(ocr_kaybi) or 'yok'}"))
             hatalar = [_hizalama_hatasi(h.get("homografi"), M, sp)
                        for h, M, sp in zip(cikti.get("hizalama", []), donusumler, sayfalar)]
             en = max((x for x in hatalar if x is not None), default=None)
@@ -192,14 +217,14 @@ def fotograf_negatifleri(klasor: str, beklenen: dict, sablon, hizalayici, gecici
     kontroller = []
 
     yollar, _, _ = _fotograflari_yaz(temiz, fotograf_uret.KIRPILMIS, 7000, gecici, "kirpilmis")
-    c = okuyucu.oku(yollar, sablon, "doğrulanmış", hizalayici)
+    c = _oku(yollar, sablon, "doğrulanmış", hizalayici)
     kontroller.append(("alt kenarı kırpılmış sayfalar okunmadı",
                        c.get("birlesik_form_sayisi") == 0 and c.get("inceleme_gerekcesi") == "sayfa_kismen_gorunur",
                        f"gerekçe {c.get('inceleme_gerekcesi')}"))
 
     yol = os.path.join(gecici, "bos-kagit.jpg")
     cv2.imencode(".jpg", fotograf_uret.bos_kagit(7100))[1].tofile(yol)
-    c = okuyucu.oku(yol, sablon, "doğrulanmış", hizalayici)
+    c = _oku(yol, sablon, "doğrulanmış", hizalayici)
     kontroller.append(("formsuz kâğıt fotoğrafı reddedildi",
                        c.get("birlesik_form_sayisi") == 0 and not c.get("alanlar"),
                        f"gerekçe {c.get('inceleme_gerekcesi')}"))
@@ -208,7 +233,7 @@ def fotograf_negatifleri(klasor: str, beklenen: dict, sablon, hizalayici, gecici
         guclu = profil.kivrim >= 8
         for tohum in range(7200 + 100 * p_no, 7205 + 100 * p_no):
             yollar, _, _ = _fotograflari_yaz(temiz, profil, tohum, gecici, f"kivrik-{tohum}")
-            c = okuyucu.oku(yollar, sablon, "doğrulanmış", hizalayici)
+            c = _oku(yollar, sablon, "doğrulanmış", hizalayici)
             alanlar = c.get("alanlar", [])
             hatali = [a["alan_kodu"] for a in alanlar if a["inceleme_karari"] == KABUL
                       and (a["deger"], a["durum"]) != (ref[a["alan_kodu"]]["deger"], ref[a["alan_kodu"]]["durum"])]
@@ -224,15 +249,57 @@ def fotograf_negatifleri(klasor: str, beklenen: dict, sablon, hizalayici, gecici
                               "inceleme": "-"}}
 
 
+def satir_degisimi(klasor: str, beklenen: dict, sablon, gecici: str) -> dict:
+    """Aynı yükseklikteki iki soru satırı (1 ve 4) işaretleriyle yer değiştirmiş bir baskı.
+
+    Satır yükseklikleri değişmediği için hizalama bunu göremez; yanlış otomatik kabulü yalnızca
+    soru metni doğrulaması önleyebilir."""
+    ref = _ref_olcek(beklenen["referans_formlar"]["PILOT-A"])
+    sayfalar = okuyucu.pdf_sayfalari(os.path.join(klasor, "temiz.pdf"))
+    yapi = okuyucu.sayfa_yapisi(0, sayfalar[0])
+    (a0, a1), (b0, b1) = yapi.satirlar[0], yapi.satirlar[3]
+    sayfa = sayfalar[0].copy()
+    sayfa[a0 + 2:a1 - 1, 140:1180] = sayfalar[0][b0 + 2:b1 - 1, 140:1180]
+    sayfa[b0 + 2:b1 - 1, 140:1180] = sayfalar[0][a0 + 2:a1 - 1, 140:1180]
+    yollar = [os.path.join(gecici, "degisim-1.png"), os.path.join(gecici, "degisim-2.png")]
+    cv2.imwrite(yollar[0], sayfa)
+    cv2.imwrite(yollar[1], sayfalar[1])
+    c = _oku(yollar, sablon, "doğrulanmış")
+    alanlar = {a["alan_kodu"]: a for a in c.get("alanlar", [])}
+    hatali = [k for k, a in alanlar.items() if a["inceleme_karari"] == KABUL
+              and (a["deger"], a["durum"]) != (ref[k]["deger"], ref[k]["durum"])]
+    kontroller = [
+        ("eşit yükseklikteki satırlar aynı boyda", a1 - a0 == b1 - b0, f"{a1 - a0} ve {b1 - b0} piksel"),
+        ("OLCEK_01 ve OLCEK_04 incelemeye gidiyor",
+         all(alanlar.get(k, {}).get("inceleme_karari") not in (None, KABUL) for k in ("OLCEK_01", "OLCEK_04")),
+         ", ".join(f"{k}: {alanlar.get(k, {}).get('inceleme_gerekcesi')}" for k in ("OLCEK_01", "OLCEK_04"))),
+        ("otomatik kabullerde hata yok", not hatali, f"hatalı: {', '.join(hatali) or 'yok'}"),
+    ]
+    if _metin_dogrulayici is not None:
+        kontroller.append(("soru metni çelişkisi yakalandı", (c.get("soru_metni") or {}).get("çelişki", 0) > 0,
+                           str(c.get("soru_metni"))))
+    otomatik = sum(1 for a in alanlar.values() if a["inceleme_karari"] == KABUL)
+    return {"girdi": "satır değişimi (1 ↔ 4, programatik)", "cikti": c,
+            "degerlendirme": {"kontroller": kontroller, "otomatik_kabul": otomatik,
+                              "otomatik_kabul_hatasi": len(hatali),
+                              "inceleme": sum(1 for a in alanlar.values() if a["inceleme_karari"] != KABUL)}}
+
+
+def _metin_ozeti(cikti: dict) -> str:
+    m = cikti.get("soru_metni")
+    return f"{m['doğrulandı']} / {m['çelişki']} / {m['doğrulanamadı']}" if m else "-"
+
+
 def rapor(sonuclar: list[dict]) -> str:
     satirlar = ["# Ölçek okuyucu ölçümü", "",
-                "| Senaryo | Kontroller | Otomatik kabul | Otomatik kabul hatası | İncelemeye giden |",
-                "| --- | --- | --- | --- | --- |"]
+                "| Senaryo | Kontroller | Otomatik kabul | Otomatik kabul hatası | İncelemeye giden "
+                "| Soru metni (doğrulanan / çelişki / doğrulanamayan) |",
+                "| --- | --- | --- | --- | --- | --- |"]
     for s in sonuclar:
         d = s["degerlendirme"]
         gecen = sum(1 for _, ok, _ in d["kontroller"] if ok)
         satirlar.append(f"| {s['girdi']} | {gecen}/{len(d['kontroller'])} | {d['otomatik_kabul']} | "
-                        f"{d['otomatik_kabul_hatasi']} | {d['inceleme']} |")
+                        f"{d['otomatik_kabul_hatasi']} | {d['inceleme']} | {_metin_ozeti(s['cikti'])} |")
     satirlar.append("")
     for s in sonuclar:
         # Fotoğraf senaryolarının ayrıntısı yalnızca başarısız kontrol varsa yazılır.
@@ -252,9 +319,18 @@ def main(argv=None) -> int:
     ap.add_argument("klasor", help="pilot örnekleri klasörü (beklenen.json içerir)")
     ap.add_argument("--sablon", default=None, help="şablon PDF (varsayılan: klasördeki temiz.pdf)")
     ap.add_argument("--json", default=None, help="ayrıntılı çıktıyı bu dosyaya yaz")
+    ap.add_argument("--ocrsuz", action="store_true",
+                    help="soru metni doğrulamasını (Tesseract) kapat")
     ap.add_argument("--fotografsiz", action="store_true",
                     help="sentetik fotoğraf hizalama ölçümünü atla (yalnız PDF senaryoları)")
     args = ap.parse_args(argv)
+
+    global _metin_dogrulayici
+    if not args.ocrsuz:
+        try:
+            _metin_dogrulayici = soru_metni.MetinDogrulayici()
+        except FileNotFoundError as e:
+            ap.error(f"{e}. Tesseract ve Türkçe dil dosyası kurulu değilse --ocrsuz kullanın.")
 
     with open(os.path.join(args.klasor, "beklenen.json"), encoding="utf-8") as f:
         beklenen = json.load(f)
@@ -266,7 +342,7 @@ def main(argv=None) -> int:
         yol = os.path.join(args.klasor, senaryo["girdi"])
         # Gruplama bilgisi yoksa doğrulanmış sayılmaz; okuyucu çok sayfalı girdiyi birleştirmez.
         gruplama = senaryo.get("girdi_baglami", {}).get("sayfa_gruplamasi")
-        cikti = okuyucu.oku(yol, sablon, gruplama)
+        cikti = _oku(yol, sablon, gruplama)
         cikti["girdi"] = senaryo["girdi"]
         referans = formlar[senaryo["beklenen"].get("referans", "PILOT-A")]
         sonuclar.append({"girdi": senaryo["girdi"], "cikti": cikti,
@@ -280,7 +356,7 @@ def main(argv=None) -> int:
                                     "inceleme": "tüm form"}}
     for senaryo in beklenen["senaryolar"]:
         yol = os.path.join(args.klasor, senaryo["girdi"])
-        cikti = okuyucu.oku(yol, sablon)
+        cikti = _oku(yol, sablon)
         if cikti["sayfa_sayisi"] < 2:
             continue
         otomatik = sum(1 for a in cikti.get("alanlar", []) if a["inceleme_karari"] == KABUL)
@@ -288,6 +364,13 @@ def main(argv=None) -> int:
             (f"{senaryo['girdi']} birleştirilmedi", cikti.get("birlesik_form_sayisi") == 0 and otomatik == 0,
              f"birleşik form {cikti.get('birlesik_form_sayisi')}, otomatik kabul {otomatik}"))
     sonuclar.append(varsayilan)
+    if _metin_dogrulayici is not None:
+        with tempfile.TemporaryDirectory(prefix="anket-degisim-") as gecici:
+            sonuclar.append(satir_degisimi(args.klasor, beklenen, sablon, gecici))
+    else:
+        # Satır değişimini yalnızca soru metni doğrulaması yakalayabilir; OCR'sız yöntem bu testi
+        # tasarım gereği geçemez (iki yanlış otomatik kabul), bu yüzden atlanır.
+        varsayilan["cikti"]["notlar"].append("--ocrsuz: satır değişimi senaryosu atlandı")
 
     if not args.fotografsiz:
         hizalayici = hizalama.Hizalayici(args.sablon or os.path.join(args.klasor, "temiz.pdf"))
