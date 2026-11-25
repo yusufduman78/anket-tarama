@@ -177,14 +177,22 @@ def sayfa_yapisi(indeks: int, gri: np.ndarray) -> SayfaYapisi:
 
 # --------------------------------------------------------------------------- hizalama
 
-def sablon_yukseklikleri(sablon_pdf: str) -> list[int]:
-    """Şablondan 26 sorunun beklenen satır yüksekliklerini çıkar."""
+@dataclass
+class Sablon:
+    yukseklikler: list[int]   # 26 sorunun beklenen satır yükseklikleri
+    sayfa1_soru: int          # şablonda 1. sayfadaki soru sayısı (ör. 15)
+
+
+def sablon_yukle(sablon_pdf: str) -> Sablon:
+    """Şablondan 26 sorunun beklenen satır yüksekliklerini ve sayfa dağılımını çıkar."""
     yapilar = [sayfa_yapisi(i, g) for i, g in enumerate(pdf_sayfalari(sablon_pdf))]
     yapilar.sort(key=lambda s: s.tip or 9)
+    if [s.tip for s in yapilar] != [1, 2]:
+        raise ValueError("şablonda sayfa 1 ve sayfa 2 tanınamadı")
     yukseklikler = [y1 - y0 for s in yapilar for y0, y1 in s.satirlar]
     if len(yukseklikler) != SORU_SAYISI:
         raise ValueError(f"şablonda {len(yukseklikler)} satır bulundu, {SORU_SAYISI} bekleniyordu")
-    return yukseklikler
+    return Sablon(yukseklikler, len(yapilar[0].satirlar))
 
 
 def hizala(bulunan: list[int], sablon: list[int], sablon_bas: int = 0, sablon_son: int | None = None):
@@ -251,8 +259,13 @@ def kayit(kod, durum, deger, karar, gerekce=None, **ek):
     return k
 
 
-def oku(pdf: str, sablon: list[int], sayfa_gruplamasi: str = "doğrulanmış") -> dict:
-    """Bir PDF'teki ölçek yanıtlarını oku. Dönen sözlük form ve alan kayıtlarını içerir."""
+def oku(pdf: str, sablon: Sablon, sayfa_gruplamasi: str | None = None) -> dict:
+    """Bir PDF'teki ölçek yanıtlarını oku. Dönen sözlük form ve alan kayıtlarını içerir.
+
+    sayfa_gruplamasi: Birden çok sayfanın aynı nüshaya ait olduğu dışarıdan doğrulanmışsa
+    "doğrulanmış" verilir. Verilmezse çok sayfalı girdiler birleştirilmez ve incelemeye gider;
+    sayfaların aynı forma ait olduğu varsayılmaz.
+    """
     goruntuler = pdf_sayfalari(pdf)
     yapilar = [sayfa_yapisi(i, g) for i, g in enumerate(goruntuler)]
     sonuc = {"girdi": pdf, "sayfa_sayisi": len(yapilar), "notlar": [], "alanlar": []}
@@ -260,7 +273,7 @@ def oku(pdf: str, sablon: list[int], sayfa_gruplamasi: str = "doğrulanmış") -
         sonuc["notlar"] += [f"sayfa {s.indeks + 1}: {n}" for n in s.notlar]
 
     tipler = [s.tip for s in yapilar]
-    if sayfa_gruplamasi != "doğrulanmış":
+    if len(yapilar) > 1 and sayfa_gruplamasi != "doğrulanmış":
         # Sayfaların aynı nüshaya ait olduğu bilinmiyor: birleştirme yok, form incelemeye.
         sonuc.update(birlesik_form_sayisi=0, inceleme_karari="insan incelemesi gerekli",
                      inceleme_gerekcesi="belirsiz_eslesme")
@@ -290,21 +303,30 @@ def oku(pdf: str, sablon: list[int], sayfa_gruplamasi: str = "doğrulanmış") -
             else:
                 satirlar.append(Satir(s.indeks, [parca]))
 
-    # Şablonla hizala. Eksik sayfa varsa yalnızca mevcut sayfanın sorularıyla.
-    sablon_bas, sablon_son = 0, None
+    # Şablonla hizala. Eksik sayfa varsa mevcut sayfayı şablondaki kendi soru aralığına
+    # hizala; aralık bulunan satır sayısından çıkarılmaz (eksik çizgi satır sayısını azaltır).
+    s1 = sablon.sayfa1_soru
     if eksik_sayfalar == [2]:
-        sablon_son = len(yapilar[0].satirlar) if not yapilar[0].altta_yarim else None
+        # Sayfa 1 yarım bir satırla bitiyorsa (bölünen düzen) bir sonraki soru da görünür.
+        sablon_bas, sablon_son = 0, s1 + (1 if yapilar[0].altta_yarim else 0)
     elif eksik_sayfalar == [1]:
-        sablon_bas = SORU_SAYISI - len(satirlar)
-    hizalama = hizala([s.yukseklik for s in satirlar], sablon, sablon_bas, sablon_son)
+        sablon_bas, sablon_son = s1, SORU_SAYISI
+    else:
+        sablon_bas, sablon_son = 0, SORU_SAYISI
+    hizalama = hizala([s.yukseklik for s in satirlar], sablon.yukseklikler, sablon_bas, sablon_son)
 
     kapsanan = set()
     sutunlar = yapilar[0].sutunlar or (yapilar[-1].sutunlar if yapilar else [])
     if hizalama is None:
+        # Görünen sayfanın yerleşimi beklenen soru aralığıyla eşleşmiyor: o aralık incelemeye.
         sonuc["notlar"].append("satırlar şablonla hizalanamadı")
         for i in range(SORU_SAYISI):
-            sonuc["alanlar"].append(kayit(alan_kodu(i), "belirsiz", None, "insan incelemesi gerekli",
-                                          "satir_sayisi_uyusmazligi"))
+            if sablon_bas <= i < sablon_son:
+                sonuc["alanlar"].append(kayit(alan_kodu(i), "belirsiz", None, "insan incelemesi gerekli",
+                                              "yerlesim_belirsiz"))
+            else:
+                sonuc["alanlar"].append(kayit(alan_kodu(i), "görüntü eksik", None,
+                                              "insan incelemesi gerekli", "eksik_sayfa"))
         return sonuc
 
     for satir, (ilk, adet, fark) in zip(satirlar, hizalama):

@@ -34,7 +34,16 @@ Komut her senaryo için `beklenen.json`'daki kontrolleri çalıştırır ve Mark
 5. **İşaret:** Her hücrede kenardan 8 piksel içeride koyu piksel oranı ölçülür.
    - `≥ 0,020`: işaretli; `0,008–0,020`: belirsiz.
    - Tek işaret `tek seçim`, birden fazlası `çoklu` (incelemeye), hiç işaret yoksa `boş` olur.
-6. **Sayfa gruplaması:** `beklenen.json`'daki `girdi_baglami` doğrulanmamışsa sayfalar birleştirilmez; form `belirsiz_eslesme` ile incelemeye gider.
+6. **Sayfa gruplaması:** Çok sayfalı bir girdi, sayfaların aynı nüshaya ait olduğu açıkça bildirilmedikçe (`sayfa_gruplamasi="doğrulanmış"`) birleştirilmez; form `belirsiz_eslesme` ile incelemeye gider. Ölçümde bu bilgi `beklenen.json`'daki `girdi_baglami`'ndan gelir; eksikse doğrulanmış sayılmaz.
+7. **Eksik sayfa:** Görünen sayfa, şablondaki kendi soru aralığına hizalanır (ör. sayfa 1 için 1–15). Aralık bulunan satır sayısından çıkarılmaz; böylece aynı sayfadaki eksik bir çizgi son soruyu "görüntü eksik" yapmaz. Yerleşim aralıkla eşleşmezse o aralık `yerlesim_belirsiz` ile incelemeye gider.
+
+### Ölçümde neler kontrol ediliyor
+
+- Her senaryonun `beklenen.json`'daki özel beklentileri: incelemeye gidecek alanlar, görüntü eksik alanlar, bölünen satır, sayfa sırası.
+- **Kimlik kümesi:** `OLCEK_01`–`OLCEK_26` alanlarının her biri tam bir kez kayıtlı olmalı.
+- **Zorunlu doğru okuma:** İnceleme, görüntü eksik ya da "doğru okunursa kabul edilebilir" listelerinde olmayan her referans alanı, doğru değer ve durumla otomatik kabul edilmeli. Hiç okumayan ya da alan kodunu değiştiren bir çıktı bu kontrolde başarısız olur.
+- **Otomatik kabullerde hata:** Otomatik kabul edilen hiçbir alanın değeri referanstan farklı olmamalı.
+- **Güvenli varsayılan:** Çok sayfalı her girdi gruplama bilgisi verilmeden de okunur. Hiçbiri tek form olarak birleştirilmemeli ve hiçbir alan otomatik kabul edilmemeli.
 
 ### Sınırlar
 

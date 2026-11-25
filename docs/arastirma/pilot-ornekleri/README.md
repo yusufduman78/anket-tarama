@@ -1,6 +1,6 @@
 # Sentetik pilot örnekleri
 
-Bu yedi PDF, temiz sayfa düzeni ile sayfalama, eşleme ve satır sınırı hatalarını ölçmek için hazırlandı. Baskı, [doğrulanan Word kaynağındaki](../../form/README.md#düzenlenebilir-kaynak-ve-sayfalama) soru ve seçenek sırasını korur. İşaretler ve bütün cevap değerleri programatik sentetiktir. Dosyalar, 150 dpi’de sayfa görüntüsü içeren PDF’lerdir. Bu çözünürlük örnek kümesi için seçildi. El yazısı doğruluğu için ayrıca elle doldurulmuş sentetik örnekler gerekir. [Issue #35](https://github.com/yusufduman78/anket-tarama/issues/35)
+Bu PDF'ler, temiz sayfa düzeni ile sayfalama, eşleme ve satır sınırı hatalarını ölçmek için hazırlandı. Baskı, [doğrulanan Word kaynağındaki](../../form/README.md#düzenlenebilir-kaynak-ve-sayfalama) soru ve seçenek sırasını korur. İşaretler ve bütün cevap değerleri programatik sentetiktir. Dosyalar, 150 dpi’de sayfa görüntüsü içeren PDF’lerdir. Bu çözünürlük örnek kümesi için seçildi. El yazısı doğruluğu için ayrıca elle doldurulmuş sentetik örnekler gerekir. [Issue #35](https://github.com/yusufduman78/anket-tarama/issues/35)
 
 | Girdi | Kontrol |
 | --- | --- |
@@ -11,6 +11,7 @@ Bu yedi PDF, temiz sayfa düzeni ile sayfalama, eşleme ve satır sınırı hata
 | [Belirsiz eşleşme](belirsiz-eslesme.pdf) | Farklı iki sentetik formun birer sayfası aynı PDF’de bulunur. Nüsha eşleşmesini doğrulayan girdi bilgisi bulunmadığında tek form halinde birleştirilmesi yerine insan incelemesi beklenir. |
 | [Eksik satır çizgisi](eksik-satir-cizgisi.pdf) | Temiz formun ikinci sayfasındaki 16. ve 17. sorunun ortak yatay çizgisi kaldırıldı. Her iki soru insan incelemesine gider ve 26. sorunun yanıtı kendi kimliğini korur. |
 | [Soluk çizgi](soluk-cizgi.pdf) | İlk sayfada işaretli 1. ve 2. sorunun ortak çizgisi kaldırıldı. İkinci sayfada 16. ve 17. sorunun çizgisi soluklaştırılıp aralıklı kesildi. 1. ve 2. soru incelemeye gider. 16. ve 17. soru doğru okunursa kabul edilebilir. 15. ve 26. sorunun yanıtları kendi kimliğini korur. |
+| [Soluk çizgi, eksik sayfa](soluk-cizgi-eksik-sayfa.pdf) | Soluk çizgi örneğinin yalnızca ilk sayfası. Çizgi eksikliği ilk sayfadaki satır sayısını 15'ten 14'e düşürür; buna rağmen 15. sorunun yanıtı görünür ve korunur. 1. ve 2. soru incelemeye gider, ikinci sayfanın alanları `görüntü eksik` olur. |
 
 [Beklenen sonuçlar](beklenen.json), temiz formun (`PILOT-A`) 35 referans alanını ve her senaryonun beklenen sonucunu içerir. Belirsiz eşleşme PDF'indeki ikinci sayfa `PILOT-B` formuna aittir. Bu formun yalnızca 2. sayfası örneklerde bulunduğu için referansı 16 alanla sınırlıdır: `OLCEK_16`–`OLCEK_26` ve `ACIK_01`–`ACIK_05`. Bu değerler, beklenen sonuç olan insan incelemesini değiştirmez. İnceleme sonrasında iki sayfanın doğru formlara ayrılıp ayrılmadığını ölçmek için kullanılabilir. Ölçek değerleri [çıktı notundaki](../cikti-bicimi.md#3-kodlama-kuralları-kaynak-1-2-3-4--öneri) sütun sırası kodlarıdır. `girdi_baglami`, değerlendirmede okuma yöntemine verilebilecek sayfa gruplaması bilgisidir. `referans_sayfa_sirasi`, `referans_formlar` ve `beklenen` alanları yalnızca sonuçları karşılaştırmak için kullanılır.
 

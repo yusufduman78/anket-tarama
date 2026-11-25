@@ -26,7 +26,8 @@ def senaryo_degerlendir(senaryo: dict, cikti: dict, referans: dict) -> dict:
     """Bir senaryonun sonucunu beklentiyle karşılaştır."""
     b = senaryo["beklenen"]
     ref = _ref_olcek(referans)
-    alanlar = {a["alan_kodu"]: a for a in cikti.get("alanlar", [])}
+    kayitlar_listesi = cikti.get("alanlar", [])
+    alanlar = {a["alan_kodu"]: a for a in kayitlar_listesi}
     kontroller: list[tuple[str, bool, str]] = []
 
     def kontrol(ad, basarili, ayrinti=""):
@@ -93,7 +94,27 @@ def senaryo_degerlendir(senaryo: dict, cikti: dict, referans: dict) -> dict:
     beklenen_hata = (b.get("yanlis_soru_eslesmesi_sayisi") if "yanlis_soru_eslesmesi_sayisi" in b else 0)
     kontrol("otomatik kabullerde hata yok", len(hatali) == beklenen_hata,
             f"hatalı: {', '.join(hatali) or 'yok'}")
-    kontrol("26 ölçek alanı kayıtlı", len(alanlar) == okuyucu.SORU_SAYISI, f"{len(alanlar)} alan")
+
+    # Kimlik kümesi: her ölçek alanı tam bir kez, başka kod yok.
+    beklenen_kodlar = {okuyucu.alan_kodu(i) for i in range(okuyucu.SORU_SAYISI)}
+    kodlar = [a["alan_kodu"] for a in kayitlar_listesi]
+    fazla = sorted(set(kodlar) - beklenen_kodlar)
+    eksik_kod = sorted(beklenen_kodlar - set(kodlar))
+    tekrar = sorted({k for k in kodlar if kodlar.count(k) > 1})
+    kontrol("26 ölçek alanı birer kez kayıtlı", not (fazla or eksik_kod or tekrar),
+            f"eksik: {eksik_kod or 'yok'}, fazla: {fazla or 'yok'}, tekrar: {tekrar or 'yok'}")
+
+    # Zorunlu doğru okuma: inceleme, görüntü eksik veya esnek listede olmayan her referans alanı
+    # doğru değer ve durumla otomatik kabul edilmeli. Hiç okumayan çıktı burada başarısız olur.
+    serbest = (set(b.get("incelemeye_gidecek_alanlar", [])) | eksik
+               | set(b.get("dogru_okunursa_kabul_edilebilir_alanlar", [])))
+    zorunlu = sorted(k for k in ref if k not in serbest)
+    yanlis = [k for k in zorunlu
+              if not (alanlar.get(k, {}).get("inceleme_karari") == KABUL
+                      and alanlar[k]["deger"] == ref[k]["deger"]
+                      and alanlar[k]["durum"] == ref[k]["durum"])]
+    kontrol(f"beklenen alanlar doğru okundu ve otomatik kabul edildi ({len(zorunlu) - len(yanlis)}/{len(zorunlu)})",
+            not yanlis, f"sorunlu: {', '.join(yanlis) or 'yok'}")
 
     return {"kontroller": kontroller, "otomatik_kabul": len(otomatik),
             "otomatik_kabul_hatasi": len(hatali),
@@ -129,17 +150,36 @@ def main(argv=None) -> int:
 
     with open(os.path.join(args.klasor, "beklenen.json"), encoding="utf-8") as f:
         beklenen = json.load(f)
-    sablon = okuyucu.sablon_yukseklikleri(args.sablon or os.path.join(args.klasor, "temiz.pdf"))
-    referans = beklenen["referans_formlar"]["PILOT-A"]
+    sablon = okuyucu.sablon_yukle(args.sablon or os.path.join(args.klasor, "temiz.pdf"))
+    formlar = beklenen["referans_formlar"]
 
     sonuclar = []
     for senaryo in beklenen["senaryolar"]:
         yol = os.path.join(args.klasor, senaryo["girdi"])
-        gruplama = senaryo.get("girdi_baglami", {}).get("sayfa_gruplamasi", "doğrulanmış")
+        # Gruplama bilgisi yoksa doğrulanmış sayılmaz; okuyucu çok sayfalı girdiyi birleştirmez.
+        gruplama = senaryo.get("girdi_baglami", {}).get("sayfa_gruplamasi")
         cikti = okuyucu.oku(yol, sablon, gruplama)
         cikti["girdi"] = senaryo["girdi"]
+        referans = formlar[senaryo["beklenen"].get("referans", "PILOT-A")]
         sonuclar.append({"girdi": senaryo["girdi"], "cikti": cikti,
                          "degerlendirme": senaryo_degerlendir(senaryo, cikti, referans)})
+
+    # Güvenli varsayılan: çok sayfalı her girdi gruplama bilgisi olmadan da okunur ve
+    # hiçbiri tek form olarak birleştirilmemeli, hiçbir alan otomatik kabul edilmemeli.
+    varsayilan = {"girdi": "gruplama bilgisi olmadan (tüm çok sayfalı girdiler)",
+                  "cikti": {"notlar": []},
+                  "degerlendirme": {"kontroller": [], "otomatik_kabul": 0, "otomatik_kabul_hatasi": 0,
+                                    "inceleme": "tüm form"}}
+    for senaryo in beklenen["senaryolar"]:
+        yol = os.path.join(args.klasor, senaryo["girdi"])
+        cikti = okuyucu.oku(yol, sablon)
+        if cikti["sayfa_sayisi"] < 2:
+            continue
+        otomatik = sum(1 for a in cikti.get("alanlar", []) if a["inceleme_karari"] == KABUL)
+        varsayilan["degerlendirme"]["kontroller"].append(
+            (f"{senaryo['girdi']} birleştirilmedi", cikti.get("birlesik_form_sayisi") == 0 and otomatik == 0,
+             f"birleşik form {cikti.get('birlesik_form_sayisi')}, otomatik kabul {otomatik}"))
+    sonuclar.append(varsayilan)
 
     if args.json:
         with open(args.json, "w", encoding="utf-8") as f:
