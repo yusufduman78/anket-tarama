@@ -28,6 +28,7 @@ class Profil:
     ters: bool = False
     kirp: float = 0.0   # sayfanın alttan fotoğraf dışında kalan oranı (negatif deneme)
     kivrim: float = 0.0 # kâğıt kıvrımı: dikey sinüs bükülmesinin genliği (şablon pikseli)
+    zemin: float = 95   # masa zemininin ortalama parlaklığı (açık zeminde kâğıt kenarı seçilemez)
 
 
 PROFILLER = {
@@ -53,6 +54,19 @@ KENARI_KIRPILMIS = Profil(aci=2, perspektif=0.02, olcek=1.5, isik=0.15, golge=Fa
                           jpeg=90, kirp=0.08)
 ICERIGI_KIRPILMIS = Profil(aci=2, perspektif=0.02, olcek=1.5, isik=0.15, golge=False, bulanik=0.8, gurultu=3,
                            jpeg=90, kirp=0.25)
+
+
+def kadraji_daralt(foto: "Fotograf", sayfa: np.ndarray, pay: int = 30) -> "Fotograf":
+    """Fotoğrafı sayfanın basılı alanının (koyu piksellerin) biraz dışından kırp: kâğıdın köşeleri
+    ve kenarları kadraja girmez, basılı alan tam görünür."""
+    ys, xs = np.where(sayfa < 200)
+    kose = np.float32([[xs.min(), ys.min()], [xs.max(), ys.min()], [xs.max(), ys.max()], [xs.min(), ys.max()]])
+    fk = cv2.perspectiveTransform(kose.reshape(-1, 1, 2), foto.donusum).reshape(-1, 2)
+    h, w = foto.goruntu.shape
+    x0, y0 = max(0, int(fk[:, 0].min()) - pay), max(0, int(fk[:, 1].min()) - pay)
+    x1, y1 = min(w, int(fk[:, 0].max()) + pay), min(h, int(fk[:, 1].max()) + pay)
+    T = np.float64([[1, 0, -x0], [0, 1, -y0], [0, 0, 1]])
+    return Fotograf(foto.goruntu[y0:y1, x0:x1].copy(), T @ foto.donusum)
 
 
 def farkli_baski(sayfa: np.ndarray) -> np.ndarray:
@@ -106,7 +120,7 @@ def fotografla(sayfa: np.ndarray, profil: Profil, tohum: int) -> Fotograf:
     M = cv2.getPerspectiveTransform(kose, hedef.astype(np.float32))
 
     # Zemin: koyu, hafif dokulu masa yüzeyi.
-    zemin = rng.normal(95, 12, size=(tuval[1], tuval[0])).astype(np.float32)
+    zemin = rng.normal(profil.zemin, 12, size=(tuval[1], tuval[0])).astype(np.float32)
     zemin = cv2.GaussianBlur(zemin, (0, 0), 6)
     kagit = cv2.warpPerspective(sayfa.astype(np.float32), M, tuval, flags=cv2.INTER_LINEAR,
                                 borderMode=cv2.BORDER_CONSTANT, borderValue=0)

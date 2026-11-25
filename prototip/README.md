@@ -32,7 +32,14 @@ Okuyucu ve hizalayıcı, formların **basıldığı baskının** düz bir görü
 python -m prototip.olcek.sablon_hazirla bos-1.jpg bos-2.jpg --cikti sablon
 ```
 
-Komut kâğıdı koyu zeminde bulur, A4 oranında 1241 piksel genişliğe düzleştirir, ışığı dengeler ve iki sayfayı geometriyle doğrular (ters çekilmiş sayfa döndürülür). `sablon-1.png`, `sablon-2.png` ve kontrol için `sablon-onizleme.png` yazar. Önizlemede sütun sınırları ve numaralı 26 satır gözle kontrol edilmeli. Taranmış düz boş form doğrudan şablon olarak verilebilir. Kurumdan gelen boş form görüntüleri ve şablon çıktıları depoya eklenmez.
+Komut her sayfa için üç düzleştirme yolunu dener:
+- **Kâğıt köşeleri:** Kâğıt koyu zeminde dört kenarıyla görünüyorsa, A4 oranında 1241 piksel genişliğe düzleştirilir.
+- **Basılı tablo çizgileri:** Kâğıdın köşeleri kadraj dışındaysa ya da zemin açık renkliyse kullanılır. Önce fotoğrafın eğimi düzeltilir. Ardından içinde en az üç uzun yatay çizgi bulunan çizgi bileşenleri (tablolar) seçilir; kâğıt kenarı bu yüzden elenir. Bu bileşenlerin dış dörtgeni A4 sayfaya kenar payıyla yerleştirilir.
+- **Elle verilen köşeler:** `--kose1` / `--kose2 x1,y1,x2,y2,x3,y3,x4,y4` ile kâğıdın dört köşesi fotoğraf pikselinde verilir. Köşeler kadraj dışında da olabilir.
+
+Ters çekilmiş sayfa için 180° döndürülmüş hâli de denenir. Geometriyi doğrulayan birleşimler arasından tablo çizgileri en düz olanı seçilir; hangi yolun seçildiği yazdırılır. En düz adayın çizgileri bile 4 pikselden fazla sapıyorsa şablon reddedilir.
+
+Komut ışığı dengeler, `sablon-1.png`, `sablon-2.png` ve kontrol için `sablon-onizleme.png` yazar. Önizlemede sütun sınırları ve numaralı 26 satır gözle kontrol edilmeli. Taranmış düz boş form doğrudan şablon olarak verilebilir. Kurumdan gelen boş form görüntüleri ve şablon çıktıları depoya eklenmez.
 
 Bir formun fotoğraflarını okumak için:
 
@@ -83,12 +90,15 @@ sonuc = okuyucu.oku(["foto-1.jpg", "foto-2.jpg"], sablon, "doğrulanmış", hiza
   - **Hizalama hatası:** Üretici gerçek dönüşümü bildiği için hata piksel olarak ölçülür. Sayfanın basılı bölgesinde en fazla 4 piksel olmalı.
   - **Sayfa sınırı:** Şablonun kendi sayfaları kenar payı olmadan (tam kadraj) ve yalnız boş kenar payı kırpılmış fotoğraflar okunmalı. Basılı tablosu kırpılmış fotoğraf ve formsuz kâğıt fotoğrafı okunmamalı.
   - **Kıvrık kâğıt:** 3 ve 8 piksel kıvrımla beşer deneme. Yanlış otomatik kabul olmamalı; 8 piksel kıvrım yakalanmalı.
-- **Farklı baskı:** `fotograf_uret.farkli_baski`, temiz formun sütunları kaydırılmış ve satır aralıkları doğrusal olmayan biçimde değişmiş bir baskısını üretir. Bu baskı varsayılan geometriyle okunamamalı. Baskının fotoğrafından (2. sayfa ters çekilmiş) `sablon_hazirla` ile şablon hazırlanmalı; aynı baskının açılı, gölgeli ve ters tutulmuş fotoğrafları bu şablonla yanlışsız okunmalı.
+- **Fotoğraftan şablon hazırlama:** İki baskı denenir: `temiz.pdf` ve `fotograf_uret.farkli_baski` ile sütunları kaydırılmış, satır aralıkları doğrusal olmayan biçimde değişmiş bir baskı. Farklı baskı varsayılan geometriyle okunamamalı.
+  - Her baskının fotoğrafından `sablon_hazirla` ile şablon hazırlanır; 2. sayfa ters çekilmiştir.
+  - Altı çekim koşulu: düz, daraltılmış kadraj (kâğıt köşeleri görünmez), açık zemin, açık zemin ve daraltılmış kadraj, güçlü perspektif ve daraltılmış kadraj, elle verilen köşeler.
+  - Her koşulda aynı baskının açılı ve gölgeli fotoğrafları bu şablonla okunur. Yanlış otomatik kabul olmamalı ve hiçbir alan yerleşim kaynaklı incelemeye gitmemeli (satır sınırı, yerleşim, kıvrım, eksik sayfa). İşaret eşiğine takılan alanlar (#50) ayrıca sayılır.
 - `bolunen-satir.pdf`, Word–PDF dönüşümünden çıkan farklı bir sayfa düzeni; basılı formun fotoğrafı bu düzende olmadığı için fotoğraf ölçümüne alınmaz.
 
 ### Sınırlar
 
-- **Fiziksel baskıyla doğrulanmadı:** Şablon hazırlama ve geometri çıkarımı yalnızca sentetik baskılarla denendi. Gerçek baskının boş fotoğrafından hazırlanan şablonla hizalama ve okuma, boş form görüntülerinin bulunduğu ortamda ölçülmeli. Kâğıt bulma, kâğıdın koyu zeminde dört kenarıyla göründüğünü varsayar; olmazsa düz bir tarama kullanılmalı.
+- **Fiziksel baskıyla doğrulanmadı:** Şablon hazırlama ve geometri çıkarımı yalnızca sentetik baskılarla denendi. Gerçek baskının boş fotoğrafından hazırlanan şablonla hizalama ve okuma, boş form görüntülerinin bulunduğu ortamda ölçülmeli. Tablo çizgisi yolu, tablonun dış çerçevesinin dört kenarının da fotoğrafta göründüğünü varsayar. Görünmüyorsa köşeler elle verilmeli ya da düz bir tarama kullanılmalı.
 - **Sentetik fotoğraf gerçek fotoğraf değildir:** Geometri ve ışık bozulmaları programatik. Gerçek kalem işaretleri, el yazısı, mercek bozulması, odak kayması ve parlama ile [elle doldurma planındaki](../docs/arastirma/pilot-ornekleri/elle-doldurma-plani.md) fotoğraflarla yeniden ölçülmeli. Hizalama eşikleri (120 tutarlı eşleşme, 1,5 kat skor farkı, 4 piksel çizgi sapması) bu sentetik kümede seçildi.
 - **Kâğıt kıvrımı düzeltilmiyor:** Kıvrık sayfa yakalanıp incelemeye gönderiliyor, düzeltilmiyor. 3 piksel kıvrım genellikle okunuyor, daha fazlası incelemeye gidiyor. Gerçek fotoğraflarda inceleme oranı yüksek çıkarsa parçalı (yerel) hizalama ya da C yöntemi (köşe işaretleri) değerlendirilebilir.
 - **Eşikler:** 150 dpi temiz sentetik örneklerde ayarlandı. Gerçek kalem işaretleri, silgi izi ve tarama gürültüsüyle yeniden ayarlanmalı.
