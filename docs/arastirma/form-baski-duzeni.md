@@ -30,3 +30,23 @@ Mevcut düzeni iki koşulda ölç. Fotoğraflarla eşleşen sayfa dağılımın�
 Önce aynı okuma yöntemi ve tarama koşullarıyla baskı düzenlerini karşılaştır. Sonra model adaylarını aynı baskı ve örnek kümesi üzerinde karşılaştır. Doğru soru ve seçenek eşleşmesini, otomatik kabul hatasını, insan incelemesi yükünü, el yazısı doğruluğunu ve sayfa eşleme hatalarını ayrı raporla. Baskı süresi, sayfa sayısı ve doldurma kolaylığını da kaydet. [Ortak değerlendirme planı](ornekler-ve-basari-olcutleri.md)
 
 Pilot örneklerinde kullanılan dönüştürme uygulamasını, baskı ölçeğini, kullanılabilir kenar boşluklarını ve tek ya da çift taraflı basımı kaydet. Baskı seçimini pilot sonuçları ve kurumun basım süreci üzerinden #16’da kayda al. [Pilot öncesi kurum bilgileri](kurum-bilgileri.md)
+
+## Köşe işaretleriyle sentetik hizalama ön ölçümü
+
+25 Kasım 2026’da temiz pilot formunun iki sayfasına dört siyah kare eklendi. Her kare 11 pt genişliğinde ve merkezi kenarlardan 36 pt içeride. 150 dpi piksel karşılaştırmasında değişiklikler dış köşelerde kaldı. Sorular, hücreler ve sentetik yanıtlar aynı. [Temiz pilot formu](pilot-ornekleri/temiz.pdf) · [Köşe işaretli pilot formu](pilot-ornekleri/kose-isaretli-pilot.pdf)
+
+Her koşulda yöntemlere aynı iki sayfa verildi ve sayfa kimliği önceden biliniyordu. A, soru metni bölgesinden ORB özellikleri ve RANSAC homografisi kullandı. C, dış köşelerdeki dört siyah karenin merkezinden homografi hesapladı. Tablo hücreleri yeniden bulunmadı. Bilinen görüntü dönüşümüyle 130 ölçek hücresinin merkezleri bozulmuş görüntüye taşındı. Her yöntemin hesapladığı hizalamayla referans düzlemine geri yansıtılan merkezlerin başlangıç konumlarına uzaklığı ölçüldü. Tablodaki p90, hücrelerin yüzde 90’ını kapsayan hata sınırı. [Hizalama seçenekleri](../kararlar/0001-olcek-hizalama-ve-hucre-bulma.md)
+
+| Sentetik koşul | A · p90 | C · p90 | Hizalanan sayfa A / C |
+| --- | ---: | ---: | ---: |
+| Düz görüntü | 0,00 px | 0,00 px | 2/2 · 2/2 |
+| 7° dönüş ve %90 ölçek | 4,87 px | 0,28 px | 2/2 · 2/2 |
+| Perspektif | 5,00 px | 0,28 px | 2/2 · 2/2 |
+| Perspektif, %55’e küçültme ve geri büyütme, bulanıklık ve yatay parlaklık farkı | 3,80 px | 1,05 px | 2/2 · 2/2 |
+| Perspektif, sağ alt işaret görünmüyor | 5,00 px | — | 2/2 · 0/2 |
+
+OpenCV 5.1.0 ile A ölçümünde en fazla 3.000 ORB özelliği, 0,77 eşleşme oranı eşiği, 3 px RANSAC eşiği ve en az 20 uyumlu nokta kullanıldı. C, gri seviyesi 100’ün altında kalan, köşe bölgelerindeki kareye yakın bağlı bileşenleri aradı ve dört köşenin her birinde tek aday bekledi. Perspektif denemesinde görüntü köşeleri, genişlik ve yüksekliğin oranı olarak saat yönünde sol üstten başlayarak (0,065, 0,065), (0,910, 0,025), (0,975, 0,935) ve (0,030, 0,975) konumlarına taşındı. Düşük çözünürlük denemesinde görüntü küçültülüp geri büyütüldü, ardından 0,85 sigma ile bulanıklaştırıldı ve soldan sağa 0,82–1,04 parlaklık çarpanı uygulandı. Son koşulda perspektifli görüntünün sağ alt %14 × %14 bölgesi beyazlatıldı.
+
+**Gözlem.** Dört köşe göründüğünde C bu örneklerde daha düşük konum hatası verdi. Bir köşe görünmediğinde dört işaret gerektiren C hizalama üretemedi. A her iki sayfayı da hizaladı. Piksel farkının yanlış soru veya yanlış seçenek eşleşmesine etkisi, fiziksel baskı ve tarama, telefon fotoğrafı, el yazısı ve sayfa kimliği bu ölçümün dışında.
+
+**Pilot önerisi.** Aynı yanıtları taşıyan mevcut ve köşe işaretli baskıları fiziksel taramada karşılaştır. Hatalı soru ve seçenek eşleşmeleriyle incelemeye giden sayfaları birlikte ölç. Köşe işareti görünmediğinde A’ya geçmenin sonucunu da kaydet. Form ve sayfa kimliğinin katkısını karışık sayfa testinde ayrıca ölç. Baskı değişikliği bu ön ölçümde karara bağlanmadı. [Necmettin’in #16’daki önerisi](https://github.com/yusufduman78/anket-tarama/issues/16#issuecomment-7156346052)
