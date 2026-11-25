@@ -17,7 +17,7 @@ import tempfile
 import cv2
 import numpy as np
 
-from . import fotograf_uret, hizalama, okuyucu
+from . import fotograf_uret, hizalama, okuyucu, sablon_hazirla
 
 KABUL = "otomatik kabul"
 
@@ -184,16 +184,42 @@ def fotograf_olcumu(klasor: str, beklenen: dict, sablon, hizalayici, gecici: str
     return sonuclar
 
 
+def _okuma_ozeti(c: dict, ref: dict) -> tuple[int, list[str]]:
+    """Otomatik kabul sayısı ve referanstan farklı otomatik kabul edilen alanlar."""
+    alanlar = c.get("alanlar", [])
+    hatali = [a["alan_kodu"] for a in alanlar if a["inceleme_karari"] == KABUL
+              and (a["deger"], a["durum"]) != (ref[a["alan_kodu"]]["deger"], ref[a["alan_kodu"]]["durum"])]
+    return sum(1 for a in alanlar if a["inceleme_karari"] == KABUL), hatali
+
+
 def fotograf_negatifleri(klasor: str, beklenen: dict, sablon, hizalayici, gecici: str) -> dict:
-    """Düzeltilemeyen fotoğraflar: kırpılmış ve formsuz sayfa okunmamalı; kıvrık kâğıtta yanlış
-    otomatik kabul olmamalı, güçlü kıvrım yakalanmalı."""
+    """Sınır durumları: kenarsız ve kenar payı kırpılmış sayfa okunmalı; basılı alanı kırpılmış ve
+    formsuz sayfa okunmamalı; kıvrık kâğıtta yanlış otomatik kabul olmamalı, güçlü kıvrım yakalanmalı."""
     temiz = os.path.join(klasor, "temiz.pdf")
     ref = _ref_olcek(beklenen["referans_formlar"]["PILOT-A"])
     kontroller = []
 
-    yollar, _, _ = _fotograflari_yaz(temiz, fotograf_uret.KIRPILMIS, 7000, gecici, "kirpilmis")
+    # Şablonun kendi sayfaları, hiç kenar payı olmadan (tam kadraj). PR #48 incelemesindeki regresyon.
+    yollar = []
+    for i, g in enumerate(okuyucu.pdf_sayfalari(temiz)):
+        yollar.append(os.path.join(gecici, f"kenarsiz-{i + 1}.png"))
+        cv2.imwrite(yollar[-1], g)
     c = okuyucu.oku(yollar, sablon, "doğrulanmış", hizalayici)
-    kontroller.append(("alt kenarı kırpılmış sayfalar okunmadı",
+    otomatik, hatali = _okuma_ozeti(c, ref)
+    kontroller.append(("kenarsız (tam kadraj) sayfalar hizalandı ve okundu",
+                       c.get("birlesik_form_sayisi") == 1 and otomatik == 25 and not hatali,
+                       f"gerekçe {c.get('inceleme_gerekcesi')}, otomatik kabul {otomatik}/26, hatalı: {hatali or 'yok'}"))
+
+    yollar, _, _ = _fotograflari_yaz(temiz, fotograf_uret.KENARI_KIRPILMIS, 7000, gecici, "kenari-kirpilmis")
+    c = okuyucu.oku(yollar, sablon, "doğrulanmış", hizalayici)
+    otomatik, hatali = _okuma_ozeti(c, ref)
+    kontroller.append(("yalnız boş kenar payı kırpılmış sayfalar okundu",
+                       c.get("birlesik_form_sayisi") == 1 and otomatik == 25 and not hatali,
+                       f"gerekçe {c.get('inceleme_gerekcesi')}, otomatik kabul {otomatik}/26, hatalı: {hatali or 'yok'}"))
+
+    yollar, _, _ = _fotograflari_yaz(temiz, fotograf_uret.ICERIGI_KIRPILMIS, 7050, gecici, "icerigi-kirpilmis")
+    c = okuyucu.oku(yollar, sablon, "doğrulanmış", hizalayici)
+    kontroller.append(("basılı tablosu kırpılmış sayfalar okunmadı",
                        c.get("birlesik_form_sayisi") == 0 and c.get("inceleme_gerekcesi") == "sayfa_kismen_gorunur",
                        f"gerekçe {c.get('inceleme_gerekcesi')}"))
 
@@ -219,9 +245,64 @@ def fotograf_negatifleri(klasor: str, beklenen: dict, sablon, hizalayici, gecici
             kontroller.append((ad, not hatali and (yakalandi or not guclu),
                                f"otomatik kabul {otomatik}/26, hatalı: {', '.join(hatali) or 'yok'}; "
                                f"çizgi sapması {c.get('cizgi_sapmasi')}; form gerekçesi {c.get('inceleme_gerekcesi')}"))
-    return {"girdi": "fotoğraf: kırpılmış, formsuz ve kıvrık kâğıt", "cikti": {"notlar": []},
+    return {"girdi": "fotoğraf: kenarsız, kırpılmış, formsuz ve kıvrık kâğıt", "cikti": {"notlar": []},
             "degerlendirme": {"kontroller": kontroller, "otomatik_kabul": "-", "otomatik_kabul_hatasi": 0,
                               "inceleme": "-"}}
+
+
+def farkli_baski_olcumu(klasor: str, beklenen: dict, gecici: str) -> dict:
+    """Okunan formlar şablondan farklı yerleşimli bir baskıdaysa şablon o baskıdan hazırlanmalı.
+
+    fotograf_uret.farkli_baski ile temiz formun sütunları kaydırılmış, satır aralıkları doğrusal
+    olmayan biçimde değiştirilmiş bir "baskısı" üretilir. Bu baskının fotoğrafından (2. sayfa ters
+    çekilmiş) sablon_hazirla ile şablon hazırlanır; aynı baskının fotoğrafları bu şablonla okunur."""
+    temiz = os.path.join(klasor, "temiz.pdf")
+    ref = _ref_olcek(beklenen["referans_formlar"]["PILOT-A"])
+    kontroller = []
+    baski = [fotograf_uret.farkli_baski(g) for g in okuyucu.pdf_sayfalari(temiz)]
+
+    varsayilan = [okuyucu.sayfa_yapisi(i, g) for i, g in enumerate(baski)]
+    kontroller.append(("farklı baskı varsayılan (temiz.pdf) geometrisiyle okunamıyor",
+                       [y.tip for y in varsayilan] != [1, 2]
+                       or sum(len(y.satirlar) for y in varsayilan) != okuyucu.SORU_SAYISI,
+                       f"sayfa tipleri {[y.tip for y in varsayilan]}, satırlar {[len(y.satirlar) for y in varsayilan]}"))
+
+    sablon_fotolari = [fotograf_uret.fotografla(g, fotograf_uret.PROFILLER["düz"], 8000 + i).goruntu
+                       for i, g in enumerate(baski)]
+    sablon_fotolari[1] = cv2.rotate(sablon_fotolari[1], cv2.ROTATE_180)
+    try:
+        sayfalar, geo = sablon_hazirla.sablon_hazirla(sablon_fotolari)
+    except ValueError as e:
+        kontroller.append(("baskının fotoğrafından şablon hazırlandı", False, str(e)))
+        return {"girdi": "farklı baskı: fotoğraftan şablon", "cikti": {"notlar": []},
+                "degerlendirme": {"kontroller": kontroller, "otomatik_kabul": "-", "otomatik_kabul_hatasi": 0,
+                                  "inceleme": "-"}}
+    yollar = []
+    for i, g in enumerate(sayfalar):
+        yollar.append(os.path.join(gecici, f"baski-sablon-{i + 1}.png"))
+        cv2.imwrite(yollar[-1], g)
+    sablon = okuyucu.sablon_yukle(yollar)
+    kontroller.append(("baskının fotoğrafından şablon hazırlandı (2. sayfa ters çekilmiş)",
+                       geo != okuyucu.VARSAYILAN_GEOMETRI and sablon.sayfa1_soru == 15,
+                       f"geometri {geo.ozet()}"))
+    hizalayici = hizalama.Hizalayici(sablon)
+    toplam_otomatik = 0
+    for p_no, p_ad in enumerate(("açılı", "gölgeli", "ters tutulmuş")):
+        yollar = []
+        for i, g in enumerate(baski):
+            yollar.append(os.path.join(gecici, f"baski-{p_no}-{i + 1}.jpg"))
+            foto = fotograf_uret.fotografla(g, fotograf_uret.PROFILLER[p_ad], 8100 + 10 * p_no + i)
+            cv2.imencode(".jpg", foto.goruntu)[1].tofile(yollar[-1])
+        c = okuyucu.oku(yollar, sablon, "doğrulanmış", hizalayici)
+        otomatik, hatali = _okuma_ozeti(c, ref)
+        toplam_otomatik += otomatik
+        kontroller.append((f"farklı baskının fotoğrafı ({p_ad}) kendi şablonuyla okundu",
+                           c.get("birlesik_form_sayisi") == 1 and otomatik == 25 and not hatali,
+                           f"gerekçe {c.get('inceleme_gerekcesi')}, otomatik kabul {otomatik}/26, "
+                           f"hatalı: {hatali or 'yok'}"))
+    return {"girdi": "farklı baskı: fotoğraftan şablon", "cikti": {"notlar": []},
+            "degerlendirme": {"kontroller": kontroller, "otomatik_kabul": toplam_otomatik,
+                              "otomatik_kabul_hatasi": 0, "inceleme": "-"}}
 
 
 def rapor(sonuclar: list[dict]) -> str:
@@ -250,7 +331,9 @@ def rapor(sonuclar: list[dict]) -> str:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("klasor", help="pilot örnekleri klasörü (beklenen.json içerir)")
-    ap.add_argument("--sablon", default=None, help="şablon PDF (varsayılan: klasördeki temiz.pdf)")
+    ap.add_argument("--sablon", nargs="+", default=None,
+                    help="şablon: PDF ya da iki sayfa görüntüsü (varsayılan: klasördeki temiz.pdf). "
+                         "Sentetik senaryolar temiz.pdf baskısından üretildiği için varsayılanla ölçülmeli.")
     ap.add_argument("--json", default=None, help="ayrıntılı çıktıyı bu dosyaya yaz")
     ap.add_argument("--fotografsiz", action="store_true",
                     help="sentetik fotoğraf hizalama ölçümünü atla (yalnız PDF senaryoları)")
@@ -258,7 +341,9 @@ def main(argv=None) -> int:
 
     with open(os.path.join(args.klasor, "beklenen.json"), encoding="utf-8") as f:
         beklenen = json.load(f)
-    sablon = okuyucu.sablon_yukle(args.sablon or os.path.join(args.klasor, "temiz.pdf"))
+    kaynak = args.sablon if args.sablon and len(args.sablon) > 1 else (
+        args.sablon[0] if args.sablon else os.path.join(args.klasor, "temiz.pdf"))
+    sablon = okuyucu.sablon_yukle(kaynak)
     formlar = beklenen["referans_formlar"]
 
     sonuclar = []
@@ -290,10 +375,11 @@ def main(argv=None) -> int:
     sonuclar.append(varsayilan)
 
     if not args.fotografsiz:
-        hizalayici = hizalama.Hizalayici(args.sablon or os.path.join(args.klasor, "temiz.pdf"))
+        hizalayici = hizalama.Hizalayici(sablon)
         with tempfile.TemporaryDirectory(prefix="anket-foto-") as gecici:
             sonuclar += fotograf_olcumu(args.klasor, beklenen, sablon, hizalayici, gecici)
             sonuclar.append(fotograf_negatifleri(args.klasor, beklenen, sablon, hizalayici, gecici))
+            sonuclar.append(farkli_baski_olcumu(args.klasor, beklenen, gecici))
 
     if args.json:
         with open(args.json, "w", encoding="utf-8") as f:

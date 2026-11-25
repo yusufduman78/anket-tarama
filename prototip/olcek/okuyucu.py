@@ -114,11 +114,40 @@ class SayfaYapisi:
     notlar: list[str] = field(default_factory=list)
 
 
-def _sutunlar(dikey: np.ndarray) -> tuple[list[tuple[int, int]], bool]:
+@dataclass(frozen=True)
+class Geometri:
+    """Şablon baskısının tablo geometrisi (şablon pikseli, yaklaşık 150 dpi).
+
+    Okuyucu bu değerleri sayfadaki çizgileri aramak için kullanır; hücre sınırları yine her
+    sayfada çizgilerden bulunur. Değerler şablonun kendisinden çıkarılır (geometri_cikar)."""
+    sol: int                       # ölçek tablosunun sol dış çerçevesi (x)
+    secenek: tuple[int, ...]       # 6 dikey sınır: soru|1|2|3|4|5|sağ çerçeve (x)
+    acik_uclu: int                 # açık uçlu tablonun soru/yanıt ayracı (x, sayfa 2)
+    baslik_ust: int                # tablo başlığı bu y'den yukarıda başlıyorsa "sayfa üstünde"
+
+    def ozet(self) -> dict:
+        return {"sol": self.sol, "secenek": list(self.secenek), "acik_uclu": self.acik_uclu,
+                "baslik_ust": self.baslik_ust}
+
+
+# temiz.pdf'ten (Word kaynağının PDF dönüşümü) çıkarılan geometri; şablon verilmezse kullanılır.
+VARSAYILAN_GEOMETRI = Geometri(sol=151, secenek=(430, 582, 735, 827, 997, 1170), acik_uclu=489, baslik_ust=365)
+GEOMETRI_TOLERANS = 15  # sayfadaki çizginin şablon konumundan en fazla sapması (piksel)
+
+
+def _dikey_konumlar(dikey: np.ndarray, en_az: int) -> list[int]:
+    return [a for a, _ in _grupla(np.where(dikey.sum(axis=0) > en_az)[0], bosluk=6)]
+
+
+def _sutunlar(dikey: np.ndarray, geo: Geometri) -> tuple[list[tuple[int, int]], bool]:
     """Seçenek sütun sınırlarını ve açık uçlu tablo varlığını dikey çizgilerden bul."""
-    xs = [a for a, _ in _grupla(np.where(dikey.sum(axis=0) > 30)[0], bosluk=6)]
-    acik_uclu = any(470 <= x <= 510 for x in xs)  # açık uçlu tablonun soru/yanıt ayracı
-    adaylar = [x for x in xs if x > 400 and not (470 <= x <= 510)]
+    xs = _dikey_konumlar(dikey, 30)
+
+    def acik(x):  # açık uçlu tablonun soru/yanıt ayracı
+        return abs(x - geo.acik_uclu) <= GEOMETRI_TOLERANS
+
+    acik_uclu = any(acik(x) for x in xs)
+    adaylar = [x for x in xs if x > geo.secenek[0] - 2 * GEOMETRI_TOLERANS and not acik(x)]
     # dış çerçeve dahil sınırlar: soru|1|2|3|4|5|çerçeve
     if len(adaylar) < SECENEK_SAYISI + 1:
         return [], acik_uclu
@@ -127,19 +156,19 @@ def _sutunlar(dikey: np.ndarray) -> tuple[list[tuple[int, int]], bool]:
     return sutunlar, acik_uclu
 
 
-def sayfa_yapisi(indeks: int, gri: np.ndarray) -> SayfaYapisi:
+def sayfa_yapisi(indeks: int, gri: np.ndarray, geo: Geometri = VARSAYILAN_GEOMETRI) -> SayfaYapisi:
     yatay = _cizgi_maskesi(gri, "yatay")
     dikey = _cizgi_maskesi(gri, "dikey")
-    sutunlar, acik_uclu = _sutunlar(dikey)
+    sutunlar, acik_uclu = _sutunlar(dikey, geo)
     notlar: list[str] = []
 
-    soru_cizgileri = _yatay_cizgiler(yatay, 170, 400)
-    secenek_cizgileri = _yatay_cizgiler(yatay, 450, 1150)
+    soru_cizgileri = _yatay_cizgiler(yatay, geo.sol + 20, geo.secenek[0] - 30)
+    secenek_cizgileri = _yatay_cizgiler(yatay, geo.secenek[0] + 20, geo.secenek[-1] - 20)
     # Yalnızca seçenek bölgesinde görünen çizgi: "Önem Ölçeği" ile seçenek başlıkları arası.
     baslik_ici = [y for y in secenek_cizgileri if all(abs(y - s) > 3 for s in soru_cizgileri)]
 
     # Ölçek tablosunun alt sınırı: sol dış çerçevenin ilk kesintisiz parçasının sonu.
-    sol = dikey[:, 140:160].any(axis=1)
+    sol = dikey[:, max(0, geo.sol - 10):geo.sol + 10].any(axis=1)
     parcalar = [p for p in _grupla(np.where(sol)[0], bosluk=3) if p[1] - p[0] > 100]
     tablo_alt = parcalar[0][1] if parcalar else gri.shape[0]
 
@@ -154,7 +183,7 @@ def sayfa_yapisi(indeks: int, gri: np.ndarray) -> SayfaYapisi:
 
     ayiricilar = [y for y in tum if y <= tablo_alt + 3]
     ilk_baslik_ust = basliklar[0][0] if basliklar else None
-    ustte_baslik = bool(basliklar) and ilk_baslik_ust is not None and ilk_baslik_ust <= 200
+    ustte_baslik = bool(basliklar) and ilk_baslik_ust is not None and ilk_baslik_ust <= geo.baslik_ust
     # Sayfa 1'de ölçek tablosundan önce üst bilgi satırları vardır.
     ust_bilgi = bool(basliklar) and sum(1 for y in ayiricilar if y < basliklar[0][0]) >= 4
 
@@ -191,7 +220,7 @@ def sayfa_yapisi(indeks: int, gri: np.ndarray) -> SayfaYapisi:
     return SayfaYapisi(indeks, tip, sutunlar, satirlar, ustte_baslik, altta_yarim, notlar)
 
 
-def cizgi_sapmasi(gri: np.ndarray, yapi: SayfaYapisi) -> float:
+def cizgi_sapmasi(gri: np.ndarray, yapi: SayfaYapisi, geo: Geometri = VARSAYILAN_GEOMETRI) -> float:
     """Ölçek satırı sınır çizgilerinin sütundan sütuna en büyük dikey sapması (piksel).
 
     Düz bir kâğıtta her yatay çizgi bütün sütunlarda aynı yüksekliktedir. Kâğıt kıvrıksa
@@ -200,7 +229,7 @@ def cizgi_sapmasi(gri: np.ndarray, yapi: SayfaYapisi) -> float:
     if not yapi.sutunlar:
         return 0.0
     yatay = _cizgi_maskesi(gri, "yatay")
-    araliklar = [(150, yapi.sutunlar[0][0] - 8)] + list(yapi.sutunlar)
+    araliklar = [(geo.sol, yapi.sutunlar[0][0] - 8)] + list(yapi.sutunlar)
     en = 0.0
     for b in sorted({y for satir in yapi.satirlar for y in satir}):
         ust = max(0, b - 15)
@@ -216,22 +245,83 @@ def cizgi_sapmasi(gri: np.ndarray, yapi: SayfaYapisi) -> float:
 
 # --------------------------------------------------------------------------- hizalama
 
+SABLON_GENISLIK = 1241  # şablonlar bu genişliğe (A4, 150 dpi) ölçeklenir; piksel sabitleri buna göre
+
+
+def _sablon_olcekle(gri: np.ndarray) -> np.ndarray:
+    if abs(gri.shape[1] - SABLON_GENISLIK) <= 2:
+        return gri
+    k = SABLON_GENISLIK / gri.shape[1]
+    return cv2.resize(gri, None, fx=k, fy=k, interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_CUBIC)
+
+
+def geometri_cikar(sayfalar: list[np.ndarray]) -> Geometri:
+    """Şablonun iki düz sayfasından tablo geometrisini çıkar.
+
+    - Sayfa 1'deki uzun dikey çizgiler: en soldaki, ölçek tablosunun sol çerçevesi; en sağdaki
+      altı çizgi, soru|1|2|3|4|5|sağ çerçeve sınırları.
+    - Sayfa 2'de sayfa 1'de olmayan uzun dikey çizgi: açık uçlu tablonun ayracı.
+    - Başlık sınırı: iki sayfadaki ilk ölçek satırının ortası (sayfa 2'de tablo başlığı üstte).
+    Çıkan geometri şablonun kendisinde doğrulanır: sayfa tipleri 1 ve 2, toplam 26 satır.
+    Sayfa sırası bilinmiyorsa iki sıra da denenir."""
+    if len(sayfalar) != 2:
+        raise ValueError(f"şablon iki sayfa olmalı, {len(sayfalar)} sayfa verildi")
+    hatalar = []
+    for s1, s2 in (sayfalar, sayfalar[::-1]):
+        h = s1.shape[0]
+        x1 = _dikey_konumlar(_cizgi_maskesi(s1, "dikey"), int(0.08 * h))
+        x2 = _dikey_konumlar(_cizgi_maskesi(s2, "dikey"), int(0.08 * h))
+        if len(x1) < SECENEK_SAYISI + 2:
+            hatalar.append(f"sayfa 1'de {len(x1)} uzun dikey çizgi")
+            continue
+        secenek = tuple(int(x) for x in x1[-(SECENEK_SAYISI + 1):])
+        if min(np.diff(secenek)) < 40 or secenek[0] - x1[0] < 100:
+            hatalar.append(f"sütun sınırları olağan dışı: {secenek}")
+            continue
+        ayrac = [x for x in x2 if all(abs(x - y) > GEOMETRI_TOLERANS for y in x1) and x1[0] < x < secenek[-1]]
+        if len(ayrac) != 1:
+            hatalar.append(f"açık uçlu ayraç bulunamadı ({ayrac})")
+            continue
+        taslak = Geometri(int(x1[0]), secenek, int(ayrac[0]), h)
+        y1, y2 = sayfa_yapisi(0, s1, taslak), sayfa_yapisi(1, s2, taslak)
+        if not (y1.satirlar and y2.satirlar):
+            hatalar.append("ölçek satırları bulunamadı")
+            continue
+        geo = Geometri(int(x1[0]), secenek, int(ayrac[0]), (y1.satirlar[0][0] + y2.satirlar[0][0]) // 2)
+        y1, y2 = sayfa_yapisi(0, s1, geo), sayfa_yapisi(1, s2, geo)
+        sayi = len(y1.satirlar) + len(y2.satirlar)
+        if (y1.tip, y2.tip) == (1, 2) and sayi == SORU_SAYISI:
+            return geo
+        hatalar.append(f"doğrulama: sayfa tipleri {y1.tip}/{y2.tip}, {sayi} satır")
+    raise ValueError("şablon geometrisi çıkarılamadı: " + "; ".join(hatalar))
+
+
 @dataclass
 class Sablon:
     yukseklikler: list[int]   # 26 sorunun beklenen satır yükseklikleri
     sayfa1_soru: int          # şablonda 1. sayfadaki soru sayısı (ör. 15)
+    geometri: Geometri = VARSAYILAN_GEOMETRI
+    sayfalar: dict = field(default_factory=dict)   # {tip: gri görüntü}
+    kaynak: str = ""
 
 
-def sablon_yukle(sablon_pdf: str) -> Sablon:
-    """Şablondan 26 sorunun beklenen satır yüksekliklerini ve sayfa dağılımını çıkar."""
-    yapilar = [sayfa_yapisi(i, g) for i, g in enumerate(pdf_sayfalari(sablon_pdf))]
-    yapilar.sort(key=lambda s: s.tip or 9)
-    if [s.tip for s in yapilar] != [1, 2]:
+def sablon_yukle(kaynak) -> Sablon:
+    """Şablonu yükle: PDF yolu ya da iki sayfa görüntüsünün yolları (liste).
+
+    Şablon, okunacak formların basıldığı baskının düz (hizalanmış) boş ya da referans
+    görüntüsü olmalıdır. Sayfalar SABLON_GENISLIK'e ölçeklenir; tablo geometrisi ve 26 sorunun
+    satır yükseklikleri çıkarılır. Fotoğraftan şablon hazırlamak için sablon_hazirla.py."""
+    sayfalar = [_sablon_olcekle(g) for g in girdi_goruntuleri(kaynak)]
+    geo = geometri_cikar(sayfalar)
+    yapilar = [sayfa_yapisi(i, g, geo) for i, g in enumerate(sayfalar)]
+    yapilar.sort(key=lambda y: y.tip or 9)
+    if [y.tip for y in yapilar] != [1, 2]:
         raise ValueError("şablonda sayfa 1 ve sayfa 2 tanınamadı")
-    yukseklikler = [y1 - y0 for s in yapilar for y0, y1 in s.satirlar]
+    yukseklikler = [y1 - y0 for y in yapilar for y0, y1 in y.satirlar]
     if len(yukseklikler) != SORU_SAYISI:
         raise ValueError(f"şablonda {len(yukseklikler)} satır bulundu, {SORU_SAYISI} bekleniyordu")
-    return Sablon(yukseklikler, len(yapilar[0].satirlar))
+    return Sablon(yukseklikler, len(yapilar[0].satirlar), geo,
+                  {y.tip: sayfalar[y.indeks] for y in yapilar}, str(kaynak))
 
 
 def hizala(bulunan: list[int], sablon: list[int], sablon_bas: int = 0, sablon_son: int | None = None):
@@ -335,7 +425,7 @@ def oku(girdi, sablon: Sablon, sayfa_gruplamasi: str | None = None, hizalayici=N
             return sonuc
         goruntuler = [r.goruntu for r in sonuclar]
         hizalama_tipleri = [r.tip for r in sonuclar]
-    yapilar = [sayfa_yapisi(i, g) for i, g in enumerate(goruntuler)]
+    yapilar = [sayfa_yapisi(i, g, sablon.geometri) for i, g in enumerate(goruntuler)]
     if hizalama_tipleri is not None:
         for s, t in zip(yapilar, hizalama_tipleri):
             if s.tip != t:  # hizalamanın seçtiği sayfa ile tablo yapısı çelişiyor
@@ -389,7 +479,7 @@ def oku(girdi, sablon: Sablon, sayfa_gruplamasi: str | None = None, hizalayici=N
 
     kapsanan = set()
     cizgiler = [tablo_cizgileri(g) for g in goruntuler]
-    sapmalar = {s.indeks: round(cizgi_sapmasi(goruntuler[s.indeks], s), 2) for s in yapilar}
+    sapmalar = {s.indeks: round(cizgi_sapmasi(goruntuler[s.indeks], s, sablon.geometri), 2) for s in yapilar}
     sonuc["cizgi_sapmasi"] = [sapmalar[i] for i in sorted(sapmalar)]
     bukuk = {i for i, v in sapmalar.items() if v > BUKULME_ESIK}
     for i in sorted(bukuk):

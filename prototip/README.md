@@ -20,27 +20,42 @@ python -m prototip.olcek.olc docs/arastirma/pilot-ornekleri
 
 Komut her senaryo için `beklenen.json`'daki kontrolleri çalıştırır ve Markdown rapor yazdırır. Bir kontrol başarısız olursa çıkış kodu 1 olur. `--json dosya.json` ayrıntılı alan kayıtlarını (durum, değer, inceleme kararı, hücre doluluk oranları, hizalama bilgisi) yazar.
 
-Ölçüm, PDF senaryolarına ek olarak aynı senaryoların sentetik fotoğraflarını da üretip okur (yaklaşık 1,5 dakika). Yalnızca PDF senaryoları için `--fotografsiz` verin.
+Ölçüm, PDF senaryolarına ek olarak aynı senaryoların sentetik fotoğraflarını da üretip okur (yaklaşık 1,5–2 dakika). Yalnızca PDF senaryoları için `--fotografsiz` verin. Sentetik senaryolar `temiz.pdf` baskısından üretildiği için ölçüm varsayılan şablonla yapılmalı.
 
-Fotoğraf ya da tarama okumak için:
+### Şablon: okunan baskının düz görüntüsü
+
+Okuyucu ve hizalayıcı, formların **basıldığı baskının** düz bir görüntüsünü şablon olarak kullanır. Tablo geometrisi (sol çerçeve, seçenek sütunları, açık uçlu ayraç, başlık sınırı) ve 26 sorunun satır yükseklikleri şablondan çıkarılır (`okuyucu.geometri_cikar`, `okuyucu.sablon_yukle`). Çıkan geometri şablonun kendisinde doğrulanır: iki sayfa tipi ve 26 satır bulunmalı.
+
+`temiz.pdf`, Word kaynağının PDF dönüşümüdür. Kâğıda basılan form ondan farklı yerleşimdedir. [PR #48 incelemesinde](https://github.com/yusufduman78/anket-tarama/pull/48) gerçek fotoğraflar `temiz.pdf`'e hizalanamadı. Gerçek formlar için şablon o baskının boş görüntüsünden hazırlanmalı:
+
+```
+python -m prototip.olcek.sablon_hazirla bos-1.jpg bos-2.jpg --cikti sablon
+```
+
+Komut kâğıdı koyu zeminde bulur, A4 oranında 1241 piksel genişliğe düzleştirir, ışığı dengeler ve iki sayfayı geometriyle doğrular (ters çekilmiş sayfa döndürülür). `sablon-1.png`, `sablon-2.png` ve kontrol için `sablon-onizleme.png` yazar. Önizlemede sütun sınırları ve numaralı 26 satır gözle kontrol edilmeli. Taranmış düz boş form doğrudan şablon olarak verilebilir. Kurumdan gelen boş form görüntüleri ve şablon çıktıları depoya eklenmez.
+
+Bir formun fotoğraflarını okumak için:
+
+```
+python -m prototip.olcek.oku --sablon sablon/sablon-1.png sablon/sablon-2.png --dogrulanmis foto-1.jpg foto-2.jpg
+```
+
+Sayfaların aynı nüshaya ait olduğu bilinmiyorsa `--dogrulanmis` verilmez; form incelemeye gider. Python'dan:
 
 ```python
 from prototip.olcek import hizalama, okuyucu
-sablon = okuyucu.sablon_yukle("docs/arastirma/pilot-ornekleri/temiz.pdf")
-hizalayici = hizalama.Hizalayici("docs/arastirma/pilot-ornekleri/temiz.pdf")
-sonuc = okuyucu.oku(["sayfa-1.jpg", "sayfa-2.jpg"], sablon, "doğrulanmış", hizalayici)
+sablon = okuyucu.sablon_yukle(["sablon/sablon-1.png", "sablon/sablon-2.png"])
+sonuc = okuyucu.oku(["foto-1.jpg", "foto-2.jpg"], sablon, "doğrulanmış", hizalama.Hizalayici(sablon))
 ```
-
-Sayfaların aynı nüshaya ait olduğu bilinmiyorsa `"doğrulanmış"` verilmez; form incelemeye gider.
 
 ### Nasıl çalışır
 
 0. **Fotoğraf hizalama** (`hizalama.py`, yalnız hizalayıcı verilirse): [0001](../docs/kararlar/0001-olcek-hizalama-ve-hucre-bulma.md)'deki A yönteminin hizalama adımı.
-   - Şablonun iki sayfasında ORB öznitelikleri çıkarılır. İşaretlerin düştüğü seçenek hücreleri maskelenir; eşleşmeler basılı metin ve tablo yapısından gelir.
+   - Şablonun iki sayfasında ORB öznitelikleri çıkarılır. Doldurulan alanlar (seçenek hücreleri ve 2. sayfadaki açık uçlu cevap sütunu) maskelenir; eşleşmeler basılı metin ve tablo yapısından gelir.
    - Fotoğraf her iki şablon sayfasıyla eşlenir, RANSAC ile homografi bulunur. En çok tutarlı eşleşme veren sayfa, sayfa tipidir. Ters tutulmuş fotoğraf da hizalanır.
    - Görüntü şablon boyutuna (1241×1754) düzeltilir. Işık farkları, görüntü kâğıt parlaklığı tahminine bölünerek dengelenir.
-   - Şu durumlarda sayfa okunmaz, form incelemeye gider: tutarlı eşleşme 120'den az (`hizalama_basarisiz`); iki şablon sayfası yakın skor veriyor (`sayfa_tipi_belirsiz`); eşleşmeler sayfanın küçük bir bölgesinde (`hizalama_zayif`); sayfanın bir köşesi fotoğraf dışında (`sayfa_kismen_gorunur`). Hizalamanın seçtiği sayfa tipi tablo yapısıyla çelişirse de form incelemeye gider.
-1. **Sayfa yapısı:** Her sayfada yatay ve dikey tablo çizgileri bulunur.
+   - Şu durumlarda sayfa okunmaz, form incelemeye gider: tutarlı eşleşme 120'den az (`hizalama_basarisiz`); iki şablon sayfası yakın skor veriyor (`sayfa_tipi_belirsiz`); eşleşmeler sayfanın küçük bir bölgesinde (`hizalama_zayif`); şablonun basılı tablo alanının bir köşesi fotoğraf dışında (`sayfa_kismen_gorunur`). Kâğıdın boş kenar payı denetlenmez: tam kadraj ya da kenarı kırpılmış kâğıt, tablo görünüyorsa okunur. Hizalamanın seçtiği sayfa tipi tablo yapısıyla çelişirse de form incelemeye gider.
+1. **Sayfa yapısı:** Her sayfada yatay ve dikey tablo çizgileri, şablon geometrisinin gösterdiği bölgelerde aranır.
    - Ölçek başlığı, yalnızca seçenek sütunlarında görünen çizgiden tanınır.
    - Seçenek sütunları dikey çizgilerden çıkarılır.
    - Sayfa tipi şöyle belirlenir: üst bilgi satırları varsa sayfa 1, açık uçlu tablo varsa sayfa 2.
@@ -66,13 +81,14 @@ Sayfaların aynı nüshaya ait olduğu bilinmiyorsa `"doğrulanmış"` verilmez;
 - **Sentetik fotoğraflar** (`fotograf_uret.py`): Pilot PDF'leri (bölünen satır hariç) dört profilde "fotoğraflanır": düz, açılı (perspektif), gölgeli (eğimli ışık ve gölge), ters tutulmuş. Her profil döndürme, ölçek değişimi, bulanıklık, gürültü ve JPEG sıkıştırma da içerir. Görüntüler geçici klasöre yazılır, depoya eklenmez.
   - Her fotoğraf senaryosunda PDF senaryosunun bütün kontrolleri aynen geçerli.
   - **Hizalama hatası:** Üretici gerçek dönüşümü bildiği için hata piksel olarak ölçülür. Sayfanın basılı bölgesinde en fazla 4 piksel olmalı.
-  - **Okunmaması gerekenler:** Alt kenarı kırpılmış sayfalar ve formsuz bir kâğıt fotoğrafı okunmamalı.
+  - **Sayfa sınırı:** Şablonun kendi sayfaları kenar payı olmadan (tam kadraj) ve yalnız boş kenar payı kırpılmış fotoğraflar okunmalı. Basılı tablosu kırpılmış fotoğraf ve formsuz kâğıt fotoğrafı okunmamalı.
   - **Kıvrık kâğıt:** 3 ve 8 piksel kıvrımla beşer deneme. Yanlış otomatik kabul olmamalı; 8 piksel kıvrım yakalanmalı.
+- **Farklı baskı:** `fotograf_uret.farkli_baski`, temiz formun sütunları kaydırılmış ve satır aralıkları doğrusal olmayan biçimde değişmiş bir baskısını üretir. Bu baskı varsayılan geometriyle okunamamalı. Baskının fotoğrafından (2. sayfa ters çekilmiş) `sablon_hazirla` ile şablon hazırlanmalı; aynı baskının açılı, gölgeli ve ters tutulmuş fotoğrafları bu şablonla yanlışsız okunmalı.
 - `bolunen-satir.pdf`, Word–PDF dönüşümünden çıkan farklı bir sayfa düzeni; basılı formun fotoğrafı bu düzende olmadığı için fotoğraf ölçümüne alınmaz.
 
 ### Sınırlar
 
-- **Şablon kaynağı:** Şablon satır yükseklikleri şimdilik `temiz.pdf`'ten alınıyor. Pilotta boş formdan alınmalı.
+- **Fiziksel baskıyla doğrulanmadı:** Şablon hazırlama ve geometri çıkarımı yalnızca sentetik baskılarla denendi. Gerçek baskının boş fotoğrafından hazırlanan şablonla hizalama ve okuma, boş form görüntülerinin bulunduğu ortamda ölçülmeli. Kâğıt bulma, kâğıdın koyu zeminde dört kenarıyla göründüğünü varsayar; olmazsa düz bir tarama kullanılmalı.
 - **Sentetik fotoğraf gerçek fotoğraf değildir:** Geometri ve ışık bozulmaları programatik. Gerçek kalem işaretleri, el yazısı, mercek bozulması, odak kayması ve parlama ile [elle doldurma planındaki](../docs/arastirma/pilot-ornekleri/elle-doldurma-plani.md) fotoğraflarla yeniden ölçülmeli. Hizalama eşikleri (120 tutarlı eşleşme, 1,5 kat skor farkı, 4 piksel çizgi sapması) bu sentetik kümede seçildi.
 - **Kâğıt kıvrımı düzeltilmiyor:** Kıvrık sayfa yakalanıp incelemeye gönderiliyor, düzeltilmiyor. 3 piksel kıvrım genellikle okunuyor, daha fazlası incelemeye gidiyor. Gerçek fotoğraflarda inceleme oranı yüksek çıkarsa parçalı (yerel) hizalama ya da C yöntemi (köşe işaretleri) değerlendirilebilir.
 - **Eşikler:** 150 dpi temiz sentetik örneklerde ayarlandı. Gerçek kalem işaretleri, silgi izi ve tarama gürültüsüyle yeniden ayarlanmalı.

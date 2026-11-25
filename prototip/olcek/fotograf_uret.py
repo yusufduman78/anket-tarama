@@ -47,8 +47,28 @@ KIVRIK = {
                                   gurultu=4, jpeg=85, kivrim=8),
 }
 
-KIRPILMIS = Profil(aci=2, perspektif=0.02, olcek=1.5, isik=0.15, golge=False, bulanik=0.8, gurultu=3, jpeg=90,
-                   kirp=0.12)
+# Sayfanın alt kısmı fotoğraf dışında. KENARI_KIRPILMIS yalnızca boş kenar payını keser (basılı
+# tablo görünür, okunmalı); ICERIGI_KIRPILMIS basılı tablonun altını da keser (okunmamalı).
+KENARI_KIRPILMIS = Profil(aci=2, perspektif=0.02, olcek=1.5, isik=0.15, golge=False, bulanik=0.8, gurultu=3,
+                          jpeg=90, kirp=0.08)
+ICERIGI_KIRPILMIS = Profil(aci=2, perspektif=0.02, olcek=1.5, isik=0.15, golge=False, bulanik=0.8, gurultu=3,
+                           jpeg=90, kirp=0.25)
+
+
+def farkli_baski(sayfa: np.ndarray) -> np.ndarray:
+    """Aynı içeriğin farklı yerleşimli bir baskısını taklit et.
+
+    Yatayda içerik %90'a ölçeklenip sağa kaydırılır (sütun sınırları değişir); dikeyde satır
+    aralıkları doğrusal olmayan, monoton bir eğriyle değişir (sayfanın ortasında satırlar ~35 px
+    aşağı kayar). Çizgiler düz kalır, ama sayfa temiz.pdf'e tek bir homografiyle eşlenemez.
+    Gerçek baskının Word PDF'inden farklı olması durumunu sınamak içindir."""
+    h, w = sayfa.shape
+    y = np.arange(h, dtype=np.float32)
+    f = y + 35 * np.sin(np.pi * y / h)                 # kaynak y -> baskı y (monoton)
+    kaynak_y = np.interp(y, f, y).astype(np.float32)   # baskı y -> kaynak y
+    kaynak_x = ((np.arange(w, dtype=np.float32) - 70) / 0.9).astype(np.float32)
+    mx, my = np.meshgrid(kaynak_x, kaynak_y)
+    return cv2.remap(sayfa, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=255)
 
 
 @dataclass
