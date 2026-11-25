@@ -30,7 +30,7 @@ import numpy as np
 ESIK = 0.85          # beklenen soruya en az benzerlik
 FARK = 0.05          # en iyi eşleşmenin ikinciden en az farkı
 OCR_BUYUTME = 2      # 150 dpi görüntü OCR öncesi bu katla büyütülür
-SOL_KENAR = 150      # soru sütununun sol sınırı (şablon pikseli)
+SOL_KENAR = 150      # soru sütununun varsayılan sol sınırı; okuyucu şablon geometrisinden verir
 MOZAIK_ARALIGI = 24  # mozaikte hücreler arasına bırakılan beyaz boşluk (büyütülmüş piksel)
 
 _SADE = str.maketrans("çğıöşüâîû", "cgiosuaiu")
@@ -95,8 +95,13 @@ class MetinDogrulayici:
     # ------------------------------------------------------------------ OCR
 
     def satir_metinleri(self, gri: np.ndarray, x1: int, satirlar: list[tuple[int, int]],
-                        cizgi: np.ndarray | None = None) -> list[str]:
-        """Bir sayfadaki her ölçek satırının soru hücresini (SOL_KENAR..x1) okur.
+                        cizgi: np.ndarray | None = None, x0: int = SOL_KENAR) -> list[str]:
+        """Bir sayfadaki her ölçek satırının soru hücresini (x0..x1) okur. x0, şablon geometrisindeki
+        ölçek tablosunun sol çerçevesidir (çerçeve çizgisi cizgi ile silinir)."""
+        return self._mozaik_oku(gri, x0, x1, satirlar, cizgi)
+
+    def _mozaik_oku(self, gri, x0, x1, satirlar, cizgi) -> list[str]:
+        """Mozaik okuma (satir_metinleri'nin gövdesi).
 
         Hücreler ayrı ayrı kesilip aralarında boşluk bırakılarak alt alta dizilir ("mozaik") ve
         tek bir Tesseract çağrısıyla okunur; kelimeler dikey konumlarına göre hücrelere geri dağıtılır.
@@ -107,9 +112,9 @@ class MetinDogrulayici:
         """
         parcalar, konumlar, y = [], [], 0
         for y0, y1 in satirlar:
-            hucre = gri[y0:y1, SOL_KENAR:x1].copy()
+            hucre = gri[y0:y1, x0:x1].copy()
             if cizgi is not None:
-                hucre[cizgi[y0:y1, SOL_KENAR:x1]] = 255
+                hucre[cizgi[y0:y1, x0:x1]] = 255
             hucre = cv2.resize(hucre, None, fx=OCR_BUYUTME, fy=OCR_BUYUTME, interpolation=cv2.INTER_CUBIC)
             _, hucre = cv2.threshold(hucre, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
             parcalar += [hucre, np.full((MOZAIK_ARALIGI, hucre.shape[1]), 255, np.uint8)]

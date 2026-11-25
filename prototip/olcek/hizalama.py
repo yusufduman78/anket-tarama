@@ -1,14 +1,16 @@
 """Fotoğraf ve taramaları boş şablona hizala (karar kaydı 0001, A yöntemi).
 
 Akış:
-1. Şablonun iki sayfasında ORB öznitelikleri çıkarılır. İşaretlerin düştüğü seçenek
-   hücreleri maskelenir; eşleşmeler basılı metin ve tablo yapısından gelir.
+1. Şablonun (okuyucu.sablon_yukle: okunacak baskının düz görüntüsü) iki sayfasında ORB
+   öznitelikleri çıkarılır. İşaretlerin düştüğü seçenek hücreleri ve açık uçlu cevap alanları
+   maskelenir; eşleşmeler basılı metin ve tablo yapısından gelir.
 2. Girdi sayfasının öznitelikleri her iki şablon sayfasıyla eşlenir (oran testi) ve
    RANSAC ile homografi bulunur. En çok tutarlı eşleşme veren sayfa, sayfa tipidir.
 3. Hizalama kalitesi denetlenir. Şu durumlarda sayfa okunmaz, form incelemeye gider:
    - tutarlı eşleşme az ya da iki şablon sayfası birbirine yakın skor veriyor
    - eşleşmeler sayfanın küçük bir bölgesinde toplanmış (zayıf geometri)
-   - şablon sayfasının köşeleri fotoğrafın dışında kalıyor (sayfa kısmen görünür)
+   - şablonun basılı tablo alanı fotoğrafın dışına taşıyor (sayfa kısmen görünür). Kâğıdın
+     boş kenar payı fotoğrafa girmese de basılı alan tam görünüyorsa sayfa kabul edilir.
 4. Görüntü şablon boyutuna düzeltilir ve ışık farkları kâğıt parlaklığına bölünerek
    dengelenir; böylece okuyucunun sabit gri eşikleri kullanılabilir.
 """
@@ -38,6 +40,7 @@ class SablonSayfasi:
     goruntu: np.ndarray
     noktalar: list
     tanimlayicilar: np.ndarray
+    alan: tuple[int, int, int, int]   # basılı tablo alanı (x0, y0, x1, y1)
 
 
 @dataclass
@@ -65,30 +68,42 @@ def isik_dengele(gri: np.ndarray) -> np.ndarray:
     return cv2.divide(gri, np.maximum(zemin, 1), scale=255)
 
 
-def _sablon_maskesi(gri: np.ndarray, yapi: okuyucu.SayfaYapisi) -> np.ndarray:
-    """İşaretlerin düşebileceği seçenek hücrelerini öznitelik çıkarımı dışında tut."""
+def _sablon_maskesi(gri: np.ndarray, yapi: okuyucu.SayfaYapisi, geo: okuyucu.Geometri) -> np.ndarray:
+    """Doldurulan alanları öznitelik çıkarımı dışında tut: seçenek hücreleri ve (sayfa 2)
+    ölçek tablosunun altındaki açık uçlu cevap sütunu. Bu alanlar her nüshada farklıdır."""
     maske = np.full(gri.shape, 255, np.uint8)
     if yapi.sutunlar:
         x0, x1 = yapi.sutunlar[0][0], yapi.sutunlar[-1][1]
         for y0, y1 in yapi.satirlar:
             maske[y0 + 2:y1 - 1, x0:x1] = 0
+    if yapi.tip == 2 and yapi.satirlar:
+        maske[yapi.satirlar[-1][1] + 3:, geo.acik_uclu + 4:geo.secenek[-1] - 2] = 0
     return maske
 
 
+def basili_alan(gri: np.ndarray) -> tuple[int, int, int, int]:
+    """Şablonda okunan basılı alanın sınırları: tablo çizgilerinin kapsadığı dikdörtgen
+    (x0, y0, x1, y1). Kâğıdın boş kenar payı ve kenardaki gürültü bu alana girmez."""
+    cizgi = okuyucu._cizgi_maskesi(gri, "yatay") | okuyucu._cizgi_maskesi(gri, "dikey")
+    ys, xs = np.where(cizgi)
+    return int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max())
+
+
 class Hizalayici:
-    def __init__(self, sablon_pdf: str):
+    def __init__(self, sablon):
+        """sablon: okuyucu.Sablon ya da sablon_yukle'ye verilecek kaynak (PDF ya da iki görüntü)."""
+        if not isinstance(sablon, okuyucu.Sablon):
+            sablon = okuyucu.sablon_yukle(sablon)
         cv2.setRNGSeed(0)
         self.orb_sablon = cv2.ORB_create(ORB_SABLON)
         self.orb_girdi = cv2.ORB_create(ORB_GIRDI)
         self.eslestirici = cv2.BFMatcher(cv2.NORM_HAMMING)
         self.sayfalar: list[SablonSayfasi] = []
-        for i, gri in enumerate(okuyucu.girdi_goruntuleri(sablon_pdf)):
-            yapi = okuyucu.sayfa_yapisi(i, gri)
-            if yapi.tip is None:
-                raise ValueError(f"şablon sayfası {i + 1} tanınamadı")
-            kp, des = self.orb_sablon.detectAndCompute(gri, _sablon_maskesi(gri, yapi))
-            self.sayfalar.append(SablonSayfasi(yapi.tip, gri, kp, des))
-        if sorted(s.tip for s in self.sayfalar) != [1, 2]:
+        for tip, gri in sorted(sablon.sayfalar.items()):
+            yapi = okuyucu.sayfa_yapisi(tip - 1, gri, sablon.geometri)
+            kp, des = self.orb_sablon.detectAndCompute(gri, _sablon_maskesi(gri, yapi, sablon.geometri))
+            self.sayfalar.append(SablonSayfasi(tip, gri, kp, des, basili_alan(gri)))
+        if [s.tip for s in self.sayfalar] != [1, 2]:
             raise ValueError("şablonda sayfa 1 ve sayfa 2 bulunamadı")
 
     def _eslestir(self, kp, des, sablon: SablonSayfasi):
@@ -143,16 +158,19 @@ class Hizalayici:
         except np.linalg.LinAlgError:
             return HizalamaSonucu(False, tip=s.tip, tutarli=n, skorlar=skorlar, gerekce="hizalama_basarisiz",
                                   notlar=["homografi tersinir değil"])
-        kose = np.float32([[0, 0], [sw, 0], [sw, sh], [0, sh]]).reshape(-1, 1, 2)
+        # Okunan basılı alan (tablo çizgilerinin dikdörtgeni) fotoğrafın içinde mi? Kâğıdın boş
+        # kenar payı denetlenmez: tam kadraj ya da kenarı kırpılmış kâğıt, tablo görünüyorsa kabul.
+        x0, y0, x1, y1 = s.alan
+        kose = np.float32([[x0, y0], [x1, y0], [x1, y1], [x0, y1]]).reshape(-1, 1, 2)
         fk = cv2.perspectiveTransform(kose, Hters).reshape(-1, 2)
         gh, gw = gri.shape
         if not cv2.isContourConvex(fk.astype(np.float32).reshape(-1, 1, 2)):
             return HizalamaSonucu(False, tip=s.tip, tutarli=n, skorlar=skorlar, gerekce="hizalama_basarisiz",
-                                  notlar=["sayfa köşeleri dışbükey değil"])
+                                  notlar=["basılı alanın köşeleri dışbükey değil"])
         disarida = (fk[:, 0] < 0) | (fk[:, 0] > gw - 1) | (fk[:, 1] < 0) | (fk[:, 1] > gh - 1)
         if disarida.any():
             return HizalamaSonucu(False, tip=s.tip, tutarli=n, skorlar=skorlar, gerekce="sayfa_kismen_gorunur",
-                                  notlar=[f"{int(disarida.sum())} köşe fotoğraf dışında"])
+                                  notlar=[f"basılı alanın {int(disarida.sum())} köşesi fotoğraf dışında"])
 
         duz = cv2.warpPerspective(gri, H, (sw, sh), flags=cv2.INTER_LINEAR, borderValue=255)
         duz = isik_dengele(duz)
