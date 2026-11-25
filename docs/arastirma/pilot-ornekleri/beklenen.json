@@ -144,6 +144,72 @@
         "durum": "okunabilir",
         "deger": "Daha fazla proje desteği"
       }
+    },
+    "PILOT-B": {
+      "OLCEK_16": {
+        "durum": "tek seçim",
+        "deger": "1"
+      },
+      "OLCEK_17": {
+        "durum": "tek seçim",
+        "deger": "4"
+      },
+      "OLCEK_18": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_19": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_20": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_21": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_22": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_23": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_24": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_25": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_26": {
+        "durum": "tek seçim",
+        "deger": "3"
+      },
+      "ACIK_01": {
+        "durum": "okunabilir",
+        "deger": "Bilgi Güvenliği"
+      },
+      "ACIK_02": {
+        "durum": "okunabilir",
+        "deger": "Yapay Zekâ"
+      },
+      "ACIK_03": {
+        "durum": "okunabilir",
+        "deger": "Atölye çalışmaları"
+      },
+      "ACIK_04": {
+        "durum": "okunabilir",
+        "deger": "Sınırlı çalışma alanı"
+      },
+      "ACIK_05": {
+        "durum": "okunabilir",
+        "deger": "Daha çok seçmeli ders"
+      }
     }
   },
   "senaryolar": [
