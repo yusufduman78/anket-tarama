@@ -16,7 +16,7 @@ Soru metni doğrulaması için [Tesseract](https://github.com/UB-Mannheim/tesser
 winget install UB-Mannheim.TesseractOCR
 ```
 
-`tur.traineddata` dosyasını bir klasöre koyup `TESSDATA_PREFIX` ile gösterin. Ayrıca `%LOCALAPPDATA%	essdata` ve Tesseract'ın kendi `tessdata` klasörü de aranır. Tesseract `PATH`'te değilse yolu `TESSERACT` ortam değişkeniyle verin. Tesseract yoksa ölçüm `--ocrsuz` ile çalıştırılabilir.
+`tur.traineddata` dosyasını bir klasöre koyup `TESSDATA_PREFIX` ile gösterin. Ayrıca `%LOCALAPPDATA%\tessdata` ve Tesseract'ın kendi `tessdata` klasörü de aranır. Tesseract `PATH`'te değilse yolu `TESSERACT` ortam değişkeniyle verin. Tesseract ya da Türkçe dil dosyası bulunamazsa ölçüm başlamadan anlaşılır bir hatayla durur; `TESSDATA_PREFIX` verilmişse yalnızca o klasör kullanılır. Doğrulama olmadan ölçmek için `--ocrsuz` verin.
 
 ## Ölçek okuyucu (`olcek/`)
 
@@ -101,9 +101,9 @@ sonuc = okuyucu.oku(["foto-1.jpg", "foto-2.jpg"], sablon, "doğrulanmış", hiza
   - **Hizalama hatası:** Üretici gerçek dönüşümü bildiği için hata piksel olarak ölçülür. Sayfanın basılı bölgesinde en fazla 4 piksel olmalı.
   - **Sayfa sınırı:** Şablonun kendi sayfaları kenar payı olmadan (tam kadraj) ve yalnız boş kenar payı kırpılmış fotoğraflar okunmalı. Basılı tablosu kırpılmış fotoğraf ve formsuz kâğıt fotoğrafı okunmamalı.
   - **Kıvrık kâğıt:** 3 ve 8 piksel kıvrımla beşer deneme. Yanlış otomatik kabul olmamalı; 8 piksel kıvrım yakalanmalı.
-- **Soru metni:** Her senaryoda çelişki olmamalı. Rapordaki son sütun doğrulanan / çelişki / doğrulanamayan satır sayısıdır.
+- **Soru metni:** Her senaryoda çelişki olmamalı. Rapordaki son sütun doğrulanan / çelişki / doğrulanamayan satır sayısıdır. Sekiz PDF senaryosunda okunan 156 satırın hepsi doğrulanır; satır değişimi senaryosu bunlara ayrıca 24 doğrulanan satır ve 2 çelişki ekler.
   - PDF senaryolarında her satır doğrulanmalı.
-  - Fotoğraf senaryolarında yalnızca `soru_metni_dogrulanamadi` ile incelemeye giden bir satır, zorunlu doğru okuma kontrolünden muaftır. Bu güvenli bir sonuçtur (yanlış kabul değil, otomasyon kaybı). Ancak form başına en fazla 2 olabilir.
+  - Fotoğraf senaryolarında yalnızca `soru_metni_dogrulanamadi` ile incelemeye giden bir satır, zorunlu doğru okuma kontrolünden muaftır. Bu güvenli bir sonuçtur (yanlış kabul değil, otomasyon kaybı). Ancak form başına en fazla 2 olabilir. Bu sınır yalnızca sentetik kümedeki gerilemeyi yakalamak için konmuş bir regresyon ölçütüdür; gerçek fotoğraflar için hedef değildir.
 - **Satır değişimi:** Aynı yükseklikteki 1. ve 4. soru satırları işaretleriyle yer değiştirmiş bir sayfa ölçüm sırasında üretilir. Satır yükseklikleri değişmediği için hizalama bunu göremez. OCR olmadan iki yanıt yanlış soruya otomatik kabul ediliyor; doğrulamayla çelişki yakalanmalı ve iki soru da incelemeye gitmeli. `--ocrsuz` ile bu senaryo atlanır.
 - **Farklı baskı:** `fotograf_uret.farkli_baski`, temiz formun sütunları kaydırılmış ve satır aralıkları doğrusal olmayan biçimde değişmiş bir baskısını üretir. Bu baskı varsayılan geometriyle okunamamalı. Baskının fotoğrafından (2. sayfa ters çekilmiş) `sablon_hazirla` ile şablon hazırlanmalı; aynı baskının açılı, gölgeli ve ters tutulmuş fotoğrafları bu şablonla yanlışsız okunmalı. Soru metni doğrulaması açıkken yalnız OCR yüzünden incelemeye giden satırlar ayrı sayılır (bu sentetik baskıda yazı yatayda %90'a sıkıştırıldığı için açılı fotoğrafta 26 satırın 4'ü doğrulanamıyor).
 - `bolunen-satir.pdf`, Word–PDF dönüşümünden çıkan farklı bir sayfa düzeni; basılı formun fotoğrafı bu düzende olmadığı için fotoğraf ölçümüne alınmaz.

@@ -33,7 +33,8 @@ def _ref_olcek(referans: dict) -> dict:
     return {k: v for k, v in referans.items() if k.startswith("OLCEK_")}
 
 
-OCR_KAYBI_SINIRI = 2  # fotoğrafta, yalnız OCR yüzünden incelemeye giden satır sayısının form başına sınırı
+OCR_KAYBI_SINIRI = 2  # sentetik regresyon ölçütü: fotoğrafta yalnız OCR yüzünden incelemeye giden satır
+                      # sayısının form başına sınırı. Gerçek fotoğraflar için hedef değildir.
 
 
 def senaryo_degerlendir(senaryo: dict, cikti: dict, referans: dict, serbest_gerekceler=()) -> dict:
@@ -195,7 +196,7 @@ def fotograf_olcumu(klasor: str, beklenen: dict, sablon, hizalayici, gecici: str
             d = senaryo_degerlendir(senaryo, cikti, referans, ("soru_metni_dogrulanamadi",))
             ocr_kaybi = sorted(a["alan_kodu"] for a in cikti.get("alanlar", [])
                                if a.get("inceleme_gerekcesi") == "soru_metni_dogrulanamadi")
-            d["kontroller"].append((f"yalnız OCR yüzünden incelemeye giden satır ≤ {OCR_KAYBI_SINIRI}",
+            d["kontroller"].append((f"yalnız OCR yüzünden incelemeye giden satır ≤ {OCR_KAYBI_SINIRI} (sentetik regresyon ölçütü)",
                                     len(ocr_kaybi) <= OCR_KAYBI_SINIRI, f"{', '.join(ocr_kaybi) or 'yok'}"))
             hatalar = [_hizalama_hatasi(h.get("homografi"), M, sp)
                        for h, M, sp in zip(cikti.get("hizalama", []), donusumler, sayfalar)]
@@ -422,7 +423,7 @@ def main(argv=None) -> int:
         try:
             _metin_dogrulayici = soru_metni.MetinDogrulayici()
         except FileNotFoundError as e:
-            ap.error(f"{e}. Tesseract ve Türkçe dil dosyası kurulu değilse --ocrsuz kullanın.")
+            ap.error(str(e))
 
     with open(os.path.join(args.klasor, "beklenen.json"), encoding="utf-8") as f:
         beklenen = json.load(f)

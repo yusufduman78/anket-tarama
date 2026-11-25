@@ -57,12 +57,32 @@ def _tesseract() -> str:
     raise FileNotFoundError("Tesseract bulunamadı (TESSERACT ortam değişkeniyle yolunu verin)")
 
 
+TESSDATA_ADAYLARI = (os.path.expandvars(r"%LOCALAPPDATA%\tessdata"), r"C:\Program Files\Tesseract-OCR\tessdata")
+
+
+class TurkceVeriYok(FileNotFoundError):
+    """Tesseract'ın Türkçe dil dosyası (tur.traineddata) bulunamadı."""
+
+
 def _tessdata() -> str | None:
-    for aday in (os.environ.get("TESSDATA_PREFIX"), os.path.expandvars(r"%LOCALAPPDATA%\tessdata"),
-                 r"C:\Program Files\Tesseract-OCR\tessdata"):
-        if aday and os.path.exists(os.path.join(aday, "tur.traineddata")):
+    """tur.traineddata içeren klasör. TESSDATA_PREFIX açıkça verilmişse yalnızca o klasör kullanılır;
+    içinde Türkçe veri yoksa başka klasöre sessizce geçilmez, hata verilir."""
+    acik = os.environ.get("TESSDATA_PREFIX")
+    if acik:
+        if os.path.exists(os.path.join(acik, "tur.traineddata")):
+            return acik
+        raise TurkceVeriYok(f"TESSDATA_PREFIX={acik} klasöründe tur.traineddata yok")
+    for aday in TESSDATA_ADAYLARI:
+        if os.path.exists(os.path.join(aday, "tur.traineddata")):
             return aday
     return None
+
+
+def _kurulum_yardimi() -> str:
+    return ("Türkçe dil dosyasını (tur.traineddata, https://github.com/tesseract-ocr/tessdata_best) "
+            "bir klasöre koyup TESSDATA_PREFIX ile gösterin ya da şu klasörlerden birine koyun: "
+            + ", ".join(TESSDATA_ADAYLARI)
+            + ". Soru metni doğrulaması olmadan ölçmek için olc.py'yi --ocrsuz ile çalıştırın.")
 
 
 @dataclass
@@ -88,9 +108,19 @@ class MetinDogrulayici:
             self.sorular: dict[str, str] = json.load(f)["sorular"]
         self.tesseract = _tesseract()
         self.ortam = dict(os.environ)
-        tessdata = _tessdata()
+        try:
+            tessdata = _tessdata()
+        except TurkceVeriYok as e:
+            raise TurkceVeriYok(f"{e}. {_kurulum_yardimi()}") from None
         if tessdata:
             self.ortam["TESSDATA_PREFIX"] = tessdata
+        # Türkçe veriyi başlangıçta doğrula: ilk OCR çağrısında ham hata yerine burada açık hata.
+        r = subprocess.run([self.tesseract, "--list-langs"], capture_output=True, env=self.ortam)
+        diller = r.stdout.decode("utf-8", "replace").split()
+        if r.returncode != 0 or "tur" not in diller:
+            raise TurkceVeriYok(f"Tesseract Türkçe dil dosyasını bulamadı ({self.tesseract}, "
+                                f"TESSDATA_PREFIX={self.ortam.get('TESSDATA_PREFIX', 'tanımsız')}). "
+                                + _kurulum_yardimi())
 
     # ------------------------------------------------------------------ OCR
 
@@ -125,7 +155,11 @@ class MetinDogrulayici:
         _, buf = cv2.imencode(".png", np.vstack(parcalar))
         r = subprocess.run([self.tesseract, "stdin", "stdout", "-l", "tur", "--psm", "6",
                             "-c", "tessedit_create_tsv=1"],
-                           input=buf.tobytes(), capture_output=True, env=self.ortam, check=True)
+                           input=buf.tobytes(), capture_output=True, env=self.ortam)
+        if r.returncode != 0:
+            hata = r.stderr.decode("utf-8", "replace").strip().splitlines()
+            raise RuntimeError(f"Tesseract OCR çağrısı başarısız (çıkış kodu {r.returncode}): "
+                               f"{hata[-1] if hata else 'ayrıntı yok'}. {_kurulum_yardimi()}")
         kelimeler = []
         for satir in r.stdout.decode("utf-8").splitlines()[1:]:
             p = satir.split("	")
