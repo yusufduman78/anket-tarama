@@ -256,8 +256,17 @@ def _sablon_olcekle(gri: np.ndarray) -> np.ndarray:
 
 
 def _dis_cerceve(dikey: np.ndarray, xs: list[int]) -> tuple[int, int] | None:
-    """Tablonun sol ve sağ dış çerçevesi: dikey uzantısı (en uzun kesintisiz parçasının başı ve
-    sonu) birbirine yakın ve aralarındaki uzaklık en büyük olan uzun çizgi çifti."""
+    """Ölçek tablosunun sol ve sağ dış çerçevesi.
+
+    Uzun dikey çizgi çiftleri arasından şu koşulları sağlayan en geniş çift seçilir:
+    - İki çizginin dikey uzantıları (en uzun parçaları) sayfa yüksekliğinin en az %30'u kadar
+      örtüşüyor. Uçların eşleşmesi aranmaz: taramada çerçevenin bir ucu kesik algılanabilir,
+      sayfa 1'de üst bilgi tablosu sol çerçeveyi yukarı uzatır.
+    - Aralarında, uzantısının en az yarısı ya da sayfa yüksekliğinin %15'i kadarı bu ortak bölümde
+      kalan tam SECENEK_SAYISI çizgi var
+      (soru|1, 1|2 ... 4|5 sınırları). Tablo dışındaki bir çizgi (kadraj ya da kâğıt kenarı) çerçeve
+      sayılırsa gerçek sağ çerçeve de iç çizgi olur, sayı fazla gelir ve çift reddedilir; böylece
+      seçenek sütunları kaymaz."""
     h = dikey.shape[0]
     uzanti = {}
     for x in xs:
@@ -271,12 +280,71 @@ def _dis_cerceve(dikey: np.ndarray, xs: list[int]) -> tuple[int, int] | None:
         for b in xs[i + 1:]:
             if a not in uzanti or b not in uzanti:
                 continue
-            (a0, a1), (b0, b1) = uzanti[a], uzanti[b]
-            if a1 - a0 < 0.3 * h or abs(a0 - b0) > 0.02 * h or abs(a1 - b1) > 0.02 * h:
+            ust = max(uzanti[a][0], uzanti[b][0])
+            alt = min(uzanti[a][1], uzanti[b][1])
+            if alt - ust < 0.3 * h:
+                continue
+            ic = 0
+            for x in xs:
+                if a < x < b and x in uzanti:
+                    x0, x1 = uzanti[x]
+                    ortak = min(x1, alt) - max(x0, ust)
+                    if ortak >= 0.5 * (x1 - x0) or ortak >= 0.15 * h:
+                        ic += 1
+            if ic != SECENEK_SAYISI:
                 continue
             if en_iyi is None or b - a > en_iyi[1] - en_iyi[0]:
                 en_iyi = (a, b)
     return en_iyi
+
+
+EGIM_SINIRI = 5.0  # derece; şablon normalleştirmede düzeltilecek en büyük eğim
+
+
+def egim(gri: np.ndarray) -> float:
+    """Görüntüdeki uzun çizgilerin baskın eğimi (derece, yataya göre; ±45° içinde)."""
+    kenar = cv2.Canny(gri, 50, 150)
+    cizgiler = cv2.HoughLinesP(kenar, 1, np.pi / 720, threshold=100,
+                               minLineLength=max(gri.shape) // 8, maxLineGap=5)
+    if cizgiler is None:
+        return 0.0
+    acilar = []
+    for x1, y1, x2, y2 in cizgiler.reshape(-1, 4):
+        a = np.degrees(np.arctan2(y2 - y1, x2 - x1))
+        acilar.append((a + 45) % 90 - 45)  # yatay ve dikey çizgiler aynı eğimi verir
+    return float(np.median(acilar))
+
+
+def _kaydir_dondur(gri: np.ndarray, aci: float, dx: float) -> np.ndarray:
+    M = cv2.getRotationMatrix2D((gri.shape[1] / 2, gri.shape[0] / 2), aci, 1.0)
+    M[0, 2] += dx
+    return cv2.warpAffine(gri, M, (gri.shape[1], gri.shape[0]), flags=cv2.INTER_LINEAR, borderValue=255)
+
+
+def sablon_normallestir(sayfalar: list[np.ndarray]) -> list[np.ndarray]:
+    """Şablon sayfalarını aynı düzleme getir (taranmış boş form için).
+
+    1. Her sayfanın küçük eğimi (en çok EGIM_SINIRI) düzeltilir: tarayıcı besleyicisi sayfayı
+       1–2° döndürebilir ve bu, dikey çizgi tespitini bozar.
+    2. Tarayıcı iki sayfayı farklı yönlere kaydırabilir. Her sayfa, ölçek tablosunun sol dış
+       çerçevesi ilk sayfanınkiyle aynı x'e gelecek biçimde yatayda kaydırılır; böylece iki
+       sayfa ortak bir geometriyle okunur.
+    Düz bir PDF şablonunda (temiz.pdf) eğim ve kayma sıfırdır; görüntü değişmez."""
+    duz = []
+    for g in sayfalar:
+        a = egim(g)
+        duz.append(_kaydir_dondur(g, a, 0) if 0.05 < abs(a) <= EGIM_SINIRI else g)
+    cerceveler = []
+    for g in duz:
+        dikey = _cizgi_maskesi(g, "dikey")
+        cerceveler.append(_dis_cerceve(dikey, _dikey_konumlar(dikey, int(0.08 * g.shape[0]))))
+    if cerceveler[0] is None:
+        return duz
+    sonuc = [duz[0]]
+    for g, c in zip(duz[1:], cerceveler[1:]):
+        dx = cerceveler[0][0] - c[0] if c is not None else 0
+        sonuc.append(_kaydir_dondur(g, 0, dx) if abs(dx) > 2 else g)  # 1–2 piksellik fark çizgi kalınlığı
+    return sonuc
 
 
 def geometri_cikar(sayfalar: list[np.ndarray]) -> Geometri:
@@ -343,9 +411,10 @@ def sablon_yukle(kaynak) -> Sablon:
     """Şablonu yükle: PDF yolu ya da iki sayfa görüntüsünün yolları (liste).
 
     Şablon, okunacak formların basıldığı baskının düz (hizalanmış) boş ya da referans
-    görüntüsü olmalıdır. Sayfalar SABLON_GENISLIK'e ölçeklenir; tablo geometrisi ve 26 sorunun
-    satır yükseklikleri çıkarılır. Fotoğraftan şablon hazırlamak için sablon_hazirla.py."""
-    sayfalar = [_sablon_olcekle(g) for g in girdi_goruntuleri(kaynak)]
+    görüntüsü olmalıdır (taranmış boş form ya da sablon_hazirla çıktısı). Sayfalar SABLON_GENISLIK'e
+    ölçeklenir, küçük eğim ve sayfalar arası kayma düzeltilir (sablon_normallestir); tablo
+    geometrisi ve 26 sorunun satır yükseklikleri çıkarılır."""
+    sayfalar = sablon_normallestir([_sablon_olcekle(g) for g in girdi_goruntuleri(kaynak)])
     geo = geometri_cikar(sayfalar)
     yapilar = [sayfa_yapisi(i, g, geo) for i, g in enumerate(sayfalar)]
     yapilar.sort(key=lambda y: y.tip or 9)

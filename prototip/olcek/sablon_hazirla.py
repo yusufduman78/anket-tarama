@@ -4,6 +4,7 @@ Okuyucu ve hizalayıcı, okunacak formların basıldığı baskının düz bir g
 kullanır (okuyucu.sablon_yukle). Taranmış boş form zaten düzdür ve doğrudan verilebilir. Telefonla
 çekilmiş boş formun fotoğrafı ise önce düzleştirilmelidir. Her sayfa için şu yollar denenir:
 
+0. Düz tarama: görüntü A4 oranındaysa (taranmış sayfa) yalnızca genişliğe ölçeklenir.
 1. Kâğıt köşeleri: kâğıt, koyu zemin üzerindeki en büyük açık renkli dörtgen olarak bulunur ve
    A4 oranında SABLON_GENISLIK genişliğinde düz bir görüntüye taşınır.
 2. Basılı tablo çizgileri: kâğıdın köşeleri fotoğrafta görünmüyorsa ya da zeminden ayrılmıyorsa,
@@ -13,7 +14,8 @@ kullanır (okuyucu.sablon_yukle). Taranmış boş form zaten düzdür ve doğrud
 
 Her yolun düzleştirdiği sayfa (ters çekilmişse 180° döndürülmüş hâli de) iki sayfa birlikte
 okuyucunun geometri çıkarımıyla doğrulanır: sayfa tipleri 1 ve 2, toplam 26 ölçek satırı. İlk
-doğrulanan birleşim kullanılır; hangi yolun seçildiği yazdırılır.
+doğrulanan birleşim kullanılır; hangi yolun seçildiği yazdırılır. Doğrulamadan önce sayfaların
+küçük eğimi ve sayfalar arası yatay kayması düzeltilir (okuyucu.sablon_normallestir).
 
 Kullanım:
     python -m prototip.olcek.sablon_hazirla bos-1.jpg bos-2.jpg --cikti sablon-klasoru
@@ -68,21 +70,6 @@ def kagidi_bul(gri: np.ndarray) -> np.ndarray | None:
     return _sirala(np.float32(yaklasik).reshape(4, 2) / kucuk_olcek)
 
 
-def _egim(gri: np.ndarray) -> float:
-    """Görüntüdeki uzun çizgilerin baskın eğimi (derece, yataya göre; ±45° içinde)."""
-    kenar = cv2.Canny(gri, 50, 150)
-    cizgiler = cv2.HoughLinesP(kenar, 1, np.pi / 720, threshold=100,
-                               minLineLength=max(gri.shape) // 8, maxLineGap=5)
-    if cizgiler is None:
-        return 0.0
-    acilar = []
-    for x1, y1, x2, y2 in cizgiler.reshape(-1, 4):
-        a = np.degrees(np.arctan2(y2 - y1, x2 - x1))
-        a = (a + 45) % 90 - 45          # yatay ve dikey çizgiler aynı eğimi verir
-        acilar.append(a)
-    return float(np.median(acilar))
-
-
 def tabloyu_bul(gri: np.ndarray) -> np.ndarray | None:
     """Basılı tablo alanının dört köşesini bul: uzun yatay ve dikey çizgilerin dış dörtgeni.
 
@@ -92,7 +79,7 @@ def tabloyu_bul(gri: np.ndarray) -> np.ndarray | None:
     kucuk = cv2.resize(gri, None, fx=kucuk_olcek, fy=kucuk_olcek, interpolation=cv2.INTER_AREA)
     # Fotoğraf döndürülmüşse yatay/dikey çekirdekler eğik çizgileri yakalayamaz: önce baskın eğimi
     # (Hough çizgilerinin ortanca açısı) düzelt, köşeleri sonra orijinal fotoğrafa geri taşı.
-    aci = _egim(kucuk)
+    aci = okuyucu.egim(kucuk)
     oh, ow = kucuk.shape
     R = cv2.getRotationMatrix2D((ow / 2, oh / 2), aci, 1.0)
     cos, sin = abs(R[0, 0]), abs(R[0, 1])
@@ -181,6 +168,9 @@ def _adaylar(gri: np.ndarray, elle: np.ndarray | None) -> list[tuple[str, np.nda
     if elle is not None:
         return [("elle verilen köşeler", duzlestir(gri, _sirala(elle)))]
     adaylar = []
+    oran = gri.shape[0] / gri.shape[1]
+    if abs(oran - A4_ORANI) < 0.03:  # taranmış A4 sayfa: kâğıt kadrajı doldurur
+        adaylar.append(("düz tarama", hizalama.isik_dengele(okuyucu._sablon_olcekle(gri))))
     kose = kagidi_bul(gri)
     if kose is not None:
         adaylar.append(("kâğıt köşeleri", duzlestir(gri, kose)))
@@ -209,6 +199,7 @@ def sablon_hazirla(goruntuler: list[np.ndarray], koseler: list[np.ndarray | None
     # kâğıt dörtgeni de geometriyi geçebilir, ama çizgileri eğik bırakır.
     ilk_hata, en_iyi = None, None
     for (ad1, d1), (ad2, d2) in itertools.product(*sayfa_adaylari):
+        d1, d2 = okuyucu.sablon_normallestir([d1, d2])
         try:
             geo = okuyucu.geometri_cikar([d1, d2])
         except ValueError as e:
