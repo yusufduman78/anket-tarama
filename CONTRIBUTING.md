@@ -26,3 +26,12 @@ Her ekip üyesinin ajanı, bağlı olduğu yazma yetkili GitHub hesabıyla PR bi
 ## Araştırma verisini koru
 
 Örnekler için sentetik formlar veya paylaşımına izin verilmiş boş şablonlar kullan. Gerçek doldurulmuş anketleri, kişisel verileri ve bunların ekran görüntülerini kurumun yetkilendirdiği ortamda tut. Aynı kural GitHub ekleri ve haricî YZ araçları için de geçerli.
+
+## Çoklu işletim sistemi (Windows ve macOS) uyumu
+
+Ekip üyeleri geliştirme ve doğrulama çalışmalarını hem **Windows** hem **macOS** (ve gerektiğinde Linux) ortamlarında yürütür. Bu nedenle yazılan tüm kodlar, testler ve dokümantasyon komutları çapraz platform uyumlu olmalıdır:
+
+- **Sabit yol yasağı:** Yalnızca tek bir işletim sistemine özgü dosya veya geçici klasör yolları (ör. yalnız `/System/Library/Fonts/...`, yalnız `/tmp/...` veya yalnız `C:\...`) yazma. Yol birleştirmelerini `pathlib.Path` / `os.path.join` ile, geçici dizinleri `tempfile` ile oluştur.
+- **Sistem yazı tipi ve araç arama:** TrueType yazı tipi veya haricî ikili dosya (ör. Tesseract) ararken **Windows** (`%WINDIR%\Fonts\arial.ttf` vb.), **macOS** (`/System/Library/Fonts/...`) ve **Linux** (`/usr/share/fonts/...`) adaylarını birlikte kapsa.
+- **Kodlama ve Türkçe karakterler:** Tüm dosya okuma/yazmalarda açıkça `encoding="utf-8"` (Windows Excel uyumlu CSV’lerde `utf-8-sig`) kullan. CLI betiklerinde Türkçe karakterlerin Windows konsolunda bozulmaması için `if hasattr(sys.stdout, "reconfigure"): sys.stdout.reconfigure(encoding="utf-8")` kullan.
+- **Doküman komutları:** `README.md` ve araştırma notlarındaki örnek komutlarda `/tmp/...` veya Windows’a özel kabuk değişkenleri yerine göreli proje yolları kullan.
