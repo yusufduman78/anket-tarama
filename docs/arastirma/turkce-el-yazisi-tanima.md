@@ -11,6 +11,10 @@
 
 Kurumda kullanılan anket formlarındaki Türkçe kısa el yazısı alanları (**Bölümü**, **Programı**, **Uyruk**, **Cinsiyet** — incelenen boş form örneğine göre) ve açık uçlu el yazısı yanıtlar için hangi tanıma seçenekleri değerlendirilmeli; ekip varsayımı olan sınav sonrası yaklaşık **200 form** (aylık ~300 form hacmine tekabül eden tek toplu okuma akışı) ve giriş seviyesi **4 GB VRAM** GPU kısıtı altında bu adaylar hangi ölçütlerle karşılaştırılmalıdır?
 
+## 30 Kasım 2026 güncellemesi
+
+Üretimde toplu tarayıcı kullanılması [çalışma varsayımı](kurum-bilgileri.md#ekip-varsayımları). Taranmış PDF’de sayfa ve kutu yerleşimini bulma, katılımcının el yazısını çözme ve belirsiz yanıtı insana yönlendirme ayrı ölçülmeli. Güncel uygulama örnekleri ve tarayıcı pilotu için [Taranmış anketlerde el yazısı](taranmis-anketlerde-el-yazisi.md) notuna bakın.
+
 ## İncelenen kaynaklar ve yöntem
 
 Bu araştırma yalnızca resmi model/proje belgeleri, kamuya açık akademik kıyaslamalar ve proje içi belgeler üzerinden yürütülmüştür; henüz bu projenin anket örnekleriyle deneysel OCR/HTR ölçümü yapılmamıştır.

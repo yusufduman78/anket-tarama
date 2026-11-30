@@ -18,6 +18,7 @@
 | --- | --- | --- |
 | Okuma hacmi | Sınav sonrası yaklaşık 200 form tek seferde okunacak. Aylık hacim yaklaşık 300 form. | Pik hacim, okuma sıklığı ve sonucun yetişmesi gereken süre. |
 | Donanım | Giriş seviyesi 4 GB VRAM ekran kartı. | Kesin GPU modeli, sistem RAM’i, işletim sistemi ve çalıştırma ortamı. |
+| Üretim girdisi | Proje sahibinin 30 Kasım 2026 tarihli değerlendirmesine göre toplu tarayıcı kullanımı daha olası. Pilotun ana girdi adayı taranmış PDF. [Güncelleme #14](https://github.com/yusufduman78/anket-tarama/issues/14#issuecomment-7270926758) | Kurumun kullanacağı cihaz, belge besleyici ve çift taraf desteği, PDF sayfa sırası, çözünürlük, renk modu ve otomatik görüntü düzeltme seçenekleri. |
 
 [24 Kasım ekip bildirimi](https://github.com/yusufduman78/anket-tarama/issues/3#issuecomment-7128456085) · [El yazısı araştırması](turkce-el-yazisi-tanima.md)
 
