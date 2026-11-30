@@ -110,4 +110,51 @@ sonuc = okuyucu.oku(["foto-1.jpg", "foto-2.jpg"], sablon, "doğrulanmış", hiza
 - **Kâğıt kıvrımı düzeltilmiyor:** Kıvrık sayfa yakalanıp incelemeye gönderiliyor, düzeltilmiyor. 3 piksel kıvrım genellikle okunuyor, daha fazlası incelemeye gidiyor. Gerçek fotoğraflarda inceleme oranı yüksek çıkarsa parçalı (yerel) hizalama ya da C yöntemi (köşe işaretleri) değerlendirilebilir.
 - **Eşikler:** 150 dpi temiz sentetik örneklerde ayarlandı. Gerçek kalem işaretleri, silgi izi ve tarama gürültüsüyle yeniden ayarlanmalı.
 - **OCR yok:** Basılı soru metni okunmuyor. Soru metni doğrulaması (0001'deki "Soru satırını doğrulama") ikinci adımda eklenecek.
-- **Kapsam:** Üst bilgi ve açık uçlu alanlar okunmuyor.
+- **Kapsam:** Üst bilgi ve açık uçlu alanlar `olcek/` kapsamında değil, aşağıdaki `elyazisi/` modülünde ele alınır.
+
+## El yazısı okuyucu (`elyazisi/`)
+
+[Türkçe el yazısı araştırması](../docs/arastirma/turkce-el-yazisi-tanima.md) (#3), [çıktı biçimi](../docs/arastirma/cikti-bicimi.md) (#17) ve [veri işleme ortamı](../docs/arastirma/veri-isleme-ortami.md) (#19) notlarına uygun olarak Sayfa 1'deki 4 üst kısa alanı (`UST_BOLUM`, `UST_PROGRAM`, `UST_UYRUK`, `UST_CINSIYET`) ve Sayfa 2'deki 5 açık uçlu yanıt alanını (`ACIK_01`–`ACIK_05`) kırpar ve yerel bir motorla okur.
+
+```
+# Motorsuz: yalnızca alan kırpma, boş kutu ön filtresi ve #15/#17 güvenlik kontrolleri
+python -m prototip.elyazisi.olc docs/arastirma/pilot-ornekleri
+
+# Yerel Ollama VLM ile (yalnızca localhost/127.0.0.1 kabul edilir)
+python -m prototip.elyazisi.olc docs/arastirma/pilot-ornekleri --motor ollama --model qwen2.5vl:3b
+
+# Yerel Tesseract CLI ile (sentetik/basılı baseline)
+python -m prototip.elyazisi.olc docs/arastirma/pilot-ornekleri --motor tesseract
+```
+
+### Nasıl çalışır
+
+1. **Bölge kırpma (`kirpici.py`):** Tablo çizgilerinden Sayfa 1'deki 4 üst bilgi satırını (basılı etiket payı çıkarılarak) ve Sayfa 2'deki 5 açık uçlu yanıt kutusunu kırpar. İki sayfa arasında kayma olsa da (`bolunen-satir.pdf`) açık uçlu tablo sol dış çerçevenin ikinci parçasından dinamik olarak bulunur.
+2. **Boş kutu ön filtresi:** Koyu piksel sayısı ve oranı eşik altında kalan kutular VLM/OCR motoruna gönderilmeden `boş` olarak işaretlenir; böylece boş kutularda halüsinasyon önlenir ve 4 GB VRAM'de süre kazanılır.
+3. **Takılabilir yerel motorlar (`motor.py`):** `SadeceKirpmaMotoru` (varsayılan, dolu kutuları otomatik kabul etmez), yerel `OllamaMotoru` (`localhost` dışına istek atmayı reddeder, kırpımı en fazla 1024 px'e ölçekler) ve `TesseractMotoru` (CLI).
+4. **İnsan incelemesi:** Ollama ve Tesseract adaptörleri güven puanı üretmediğinden dolu alanların ham metni ve varsa sözlük önerisi incelemeye gider. İnceleme bekleyen metin kesinleşmiş değer olarak işlenmez.
+5. **Ölçüm (`olc.py`):** `beklenen.json` üzerindeki 9 metin alanını `#4` kurallarıyla ve `#15` güvenli sayfa gruplamasıyla doğrular. Ham metin kısa alanlarda tam eşleşme, açık uçlu alanlarda toplam düzenleme hatasının toplam referans grafem veya kelime sayısına bölünmesiyle ölçülür.
+
+### Sınırlar
+
+- **Çözünürlük ve fotoğraf hizalama:** `olcek/` ile aynı 150 dpi düz görüntü varsayımını paylaşır; gerçek fotoğraflar için hizalama (homografi) entegrasyonu PR #48 sonrasında bağlanacaktır.
+- **Gerçek el yazısı ölçümü:** Programatik sentetik PDF'ler kırpma ve boru hattı doğrulaması sağlar; gerçek Türkçe el yazısı CER/WER değerleri elle doldurulmuş sentetik nüshalar (`#35`) ve yerel VLM ile ölçülecektir.
+
+## Birleşik okuyucu ve `#17`/`#18` çıktıları (`birlesik/`)
+
+`olcek/` ve `elyazisi/` modüllerini değiştirmeden tek komutta birleştirir; 35 alanın tamamı için [çıktı biçimi](../docs/arastirma/cikti-bicimi.md) (`#17`) ve [insan incelemesi](../docs/arastirma/insan-incelemesi.md) (`#18`) dosyalarını üretir.
+
+```
+# Pilot klasöründeki tüm senaryoları okuyup #17 Katman A/B ve #18 inceleme kuyruğu üret
+python -m prototip.birlesik.calistir docs/arastirma/pilot-ornekleri --cikti cikti_pilot
+
+# Tek bir sentetik PDF üzerinde yerel Ollama motoruyla çalıştır
+python -m prototip.birlesik.calistir --pdf docs/arastirma/pilot-ornekleri/temiz.pdf \
+    --sablon docs/arastirma/pilot-ornekleri/temiz.pdf --gruplama doğrulanmış \
+    --motor ollama --model qwen2.5vl:3b --cikti cikti_tek
+```
+
+`--cikti` verildiğinde dört dosya yazılır:
+- `katman_a.csv` (UTF-8 BOM, RFC 4180) ve `katman_a.jsonl`: Alan bazlı uzun tablo (16 standart `#17` sütunu).
+- `katman_b.csv` (UTF-8 BOM): Form bazlı geniş analiz tablosu. Yalnızca `otomatik kabul` alanlarının `son_deger` verisini taşır; inceleme bekleyen ham çıktılar analiz tablosuna yazılmaz.
+- `inceleme_kuyrugu.csv` (UTF-8 BOM): `#18` dört aşamalı öncelik sırasıyla (`1` sayfa/form, `2` ölçek, `3` kısa alan, `4` açık uçlu) sıralanmış inceleme listesi.
