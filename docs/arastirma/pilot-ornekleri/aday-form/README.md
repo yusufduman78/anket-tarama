@@ -50,7 +50,7 @@ python docs/arastirma/pilot-ornekleri/aday-form/aday_form_uret.py \
 ```bash
 python docs/arastirma/pilot-ornekleri/aday-form/karsilastir.py \
   --cikti olcum-aday-karsilastirma.json \
-  --onizleme /tmp/aday-onizleme
+  --onizleme onizleme
 ```
 
 Ölçüm sonuçları ve ayrıntılı değerlendirme [baskı düzeni önerisinde](../../form-baski-duzeni.md#aday-vektör-baskı-düzeni-aday-v1-ve-53-tarama-taklidi-karşılaştırması) özetlenmiştir.

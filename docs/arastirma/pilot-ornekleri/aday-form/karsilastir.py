@@ -378,6 +378,10 @@ class AdayOkuyucu:
                     "dondurme_180": don_180,
                     "bitler": bitler,
                 }
+        if orb_yedek_kullan:
+            res = self._orb_yedek_hizala(gri)
+            res["sure_ms"] = (time.perf_counter() - t0) * 1000.0
+            return res
         return {
             "basarili": False,
             "sure_ms": (time.perf_counter() - t0) * 1000.0,
@@ -1121,6 +1125,8 @@ def _deney8_yuksek_olcek(aday_dir: Path, tt, tmp_dir: Path, pilot_a: dict, onizl
 
 
 def main() -> None:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cikti", type=Path, default=Path("olcum-aday-karsilastirma.json"))
     parser.add_argument("--onizleme", type=Path, default=Path("onizleme"))

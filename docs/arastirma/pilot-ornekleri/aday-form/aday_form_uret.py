@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import sys
 from pathlib import Path
 
@@ -89,11 +90,19 @@ KAYIK_CARPILAR = [
 
 
 def _yazi_tipi_bul() -> tuple[str, str]:
+    win_fonts = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"
     adaylar = [
+        # Windows TrueType yazı tipleri (Türkçe tam karakter desteği)
+        (str(win_fonts / "arial.ttf"), str(win_fonts / "arialbd.ttf")),
+        (str(win_fonts / "segoeui.ttf"), str(win_fonts / "segoeuib.ttf")),
+        (str(win_fonts / "calibri.ttf"), str(win_fonts / "calibrib.ttf")),
+        (str(win_fonts / "times.ttf"), str(win_fonts / "timesbd.ttf")),
+        # macOS TrueType yazı tipleri
         (
             "/System/Library/Fonts/Supplemental/Arial.ttf",
             "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
         ),
+        # Linux TrueType yazı tipleri
         (
             "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
             "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
@@ -106,7 +115,9 @@ def _yazi_tipi_bul() -> tuple[str, str]:
     for reg, bold in adaylar:
         if Path(reg).exists() and Path(bold).exists():
             return reg, bold
-    raise FileNotFoundError("Türkçe destekli TrueType yazı tipi bulunamadı.")
+    raise FileNotFoundError(
+        "Türkçe destekli TrueType yazı tipi bulunamadı (Windows/macOS/Linux aday yolları denendi)."
+    )
 
 
 def _rect_mm(x_mm: float, y_mm: float, w_mm: float, h_mm: float) -> pymupdf.Rect:
@@ -870,6 +881,8 @@ def stres_ciftleri_uret(
 
 
 def main() -> None:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     aday_dir = Path(__file__).resolve().parent
     pilot_dir = KOK / "docs/arastirma/pilot-ornekleri"
 
