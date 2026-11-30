@@ -406,6 +406,90 @@ def taranmis_sablon_olcumu(klasor: str, beklenen: dict, gecici: str) -> dict:
                               "otomatik_kabul_hatasi": toplam_hatali, "inceleme": "-"}}
 
 
+def sutun_siniri_olcumu(klasor: str, beklenen: dict, sablon, gecici: str) -> dict:
+    """Seçenek sütunları bulunamayan sayfa (PR #48 incelemesi, P1).
+
+    temiz.pdf sayfalarında 2. ile 3. seçenek arasındaki dikey çizgi silinir (yalnız 1. sayfa,
+    yalnız 2. sayfa, ikisi birden). Etkilenen sayfanın satırları otomatik kabul edilmemeli ve
+    sutun_siniri_bulunamadi gerekçesiyle incelemeye gitmeli; diğer sayfa normal okunmalı."""
+    ref = _ref_olcek(beklenen["referans_formlar"]["PILOT-A"])
+    sayfalar = okuyucu.pdf_sayfalari(os.path.join(klasor, "temiz.pdf"))
+    x = sablon.geometri.secenek[2]
+    kontroller = []
+    for ad, silinen in (("1. sayfa", {0}), ("2. sayfa", {1}), ("iki sayfa", {0, 1})):
+        yollar = []
+        for i, g in enumerate(sayfalar):
+            g = g.copy()
+            if i in silinen:
+                g[:, x - 4:x + 5] = 255
+            yollar.append(os.path.join(gecici, f"sutunsuz-{len(yollar)}-{''.join(map(str, sorted(silinen)))}.png"))
+            cv2.imwrite(yollar[-1], g)
+        c = okuyucu.oku(yollar, sablon, "doğrulanmış")
+        alanlar = c.get("alanlar", [])
+        otomatik, hatali = _okuma_ozeti(c, ref)
+        sutunsuz = sum(1 for a in alanlar if a.get("inceleme_gerekcesi") == "sutun_siniri_bulunamadi")
+        # Silinen sayfanın soruları: 1. sayfa ilk sayfa1_soru soru, 2. sayfa kalanı.
+        beklenen_inceleme = sum(sablon.sayfa1_soru if i == 0 else okuyucu.SORU_SAYISI - sablon.sayfa1_soru
+                                for i in silinen)
+        kontroller.append((f"{ad}: sütun çizgisi eksik, o sayfanın satırları incelemeye gitti",
+                           not hatali and sutunsuz == beklenen_inceleme
+                           and otomatik + sutunsuz <= okuyucu.SORU_SAYISI,
+                           f"sutun_siniri_bulunamadi {sutunsuz}/{beklenen_inceleme}, otomatik kabul {otomatik}, "
+                           f"hatalı: {hatali or 'yok'}"))
+    return {"girdi": "seçenek sütunları bulunamayan sayfa", "cikti": {"notlar": []},
+            "degerlendirme": {"kontroller": kontroller, "otomatik_kabul": "-", "otomatik_kabul_hatasi": 0,
+                              "inceleme": "-"}}
+
+
+GERCEK_TARAMA = "tarama-2026-11-30"  # #35: fiziksel baskının toplu tarayıcı taramaları (kurgu yanıtlar)
+
+
+def gercek_tarama_olcumu(klasor: str, gecici: str) -> dict | None:
+    """Gerçek taramalar (#35): açık gri, noktalı tablo çizgileri ve kalemle atılmış ince işaretler.
+
+    Ters taranmış boş formdan sablon_hazirla ile şablon hazırlanmalı; doldurulmuş formların her
+    sayfası hizalanmalı ve yerleşim kaynaklı incelemeye gitmemeli. Boş taranan form-01'in 26 alanı
+    "boş" otomatik kabul edilmeli. form-02'nin her satırında işaret var (taramada gözle doğrulandı):
+    hiçbir alanı "boş" otomatik kabul edilmemeli. İşaret eşikleri #50'de; burada yalnız açık
+    işaretin boş sayılmaması ölçülür."""
+    kok = os.path.join(klasor, GERCEK_TARAMA)
+    if not os.path.isdir(kok):
+        return None
+    kontroller = []
+    try:
+        duz, geo, yollar = sablon_hazirla.sablon_hazirla(okuyucu.pdf_sayfalari(os.path.join(kok, "bos-form.pdf")))
+    except ValueError as e:
+        kontroller.append(("boş form taramasından şablon hazırlandı", False, str(e)))
+        duz = None
+    if duz is not None:
+        dosyalar = []
+        for i, g in enumerate(duz):
+            dosyalar.append(os.path.join(gecici, f"gercek-sablon-{i + 1}.png"))
+            cv2.imwrite(dosyalar[-1], g)
+        sablon = okuyucu.sablon_yukle(dosyalar)
+        kontroller.append(("boş form taramasından şablon hazırlandı", True,
+                           f"düzleştirme {yollar}; geometri {sablon.geometri.ozet()}"))
+        hizalayici = hizalama.Hizalayici(sablon)
+        for ad in sorted(f for f in os.listdir(kok) if f.startswith("form-") and f.endswith(".pdf")):
+            c = okuyucu.oku(os.path.join(kok, ad), sablon, "doğrulanmış", hizalayici)
+            alanlar = c.get("alanlar", [])
+            yerlesim = sorted(a["alan_kodu"] for a in alanlar if a.get("inceleme_gerekcesi") in YERLESIM_GEREKCELERI)
+            if c.get("birlesik_form_sayisi") != 1:
+                yerlesim = [f"form okunmadı: {c.get('inceleme_gerekcesi')}"]
+            bos = sorted(a["alan_kodu"] for a in alanlar if a["inceleme_karari"] == KABUL and a["durum"] == "boş")
+            kontroller.append((f"{ad} hizalandı ve yerleşim kaynaklı inceleme yok", not yerlesim,
+                               f"yerleşim kaynaklı inceleme {yerlesim or 'yok'}"))
+            if ad == "form-01.pdf":
+                kontroller.append((f"{ad}: boş form 26 alan 'boş' otomatik kabul", len(bos) == okuyucu.SORU_SAYISI,
+                                   f"boş otomatik kabul {len(bos)}/26"))
+            elif ad == "form-02.pdf":
+                kontroller.append((f"{ad}: işaretli satırlar 'boş' otomatik kabul edilmedi", not bos,
+                                   f"boş otomatik kabul: {', '.join(bos) or 'yok'}"))
+    return {"girdi": f"gerçek taramalar ({GERCEK_TARAMA})", "cikti": {"notlar": []},
+            "degerlendirme": {"kontroller": kontroller, "otomatik_kabul": "-", "otomatik_kabul_hatasi": "-",
+                              "inceleme": "-"}}
+
+
 def rapor(sonuclar: list[dict]) -> str:
     satirlar = ["# Ölçek okuyucu ölçümü", "",
                 "| Senaryo | Kontroller | Otomatik kabul | Otomatik kabul hatası | İncelemeye giden |",
@@ -474,6 +558,8 @@ def main(argv=None) -> int:
             (f"{senaryo['girdi']} birleştirilmedi", cikti.get("birlesik_form_sayisi") == 0 and otomatik == 0,
              f"birleşik form {cikti.get('birlesik_form_sayisi')}, otomatik kabul {otomatik}"))
     sonuclar.append(varsayilan)
+    with tempfile.TemporaryDirectory(prefix="anket-sutun-") as gecici:
+        sonuclar.append(sutun_siniri_olcumu(args.klasor, beklenen, sablon, gecici))
 
     if not args.fotografsiz:
         hizalayici = hizalama.Hizalayici(sablon)
@@ -482,6 +568,9 @@ def main(argv=None) -> int:
             sonuclar.append(fotograf_negatifleri(args.klasor, beklenen, sablon, hizalayici, gecici))
             sonuclar.append(sablon_hazirlama_olcumu(args.klasor, beklenen, gecici))
             sonuclar.append(taranmis_sablon_olcumu(args.klasor, beklenen, gecici))
+            gercek = gercek_tarama_olcumu(args.klasor, gecici)
+            if gercek is not None:
+                sonuclar.append(gercek)
 
     if args.json:
         with open(args.json, "w", encoding="utf-8") as f:

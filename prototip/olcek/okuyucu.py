@@ -28,12 +28,20 @@ SORU_SAYISI = 26
 SECENEK_SAYISI = 5
 
 # Eşikler (150 dpi sentetik örneklerde ayarlandı; gerçek taramada yeniden ayarlanmalı)
-KOYU = 160            # çizgi tespiti için gri eşik
+KOYU = 160            # düz çizgi tespiti için gri eşik
+NOKTALI_KOYU = 200    # noktalı açık gri çizgi için gri eşik (gerçek baskı)
+NOKTALI_KARSITLIK = 25  # noktalı yolda pikselin yerel zeminden en az bu kadar koyu olması
+CIZGI_BOSLUK = 5      # çizgi yönünde kapatılan en büyük nokta aralığı (piksel)
+CIZGI_KALINLIK = 7    # bundan kalın bileşen çizgi sayılmaz (piksel)
 IS_KOYU = 140         # işaret pikseli için gri eşik
 CIZGI_UZUNLUK = 60    # morfolojik çizgi çekirdeği (piksel)
 HUCRE_PAYI = 8        # hücre kenarından içeri bırakılan pay (piksel)
 ISARET_ESIK = 0.020   # bu oranın üstü işaretli
-BELIRSIZ_ESIK = 0.008 # bu oran ile ISARET_ESIK arası belirsiz
+# Bu oran ile ISARET_ESIK arası belirsiz. Gerçek taramada (tarama-2026-11-30) kalemle atılmış ince
+# işaretler 0.0019–0.008 arasında ölçüldü, boş hücreler en çok 0.0012. 0.008 bu işaretleri "boş"
+# otomatik kabul ediyordu; alt sınır güvenli yönde düşürüldü (fazlası incelemeye gider).
+# İşaret eşiklerinin kendisi #50'de belirlenecek.
+BELIRSIZ_ESIK = 0.0015
 HIZALAMA_TOLERANS = 0.20  # satır yüksekliğinde kabul edilen göreli fark
 BUKULME_ESIK = 4.0    # bir tablo çizgisinin sütunlar arasındaki en büyük dikey sapması (piksel);
                       # HUCRE_PAYI'nın yarısı. Üstü, kâğıt kıvrımı gibi düzeltilemeyen bozulma.
@@ -70,10 +78,28 @@ def girdi_goruntuleri(girdi) -> list[np.ndarray]:
 
 
 def _cizgi_maskesi(gri: np.ndarray, yon: str) -> np.ndarray:
-    bw = (gri < KOYU).astype(np.uint8) * 255
+    """Yatay ya da dikey uzun çizgilerin maskesi; iki yolun birleşimi.
+
+    1. Düz çizgi: KOYU altındaki pikseller, CIZGI_UZUNLUK'luk açma ile yalnızca uzun çizgiler.
+    2. Noktalı açık çizgi (gerçek baskı, tarama-2026-11-30): çizgiler açık gri ve noktalı; noktalar
+       arasında çoğunlukla 1–2, en çok ~5 piksel boşluk var. NOKTALI_KOYU altındaki piksellerden
+       çizgiye dik yönde CIZGI_KALINLIK'tan kalın bileşenler (yazı gövdesi, işaret) çıkarılır, sonra
+       çizgi yönünde CIZGI_BOSLUK'luk kapatma ve aynı açma uygulanır. Kalınlık süzgeci olmadan
+       açık eşik ve kapatma yazı satırlarını sahte çizgiye çevirir. Süzgeç yalnız bu yolda: düz
+       çizgiye yazı ya da işaret değdiğinde birinci yol çizgiyi yine bulur."""
     cekirdek = (CIZGI_UZUNLUK, 1) if yon == "yatay" else (1, CIZGI_UZUNLUK)
-    k = cv2.getStructuringElement(cv2.MORPH_RECT, cekirdek)
-    return cv2.morphologyEx(bw, cv2.MORPH_OPEN, k) > 0
+    uzun = cv2.getStructuringElement(cv2.MORPH_RECT, cekirdek)
+    duz = cv2.morphologyEx((gri < KOYU).astype(np.uint8) * 255, cv2.MORPH_OPEN, uzun)
+    # Yalnız yerel zeminden belirgin koyu pikseller: gölge geçişleri çizgi sayılmaz.
+    zemin = cv2.dilate(gri, np.ones((15, 15), np.uint8))
+    bw = ((gri < NOKTALI_KOYU) & (gri.astype(np.int16) < zemin.astype(np.int16) - NOKTALI_KARSITLIK)
+          ).astype(np.uint8) * 255
+    dik = (1, CIZGI_KALINLIK) if yon == "yatay" else (CIZGI_KALINLIK, 1)
+    bw &= ~cv2.morphologyEx(bw, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_RECT, dik))
+    kapat = (CIZGI_BOSLUK, 1) if yon == "yatay" else (1, CIZGI_BOSLUK)
+    bw = cv2.morphologyEx(bw, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_RECT, kapat))
+    noktali = cv2.morphologyEx(bw, cv2.MORPH_OPEN, uzun)
+    return (duz > 0) | (noktali > 0)
 
 
 def _grupla(degerler, bosluk=2) -> list[tuple[int, int]]:
@@ -147,11 +173,16 @@ def _sutunlar(dikey: np.ndarray, geo: Geometri) -> tuple[list[tuple[int, int]], 
         return abs(x - geo.acik_uclu) <= GEOMETRI_TOLERANS
 
     acik_uclu = any(acik(x) for x in xs)
-    adaylar = [x for x in xs if x > geo.secenek[0] - 2 * GEOMETRI_TOLERANS and not acik(x)]
-    # dış çerçeve dahil sınırlar: soru|1|2|3|4|5|çerçeve
-    if len(adaylar) < SECENEK_SAYISI + 1:
-        return [], acik_uclu
-    sinirlar = adaylar[: SECENEK_SAYISI + 1]
+    adaylar = [x for x in xs if not acik(x)]
+    # Dış çerçeve dahil sınırlar (soru|1|2|3|4|5|çerçeve): her biri şablondaki konumuna en yakın
+    # çizgi. Sırayla ilk altı çizgi alınmaz: fazladan bir çizgi (gölge kenarı, işaret) sütunları
+    # kaydırırdı. Bir sınır tolerans içinde yoksa sütunlar bulunamamış sayılır.
+    sinirlar = []
+    for beklenen in geo.secenek:
+        yakin = [x for x in adaylar if abs(x - beklenen) <= GEOMETRI_TOLERANS]
+        if not yakin:
+            return [], acik_uclu
+        sinirlar.append(min(yakin, key=lambda x: abs(x - beklenen)))
     sutunlar = [(sinirlar[i] + 3, sinirlar[i + 1]) for i in range(SECENEK_SAYISI)]
     return sutunlar, acik_uclu
 
@@ -169,7 +200,8 @@ def sayfa_yapisi(indeks: int, gri: np.ndarray, geo: Geometri = VARSAYILAN_GEOMET
 
     # Ölçek tablosunun alt sınırı: sol dış çerçevenin ilk kesintisiz parçasının sonu.
     sol = dikey[:, max(0, geo.sol - 10):geo.sol + 10].any(axis=1)
-    parcalar = [p for p in _grupla(np.where(sol)[0], bosluk=3) if p[1] - p[0] > 100]
+    # Noktalı basılmış çerçevede kısa kesintiler olabilir; ölçek ile açık uçlu tablo arası (~60 px) ayrık kalır.
+    parcalar = [p for p in _grupla(np.where(sol)[0], bosluk=15) if p[1] - p[0] > 100]
     tablo_alt = parcalar[0][1] if parcalar else gri.shape[0]
 
     # Başlık bantları: her baslik_ici çizgisinin hemen üstündeki ve altındaki ayırıcı.
@@ -181,7 +213,9 @@ def sayfa_yapisi(indeks: int, gri: np.ndarray, geo: Geometri = VARSAYILAN_GEOMET
         if ust is not None and alt is not None:
             basliklar.append((ust, alt))
 
-    ayiricilar = [y for y in tum if y <= tablo_alt + 3]
+    # Gerçek taramada açık gri çerçevenin alt ucu birkaç piksel erken bitebilir (form-05: 6 px);
+    # alt çizgi yine sayılır. Açık uçlu tablo ~60 px aşağıda başladığı için 10 px karışmaz.
+    ayiricilar = [y for y in tum if y <= tablo_alt + 10]
     ilk_baslik_ust = basliklar[0][0] if basliklar else None
     ustte_baslik = bool(basliklar) and ilk_baslik_ust is not None and ilk_baslik_ust <= geo.baslik_ust
     # Sayfa 1'de ölçek tablosundan önce üst bilgi satırları vardır.
@@ -235,9 +269,16 @@ def cizgi_sapmasi(gri: np.ndarray, yapi: SayfaYapisi, geo: Geometri = VARSAYILAN
         ust = max(0, b - 15)
         konumlar = []
         for x0, x1 in araliklar:
-            satirlar = np.where(yatay[ust:b + 16, x0 + 5:x1 - 5].any(axis=1))[0]
-            if len(satirlar):
-                konumlar.append(ust + satirlar.mean())
+            if x1 - x0 <= 10:  # ölçülecek genişlik yok
+                continue
+            # Çizginin yeri: pencerede kapsaması en az 0.3 olan satır gruplarından b'ye en yakınının
+            # ortası. Pencerenin bütün maske satırlarının ortalaması alınmaz: soru metni sütununda
+            # çizgiye yakın yazı da maskeye girip sahte sapma verebilir (gerçek tarama).
+            kapsama = yatay[ust:b + 16, x0 + 5:x1 - 5].mean(axis=1)
+            gruplar = _grupla(np.where(kapsama >= 0.3)[0], bosluk=1)
+            if gruplar:
+                g0, g1 = min(gruplar, key=lambda g: abs(ust + (g[0] + g[1]) / 2 - b))
+                konumlar.append(ust + (g0 + g1) / 2)
         if len(konumlar) > 1:
             en = max(en, max(konumlar) - min(konumlar))
     return float(en)
@@ -268,11 +309,23 @@ def _dis_cerceve(dikey: np.ndarray, xs: list[int]) -> tuple[int, int] | None:
       sayılırsa gerçek sağ çerçeve de iç çizgi olur, sayı fazla gelir ve çift reddedilir; böylece
       seçenek sütunları kaymaz."""
     h = dikey.shape[0]
+    # Önce küçük boşluk toleransı: sayfa 2'de ölçek ile açık uçlu tablo arası ~50 piksel; ikisi
+    # birleşirse açık uçlu ayraç iç çizgi sayılır. Gerçek baskının noktalı çizgileri 60–220 piksellik
+    # kesintilerle algılanabildiği için çift bulunamazsa geniş tolerans denenir.
+    for bosluk in (20, int(0.08 * h)):
+        cift = _cerceve_cifti(dikey, xs, bosluk)
+        if cift is not None:
+            return cift
+    return None
+
+
+def _cerceve_cifti(dikey: np.ndarray, xs: list[int], bosluk: int) -> tuple[int, int] | None:
+    h = dikey.shape[0]
     uzanti = {}
     for x in xs:
-        # Hafif eğik ya da yer yer kesik çizgi için geniş pencere ve küçük boşluk toleransı.
+        # Hafif eğik ya da yer yer kesik çizgi için geniş pencere ve boşluk toleransı.
         sutun = dikey[:, max(0, x - 5):x + 6].any(axis=1)
-        parcalar = _grupla(np.where(sutun)[0], bosluk=20)
+        parcalar = _grupla(np.where(sutun)[0], bosluk=bosluk)
         if parcalar:
             uzanti[x] = max(parcalar, key=lambda p: p[1] - p[0])
     en_iyi = None
@@ -587,7 +640,10 @@ def oku(girdi, sablon: Sablon, sayfa_gruplamasi: str | None = None, hizalayici=N
     bukuk = {i for i, v in sapmalar.items() if v > BUKULME_ESIK}
     for i in sorted(bukuk):
         sonuc["notlar"].append(f"sayfa {i + 1}: tablo çizgileri {sapmalar[i]} piksel sapıyor (kâğıt kıvrık)")
-    sutunlar = yapilar[0].sutunlar or (yapilar[-1].sutunlar if yapilar else [])
+    # Her satır kendi sayfasının seçenek sütunlarıyla ölçülür. Sütunları bulunamayan sayfanın
+    # satırları otomatik kabul edilmez: boş sütun listesiyle hiçbir işaret görülmez ve satır
+    # yanlışlıkla "boş" sayılırdı (PR #48 incelemesi).
+    sayfa_sutunlari = {s.indeks: s.sutunlar for s in yapilar}  # eksikse sayfa_yapisi notu zaten yazılı
     if hizalama is None:
         # Görünen sayfanın yerleşimi beklenen soru aralığıyla eşleşmiyor: o aralık incelemeye.
         sonuc["notlar"].append("satırlar şablonla hizalanamadı")
@@ -603,12 +659,22 @@ def oku(girdi, sablon: Sablon, sayfa_gruplamasi: str | None = None, hizalayici=N
     for satir, (ilk, adet, fark) in zip(satirlar, hizalama):
         kodlar = [alan_kodu(i) for i in range(ilk, ilk + adet)]
         kapsanan.update(range(ilk, ilk + adet))
-        oranlar = [round(doluluk(goruntuler[satir.parcalar[0][0]], satir.parcalar, c,
-                                 cizgiler[satir.parcalar[0][0]]), 4)
-                   if len({p[0] for p in satir.parcalar}) == 1 else
-                   round(max(doluluk(goruntuler[p[0]], [p], c, cizgiler[p[0]]) for p in satir.parcalar), 4)
-                   for c in sutunlar]
-        if {p[0] for p in satir.parcalar} & bukuk:
+        sayfalari = {p[0] for p in satir.parcalar}
+        if any(len(sayfa_sutunlari.get(i, [])) != SECENEK_SAYISI for i in sayfalari):
+            for kod in kodlar:
+                sonuc["alanlar"].append(kayit(kod, "belirsiz", None, "insan incelemesi gerekli",
+                                              "sutun_siniri_bulunamadi"))
+            continue
+        # Bölünen satırda her parça kendi sayfasının sütunlarıyla ölçülür; sütun başına en yüksek oran.
+        oranlar = [round(max(doluluk(goruntuler[p[0]], [p], sayfa_sutunlari[p[0]][j], cizgiler[p[0]])
+                             for p in satir.parcalar), 4)
+                   for j in range(SECENEK_SAYISI)]
+        if len(oranlar) != SECENEK_SAYISI:  # savunma: eksik ölçümle karar verilmez
+            for kod in kodlar:
+                sonuc["alanlar"].append(kayit(kod, "belirsiz", None, "insan incelemesi gerekli",
+                                              "sutun_siniri_bulunamadi", doluluk=oranlar))
+            continue
+        if sayfalari & bukuk:
             for kod in kodlar:
                 sonuc["alanlar"].append(kayit(kod, "belirsiz", None, "insan incelemesi gerekli",
                                               "sayfa_bukuk", doluluk=oranlar))
