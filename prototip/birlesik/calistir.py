@@ -1,0 +1,125 @@
+"""Uçtan uca birleşik anket okuyucu ve #17/#18 çıktı üretici CLI.
+
+Kullanım:
+    # Pilot klasöründeki tüm senaryoları okuyup #17 Katman A/B ve #18 kuyruğu üret:
+    python -m prototip.birlesik.calistir docs/arastirma/pilot-ornekleri --cikti cikti_pilot
+
+    # Tek bir sentetik PDF üzerinde çalıştır:
+    python -m prototip.birlesik.calistir --pdf docs/arastirma/pilot-ornekleri/temiz.pdf \
+        --sablon docs/arastirma/pilot-ornekleri/temiz.pdf --gruplama doğrulanmış --cikti cikti_tek
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+
+from prototip.elyazisi.motor import MetinMotoru, OllamaMotoru, SadeceKirpmaMotoru, TesseractMotoru
+from prototip.olcek import okuyucu as olcek_okuyucu
+
+from .akisi import disa_aktar, form_oku, inceleme_kuyrugu, katman_a_satirlari, katman_b_satiri
+
+
+def _motor_sec(args: argparse.Namespace) -> MetinMotoru:
+    if args.motor == "kirpma":
+        return SadeceKirpmaMotoru()
+    if args.motor == "tesseract":
+        return TesseractMotoru(dil=args.dil)
+    if args.motor == "ollama":
+        return OllamaMotoru(model=args.model, url=args.ollama_url)
+    raise ValueError(f"Desteklenmeyen motor: {args.motor}")
+
+
+def rapor_olustur(form_sonuclari: list[dict], motor_adi: str) -> str:
+    katman_a = katman_a_satirlari(form_sonuclari)
+    kuyruk = inceleme_kuyrugu(katman_a)
+    oncelik_sayim = {p: sum(1 for r in kuyruk if r["oncelik"] == p) for p in (1, 2, 3, 4)}
+
+    satirlar = [
+        f"# Birleşik anket okuma özeti (`motor={motor_adi}`)",
+        "",
+        "| Form ID | Girdi | Birleşik | Otomatik kabul (35) | İnceleme | Görüntü eksik | Sıra hatası |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for f in form_sonuclari:
+        b = katman_b_satiri(f)
+        satirlar.append(
+            f"| {b['form_id']} | {b['kaynak_girdi']} | {b['birlesik_form_sayisi']} | "
+            f"{b['otomatik_kabul_sayisi']} | {b['inceleme_sayisi']} | "
+            f"{b['eksik_alan_sayisi']} | {'evet' if b['sayfa_sira_hatasi'] else 'hayır'} |"
+        )
+    satirlar.extend([
+        "",
+        "## İnceleme kuyruğu öncelik dağılımı (#18)",
+        f"- **Öncelik 1 (Sayfa / Form):** {oncelik_sayim[1]}",
+        f"- **Öncelik 2 (Ölçek):** {oncelik_sayim[2]}",
+        f"- **Öncelik 3 (Kısa el yazısı):** {oncelik_sayim[3]}",
+        f"- **Öncelik 4 (Açık uçlu):** {oncelik_sayim[4]}",
+    ])
+    return "\n".join(satirlar)
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("klasor", nargs="?", default=None, help="pilot örnekleri klasörü (beklenen.json içerir)")
+    ap.add_argument("--pdf", default=None, help="tek bir sentetik PDF yolu")
+    ap.add_argument("--sablon", default=None, help="şablon PDF (varsayılan: klasördeki temiz.pdf)")
+    ap.add_argument("--gruplama", default=None, help="tek PDF için sayfa gruplaması (ör. doğrulanmış)")
+    ap.add_argument("--form-id", default="ANK-SENTETIK-0001", help="tek PDF için form kimliği")
+    ap.add_argument("--motor", choices=("kirpma", "tesseract", "ollama"), default="kirpma",
+                    help="el yazısı okuma motoru (varsayılan: kirpma)")
+    ap.add_argument("--model", default="qwen2.5vl:3b", help="Ollama model adı")
+    ap.add_argument("--ollama-url", default="http://127.0.0.1:11434", help="yerel Ollama sunucu adresi")
+    ap.add_argument("--dil", default="tur", help="Tesseract dil kodu")
+    ap.add_argument("--cikti", default=None, help="Katman A/B ve inceleme kuyruğunun yazılacağı klasör")
+    ap.add_argument("--kirpim-klasoru", default=None, help="el yazısı kırpım PNG klasörü")
+    args = ap.parse_args(argv)
+
+    if not args.klasor and not args.pdf:
+        ap.error("ya bir pilot klasörü ya da --pdf belirtilmelidir")
+
+    motor = _motor_sec(args)
+    form_sonuclari: list[dict] = []
+
+    if args.klasor:
+        with open(os.path.join(args.klasor, "beklenen.json"), encoding="utf-8") as f:
+            beklenen = json.load(f)
+        sablon_yolu = args.sablon or os.path.join(args.klasor, "temiz.pdf")
+        sablon = olcek_okuyucu.sablon_yukle(sablon_yolu)
+        sablon_surumu = beklenen.get("sablon_surumu", "mevcut-2026-11")
+        for idx, senaryo in enumerate(beklenen["senaryolar"], 1):
+            yol = os.path.join(args.klasor, senaryo["girdi"])
+            gruplama = senaryo.get("girdi_baglami", {}).get("sayfa_gruplamasi")
+            form_sonuclari.append(form_oku(
+                yol,
+                sablon,
+                form_id=f"PILOT-{idx:04d}",
+                sablon_surumu=sablon_surumu,
+                motor=motor,
+                sayfa_gruplamasi=gruplama,
+                kirpim_klasoru=args.kirpim_klasoru,
+            ))
+    else:
+        if not args.sablon:
+            ap.error("--pdf ile birlikte --sablon belirtilmelidir")
+        sablon = olcek_okuyucu.sablon_yukle(args.sablon)
+        form_sonuclari.append(form_oku(
+            args.pdf,
+            sablon,
+            form_id=args.form_id,
+            motor=motor,
+            sayfa_gruplamasi=args.gruplama,
+            kirpim_klasoru=args.kirpim_klasoru,
+        ))
+
+    if args.cikti:
+        disa_aktar(form_sonuclari, args.cikti)
+
+    sys.stdout.reconfigure(encoding="utf-8")
+    print(rapor_olustur(form_sonuclari, motor.ad))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
