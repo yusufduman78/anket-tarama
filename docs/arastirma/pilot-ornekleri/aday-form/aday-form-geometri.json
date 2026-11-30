@@ -1,0 +1,1285 @@
+{
+  "sablon_surumu": "aday-v1",
+  "sablon_kodu": 1,
+  "tanim_ozeti": "99048874d8cc",
+  "toplam_sayfa": 2,
+  "sayfa_boyutu_mm": {
+    "w": 210.0,
+    "h": 297.0
+  },
+  "guvenli_icerik_y_mm": {
+    "ust": 20.0,
+    "alt": 276.0
+  },
+  "kose_isaretleri": {
+    "boyut_mm": 4.5,
+    "merkezler_mm": [
+      {
+        "ad": "sol_ust",
+        "x_mm": 12.0,
+        "y_mm": 12.0
+      },
+      {
+        "ad": "sag_ust",
+        "x_mm": 198.0,
+        "y_mm": 12.0
+      },
+      {
+        "ad": "sag_alt",
+        "x_mm": 198.0,
+        "y_mm": 285.0
+      },
+      {
+        "ad": "sol_alt",
+        "x_mm": 12.0,
+        "y_mm": 285.0
+      }
+    ]
+  },
+  "optik_kod": {
+    "x0_mm": 120.0,
+    "y0_mm": 10.0,
+    "boyut_mm": 4.0,
+    "adim_mm": 5.5,
+    "bit_sayisi": 12,
+    "baslangic_bitler": [
+      1,
+      1
+    ],
+    "bitis_bitler": [
+      0
+    ],
+    "sablon_kodu_bit_sayisi": 5,
+    "sayfa_bit_sayisi": 3,
+    "sayfalar": {
+      "1": [
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      "2": [
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        1,
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "ust_alanlar": [
+    {
+      "alan_kodu": "UST_BOLUM",
+      "etiket": "Bölümü",
+      "sayfa": 1,
+      "x_mm": 16.0,
+      "y_mm": 44.0,
+      "w_mm": 85.0,
+      "h_mm": 10.5
+    },
+    {
+      "alan_kodu": "UST_PROGRAM",
+      "etiket": "Programı",
+      "sayfa": 1,
+      "x_mm": 109.0,
+      "y_mm": 44.0,
+      "w_mm": 85.0,
+      "h_mm": 10.5
+    },
+    {
+      "alan_kodu": "UST_UYRUK",
+      "etiket": "Uyruk",
+      "sayfa": 1,
+      "x_mm": 16.0,
+      "y_mm": 60.5,
+      "w_mm": 85.0,
+      "h_mm": 10.5
+    },
+    {
+      "alan_kodu": "UST_CINSIYET",
+      "etiket": "Cinsiyet",
+      "sayfa": 1,
+      "x_mm": 109.0,
+      "y_mm": 60.5,
+      "w_mm": 85.0,
+      "h_mm": 10.5
+    }
+  ],
+  "olcek_satirlari": [
+    {
+      "alan_kodu": "OLCEK_01",
+      "sayfa": 1,
+      "satir_y0_mm": 92.0,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 95.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 95.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 95.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 95.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 95.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_02",
+      "sayfa": 1,
+      "satir_y0_mm": 103.6,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 106.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 106.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 106.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 106.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 106.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_03",
+      "sayfa": 1,
+      "satir_y0_mm": 115.2,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 118.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 118.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 118.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 118.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 118.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_04",
+      "sayfa": 1,
+      "satir_y0_mm": 126.8,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 130.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 130.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 130.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 130.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 130.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_05",
+      "sayfa": 1,
+      "satir_y0_mm": 138.4,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 141.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 141.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 141.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 141.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 141.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_06",
+      "sayfa": 1,
+      "satir_y0_mm": 150.0,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 153.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 153.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 153.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 153.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 153.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_07",
+      "sayfa": 1,
+      "satir_y0_mm": 161.6,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 164.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 164.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 164.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 164.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 164.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_08",
+      "sayfa": 1,
+      "satir_y0_mm": 173.2,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 176.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 176.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 176.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 176.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 176.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_09",
+      "sayfa": 1,
+      "satir_y0_mm": 184.8,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 188.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 188.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 188.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 188.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 188.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_10",
+      "sayfa": 1,
+      "satir_y0_mm": 196.4,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 199.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 199.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 199.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 199.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 199.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_11",
+      "sayfa": 1,
+      "satir_y0_mm": 208.0,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 211.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 211.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 211.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 211.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 211.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_12",
+      "sayfa": 1,
+      "satir_y0_mm": 219.6,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 222.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 222.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 222.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 222.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 222.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_13",
+      "sayfa": 1,
+      "satir_y0_mm": 231.2,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 234.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 234.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 234.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 234.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 234.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_14",
+      "sayfa": 1,
+      "satir_y0_mm": 242.8,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 246.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 246.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 246.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 246.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 246.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_15",
+      "sayfa": 1,
+      "satir_y0_mm": 254.4,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 257.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 257.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 257.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 257.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 257.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_16",
+      "sayfa": 2,
+      "satir_y0_mm": 37.0,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 40.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 40.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 40.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 40.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 40.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_17",
+      "sayfa": 2,
+      "satir_y0_mm": 48.6,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 51.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 51.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 51.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 51.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 51.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_18",
+      "sayfa": 2,
+      "satir_y0_mm": 60.2,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 63.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 63.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 63.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 63.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 63.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_19",
+      "sayfa": 2,
+      "satir_y0_mm": 71.8,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 75.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 75.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 75.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 75.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 75.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_20",
+      "sayfa": 2,
+      "satir_y0_mm": 83.4,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 86.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 86.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 86.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 86.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 86.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_21",
+      "sayfa": 2,
+      "satir_y0_mm": 95.0,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 98.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 98.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 98.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 98.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 98.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_22",
+      "sayfa": 2,
+      "satir_y0_mm": 106.6,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 109.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 109.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 109.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 109.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 109.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_23",
+      "sayfa": 2,
+      "satir_y0_mm": 118.2,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 121.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 121.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 121.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 121.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 121.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_24",
+      "sayfa": 2,
+      "satir_y0_mm": 129.8,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 133.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 133.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 133.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 133.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 133.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_25",
+      "sayfa": 2,
+      "satir_y0_mm": 141.4,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 144.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 144.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 144.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 144.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 144.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_26",
+      "sayfa": 2,
+      "satir_y0_mm": 153.0,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 156.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 156.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 156.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 156.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 156.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    }
+  ],
+  "acik_uclu_alanlar": [
+    {
+      "alan_kodu": "ACIK_01",
+      "sayfa": 2,
+      "x_mm": 83.0,
+      "y_mm": 176.0,
+      "w_mm": 111.0,
+      "h_mm": 17.2
+    },
+    {
+      "alan_kodu": "ACIK_02",
+      "sayfa": 2,
+      "x_mm": 83.0,
+      "y_mm": 195.8,
+      "w_mm": 111.0,
+      "h_mm": 17.2
+    },
+    {
+      "alan_kodu": "ACIK_03",
+      "sayfa": 2,
+      "x_mm": 83.0,
+      "y_mm": 215.6,
+      "w_mm": 111.0,
+      "h_mm": 17.2
+    },
+    {
+      "alan_kodu": "ACIK_04",
+      "sayfa": 2,
+      "x_mm": 83.0,
+      "y_mm": 235.4,
+      "w_mm": 111.0,
+      "h_mm": 17.2
+    },
+    {
+      "alan_kodu": "ACIK_05",
+      "sayfa": 2,
+      "x_mm": 83.0,
+      "y_mm": 255.2,
+      "w_mm": 111.0,
+      "h_mm": 17.2
+    }
+  ]
+}
