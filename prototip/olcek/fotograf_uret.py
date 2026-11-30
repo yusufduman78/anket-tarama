@@ -56,6 +56,30 @@ ICERIGI_KIRPILMIS = Profil(aci=2, perspektif=0.02, olcek=1.5, isik=0.15, golge=F
                            jpeg=90, kirp=0.25)
 
 
+# Tarayıcı taklidi profilleri (#53'teki tarama_taklidi.py ile aynı değerler): dpi, dönme (°),
+# kayma (mm, x ve y), JPEG kalitesi. Sayfalar ters yönlerde döner ve kayar.
+TARAMA_PROFILLERI = {
+    "300 dpi": (300, 0.7, (1.5, 2.0), 85),
+    "200 dpi": (200, 1.25, (2.0, 3.0), 60),
+}
+
+
+def tara(sayfa: np.ndarray, profil: tuple, sira: int, kaynak_dpi: int = 150) -> np.ndarray:
+    """Düz sayfayı tarayıcı besleyicisinden geçmiş gibi yap: hedef dpi'ye ölçekle, küçük dönme ve
+    öteleme uygula (çift sıralı sayfada ters yönde), JPEG sıkıştır. Gerçek optik çözünürlük
+    etkisini ölçmez; kaynak 150 dpi rasterdir."""
+    dpi, aci, kayma_mm, jpeg = profil
+    k = dpi / kaynak_dpi
+    g = cv2.resize(sayfa, None, fx=k, fy=k, interpolation=cv2.INTER_CUBIC)
+    yon = 1 if sira % 2 == 0 else -1
+    M = cv2.getRotationMatrix2D(((g.shape[1] - 1) / 2, (g.shape[0] - 1) / 2), yon * aci, 1.0)
+    M[0, 2] += yon * kayma_mm[0] * dpi / 25.4
+    M[1, 2] += yon * kayma_mm[1] * dpi / 25.4
+    g = cv2.warpAffine(g, M, (g.shape[1], g.shape[0]), flags=cv2.INTER_LINEAR, borderValue=255)
+    _, buf = cv2.imencode(".jpg", g, [cv2.IMWRITE_JPEG_QUALITY, jpeg])
+    return cv2.imdecode(buf, cv2.IMREAD_GRAYSCALE)
+
+
 def kadraji_daralt(foto: "Fotograf", sayfa: np.ndarray, pay: int = 30) -> "Fotograf":
     """Fotoğrafı sayfanın basılı alanının (koyu piksellerin) biraz dışından kırp: kâğıdın köşeleri
     ve kenarları kadraja girmez, basılı alan tam görünür."""

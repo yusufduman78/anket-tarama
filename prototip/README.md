@@ -26,13 +26,19 @@ Komut her senaryo için `beklenen.json`'daki kontrolleri çalıştırır ve Mark
 
 Okuyucu ve hizalayıcı, formların **basıldığı baskının** düz bir görüntüsünü şablon olarak kullanır. Tablo geometrisi (sol çerçeve, seçenek sütunları, açık uçlu ayraç, başlık sınırı) ve 26 sorunun satır yükseklikleri şablondan çıkarılır (`okuyucu.geometri_cikar`, `okuyucu.sablon_yukle`). Çıkan geometri şablonun kendisinde doğrulanır: iki sayfa tipi ve 26 satır bulunmalı.
 
+- **Normalleştirme:** Şablon yüklenirken her sayfanın küçük eğimi (en çok 5°) düzeltilir. İkinci sayfa, ölçek tablosunun sol çerçevesi birinci sayfanınkiyle aynı x'e gelecek biçimde yatayda kaydırılır (`okuyucu.sablon_normallestir`). Tarayıcı besleyicisi sayfaları 1–2° döndürebilir ve iki sayfayı farklı yönlere kaydırabilir.
+- **Tablo çerçevesi:** Uzun dikey çizgiler arasından, dikey uzantıları örtüşen ve aralarında bu ortak bölümde kalan tam 5 iç çizgi (soru|1 ... 4|5) bulunan en geniş çift seçilir. Tablo dışındaki bir çizgi (kadraj ya da kâğıt kenarı) çerçeve sayılırsa iç çizgi sayısı 6 olur ve çift reddedilir; seçenek sütunları kaymaz.
+
+**Taranmış boş form** (üretimde toplu tarayıcı daha olası, [#53](https://github.com/yusufduman78/anket-tarama/pull/53)) doğrudan şablon olarak verilebilir: `--sablon bos-tarama.pdf` ya da iki sayfa görüntüsü.
+
 `temiz.pdf`, Word kaynağının PDF dönüşümüdür. Kâğıda basılan form ondan farklı yerleşimdedir. [PR #48 incelemesinde](https://github.com/yusufduman78/anket-tarama/pull/48) gerçek fotoğraflar `temiz.pdf`'e hizalanamadı. Gerçek formlar için şablon o baskının boş görüntüsünden hazırlanmalı:
 
 ```
 python -m prototip.olcek.sablon_hazirla bos-1.jpg bos-2.jpg --cikti sablon
 ```
 
-Komut her sayfa için üç düzleştirme yolunu dener:
+Komut her sayfa için şu düzleştirme yollarını dener:
+- **Düz tarama:** Görüntü A4 oranındaysa (taranmış sayfa) yalnızca genişliğe ölçeklenir.
 - **Kâğıt köşeleri:** Kâğıt koyu zeminde dört kenarıyla görünüyorsa, A4 oranında 1241 piksel genişliğe düzleştirilir.
 - **Basılı tablo çizgileri:** Kâğıdın köşeleri kadraj dışındaysa ya da zemin açık renkliyse kullanılır. Önce fotoğrafın eğimi düzeltilir. Ardından içinde en az üç uzun yatay çizgi bulunan çizgi bileşenleri (tablolar) seçilir; kâğıt kenarı bu yüzden elenir. Bu bileşenlerin dış dörtgeni A4 sayfaya kenar payıyla yerleştirilir.
 - **Elle verilen köşeler:** `--kose1` / `--kose2 x1,y1,x2,y2,x3,y3,x4,y4` ile kâğıdın dört köşesi fotoğraf pikselinde verilir. Köşeler kadraj dışında da olabilir.
@@ -94,6 +100,7 @@ sonuc = okuyucu.oku(["foto-1.jpg", "foto-2.jpg"], sablon, "doğrulanmış", hiza
   - Her baskının fotoğrafından `sablon_hazirla` ile şablon hazırlanır; 2. sayfa ters çekilmiştir.
   - Altı çekim koşulu: düz, daraltılmış kadraj (kâğıt köşeleri görünmez), açık zemin, açık zemin ve daraltılmış kadraj, güçlü perspektif ve daraltılmış kadraj, elle verilen köşeler.
   - Her koşulda aynı baskının açılı ve gölgeli fotoğrafları bu şablonla okunur. Yanlış otomatik kabul olmamalı ve hiçbir alan yerleşim kaynaklı incelemeye gitmemeli (satır sınırı, yerleşim, kıvrım, eksik sayfa). İşaret eşiğine takılan alanlar (#50) ayrıca sayılır.
+- **Taranmış şablon:** `fotograf_uret.tara`, #53'teki iki tarayıcı profilini taklit eder (300 dpi, ±0,7°, 1,5–2 mm kayma, JPEG 85; 200 dpi, ±1,25°, 2–3 mm, JPEG 60; sayfalar ters yönde). Temiz ve farklı baskının bir profildeki taraması doğrudan şablon olarak verilir; aynı baskının iki profildeki taramaları bu şablonla okunur. `temiz.pdf` şablonuyla temiz baskının taramaları da okunur. Yanlış otomatik kabul olmamalı, yerleşim kaynaklı inceleme olmamalı.
 - `bolunen-satir.pdf`, Word–PDF dönüşümünden çıkan farklı bir sayfa düzeni; basılı formun fotoğrafı bu düzende olmadığı için fotoğraf ölçümüne alınmaz.
 
 ### Sınırlar

@@ -352,6 +352,60 @@ def sablon_hazirlama_olcumu(klasor: str, beklenen: dict, gecici: str) -> dict:
                               "otomatik_kabul_hatasi": toplam_hatali, "inceleme": "-"}}
 
 
+def taranmis_sablon_olcumu(klasor: str, beklenen: dict, gecici: str) -> dict:
+    """Taranmış boş formdan şablon (#53: üretimde toplu tarayıcı daha olası).
+
+    İki baskı (temiz ve farklı) iki tarayıcı profiliyle "taranır". Her baskının bir profildeki
+    taraması doğrudan şablon olarak verilir (sablon_yukle: eğim ve sayfalar arası kayma düzeltilir).
+    Aynı baskının iki profildeki taramaları bu şablonla hizalanıp okunur. Ayrıca temiz.pdf şablonuyla
+    temiz baskının taramaları okunur (#53'teki ölçüm). Yanlış otomatik kabul olmamalı, hiçbir alan
+    yerleşim kaynaklı incelemeye gitmemeli."""
+    ref = _ref_olcek(beklenen["referans_formlar"]["PILOT-A"])
+    temiz_pdf = os.path.join(klasor, "temiz.pdf")
+    temiz = okuyucu.pdf_sayfalari(temiz_pdf)
+    baskilar = {"temiz baskı": temiz, "farklı baskı": [fotograf_uret.farkli_baski(g) for g in temiz]}
+    kontroller, toplam_otomatik, toplam_hatali = [], 0, 0
+
+    def yaz(sayfalar, profil, etiket):
+        yollar = []
+        for i, g in enumerate(sayfalar):
+            yollar.append(os.path.join(gecici, f"{etiket}-{i + 1}.png"))
+            cv2.imwrite(yollar[-1], fotograf_uret.tara(g, profil, i))
+        return yollar
+
+    denemeler = [("temiz.pdf şablonu", "temiz baskı", None)]
+    denemeler += [(f"{b} taraması ({p}) şablonu", b, p) for b in baskilar for p in fotograf_uret.TARAMA_PROFILLERI]
+    for d_no, (d_ad, b_ad, sablon_profili) in enumerate(denemeler):
+        try:
+            if sablon_profili is None:
+                sablon = okuyucu.sablon_yukle(temiz_pdf)
+            else:
+                sablon = okuyucu.sablon_yukle(yaz(baskilar[b_ad], fotograf_uret.TARAMA_PROFILLERI[sablon_profili],
+                                                  f"tsablon{d_no}"))
+        except ValueError as e:
+            kontroller.append((f"{d_ad} yüklendi", False, str(e)))
+            continue
+        hizalayici = hizalama.Hizalayici(sablon)
+        ayrintilar, basarili = [], True
+        for p_no, (p_ad, profil) in enumerate(fotograf_uret.TARAMA_PROFILLERI.items()):
+            c = okuyucu.oku(yaz(baskilar[b_ad], profil, f"tara{d_no}{p_no}"), sablon, "doğrulanmış", hizalayici)
+            otomatik, hatali = _okuma_ozeti(c, ref)
+            yerlesim = sorted(a["alan_kodu"] for a in c.get("alanlar", [])
+                              if a.get("inceleme_gerekcesi") in YERLESIM_GEREKCELERI)
+            if c.get("birlesik_form_sayisi") != 1:
+                yerlesim = [f"form okunmadı: {c.get('inceleme_gerekcesi')}"]
+            basarili &= not hatali and not yerlesim
+            toplam_otomatik += otomatik
+            toplam_hatali += len(hatali)
+            ayrintilar.append(f"{p_ad}: otomatik kabul {otomatik}/26, hatalı {hatali or 'yok'}, "
+                              f"yerleşim kaynaklı inceleme {yerlesim or 'yok'}")
+        kontroller.append((f"{d_ad} ile {b_ad} taramaları okundu", basarili,
+                           f"geometri {sablon.geometri.ozet()}; " + "; ".join(ayrintilar)))
+    return {"girdi": "taranmış boş formdan şablon (iki baskı, iki tarayıcı profili)", "cikti": {"notlar": []},
+            "degerlendirme": {"kontroller": kontroller, "otomatik_kabul": toplam_otomatik,
+                              "otomatik_kabul_hatasi": toplam_hatali, "inceleme": "-"}}
+
+
 def rapor(sonuclar: list[dict]) -> str:
     satirlar = ["# Ölçek okuyucu ölçümü", "",
                 "| Senaryo | Kontroller | Otomatik kabul | Otomatik kabul hatası | İncelemeye giden |",
@@ -427,6 +481,7 @@ def main(argv=None) -> int:
             sonuclar += fotograf_olcumu(args.klasor, beklenen, sablon, hizalayici, gecici)
             sonuclar.append(fotograf_negatifleri(args.klasor, beklenen, sablon, hizalayici, gecici))
             sonuclar.append(sablon_hazirlama_olcumu(args.klasor, beklenen, gecici))
+            sonuclar.append(taranmis_sablon_olcumu(args.klasor, beklenen, gecici))
 
     if args.json:
         with open(args.json, "w", encoding="utf-8") as f:
