@@ -80,3 +80,22 @@ python -m prototip.elyazisi.olc docs/arastirma/pilot-ornekleri --motor tesseract
 
 - **Çözünürlük ve fotoğraf hizalama:** `olcek/` ile aynı 150 dpi düz görüntü varsayımını paylaşır; gerçek fotoğraflar için hizalama (homografi) entegrasyonu PR #48 sonrasında bağlanacaktır.
 - **Gerçek el yazısı ölçümü:** Programatik sentetik PDF'ler kırpma ve boru hattı doğrulaması sağlar; gerçek Türkçe el yazısı CER/WER değerleri elle doldurulmuş sentetik nüshalar (`#35`) ve yerel VLM ile ölçülecektir.
+
+## Birleşik okuyucu ve `#17`/`#18` çıktıları (`birlesik/`)
+
+`olcek/` ve `elyazisi/` modüllerini değiştirmeden tek komutta birleştirir; 35 alanın tamamı için [çıktı biçimi](../docs/arastirma/cikti-bicimi.md) (`#17`) ve [insan incelemesi](../docs/arastirma/insan-incelemesi.md) (`#18`) dosyalarını üretir.
+
+```
+# Pilot klasöründeki tüm senaryoları okuyup #17 Katman A/B ve #18 inceleme kuyruğu üret
+python -m prototip.birlesik.calistir docs/arastirma/pilot-ornekleri --cikti cikti_pilot
+
+# Tek bir sentetik PDF üzerinde yerel Ollama motoruyla çalıştır
+python -m prototip.birlesik.calistir --pdf docs/arastirma/pilot-ornekleri/temiz.pdf \
+    --sablon docs/arastirma/pilot-ornekleri/temiz.pdf --gruplama doğrulanmış \
+    --motor ollama --model qwen2.5vl:3b --cikti cikti_tek
+```
+
+`--cikti` verildiğinde dört dosya yazılır:
+- `katman_a.csv` (UTF-8 BOM, RFC 4180) ve `katman_a.jsonl`: Alan bazlı uzun tablo (16 standart `#17` sütunu).
+- `katman_b.csv` (UTF-8 BOM): Form bazlı geniş analiz tablosu. Yalnızca `otomatik kabul` alanlarının `son_deger` verisini taşır; inceleme bekleyen ham çıktılar analiz tablosuna yazılmaz.
+- `inceleme_kuyrugu.csv` (UTF-8 BOM): `#18` dört aşamalı öncelik sırasıyla (`1` sayfa/form, `2` ölçek, `3` kısa alan, `4` açık uçlu) sıralanmış inceleme listesi.
