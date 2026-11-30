@@ -189,24 +189,27 @@ class AdayOkuyucu:
                 ).copy()
         self.sh, self.sw = self.sablon_gors[1].shape
 
-        # ORB yedeği için maskelenmiş öznitelikler (doldurulan tüm alanları dışla)
+        # ORB yedeği için maskelenmiş öznitelikler (yalnızca gerektiğinde tembel hesaplanır)
         cv2.setRNGSeed(0)
         self.orb_sablon = cv2.ORB_create(6000)
         self.orb_girdi = cv2.ORB_create(12000)
         self.eslestirici = cv2.BFMatcher(cv2.NORM_HAMMING)
+        self.orb_veri: dict[int, tuple] | None = None
+
+    def _orb_hazirla(self) -> None:
         self.orb_veri = {}
         for tip, sgri in self.sablon_gors.items():
             maske = np.full(sgri.shape, 255, np.uint8)
-            for ua in geometri["ust_alanlar"]:
+            for ua in self.geometri["ust_alanlar"]:
                 if ua["sayfa"] == tip:
                     x0, y0, x1, y1 = self._mm_kutu_px(ua)
                     maske[y0:y1, x0:x1] = 0
-            for sr in geometri["olcek_satirlari"]:
+            for sr in self.geometri["olcek_satirlari"]:
                 if sr["sayfa"] == tip:
                     for k in sr["kutular"]:
                         x0, y0, x1, y1 = self._mm_kutu_px(k, pay_mm=-1.0)
                         maske[max(0, y0):min(self.sh, y1), max(0, x0):min(self.sw, x1)] = 0
-            for aa in geometri["acik_uclu_alanlar"]:
+            for aa in self.geometri["acik_uclu_alanlar"]:
                 if aa["sayfa"] == tip:
                     x0, y0, x1, y1 = self._mm_kutu_px(aa)
                     maske[y0:y1, x0:x1] = 0
@@ -268,21 +271,31 @@ class AdayOkuyucu:
 
     def _optik_kod_coz(self, duz_gri: np.ndarray) -> tuple[int | None, list[int]]:
         ok_cfg = self.geometri["optik_kod"]
+        pay_mm = min(0.8, round(ok_cfg["boyut_mm"] * 0.2, 2))
         bitler = []
         for i in range(ok_cfg["bit_sayisi"]):
             bx = ok_cfg["x0_mm"] + i * ok_cfg["adim_mm"]
             k = {"x_mm": bx, "y_mm": ok_cfg["y0_mm"], "w_mm": ok_cfg["boyut_mm"], "h_mm": ok_cfg["boyut_mm"]}
-            x0, y0, x1, y1 = self._mm_kutu_px(k, pay_mm=0.8)
+            x0, y0, x1, y1 = self._mm_kutu_px(k, pay_mm=pay_mm)
             ort = float(duz_gri[y0:y1, x0:x1].mean())
             bitler.append(1 if ort < 130 else 0)
-        # 12-bit yapı: [1, 1] + 5-bit sablon_kodu + 3-bit sayfa_no + parite + [0]
-        if bitler[:2] != ok_cfg["baslangic_bitler"] or bitler[-1:] != ok_cfg["bitis_bitler"]:
+
+        bas_len = len(ok_cfg["baslangic_bitler"])
+        bit_len = len(ok_cfg["bitis_bitler"])
+        s_bit = int(ok_cfg["sablon_kodu_bit_sayisi"])
+        p_bit = int(ok_cfg["sayfa_bit_sayisi"])
+        if len(bitler) != bas_len + s_bit + p_bit + 1 + bit_len:
             return None, bitler
-        veri = bitler[2:10]
-        if sum(veri) % 2 != bitler[10]:
+        if bitler[:bas_len] != ok_cfg["baslangic_bitler"] or bitler[-bit_len:] != ok_cfg["bitis_bitler"]:
             return None, bitler
-        sablon_kodu = sum(b << (4 - idx) for idx, b in enumerate(veri[:5]))
-        sayfa_no = sum(b << (2 - idx) for idx, b in enumerate(veri[5:8]))
+
+        veri = bitler[bas_len:bas_len + s_bit + p_bit]
+        parite_bit = bitler[bas_len + s_bit + p_bit]
+        if sum(veri) % 2 != parite_bit:
+            return None, bitler
+
+        sablon_kodu = sum(b << (s_bit - 1 - idx) for idx, b in enumerate(veri[:s_bit]))
+        sayfa_no = sum(b << (p_bit - 1 - idx) for idx, b in enumerate(veri[s_bit:]))
         if sablon_kodu != self.geometri["sablon_kodu"]:
             return None, bitler
         beklenen = ok_cfg["sayfalar"].get(str(sayfa_no))
@@ -291,6 +304,9 @@ class AdayOkuyucu:
         return None, bitler
 
     def _orb_yedek_hizala(self, gri: np.ndarray) -> dict:
+        if self.orb_veri is None:
+            self._orb_hazirla()
+        assert self.orb_veri is not None
         en_uzun = 2600
         olcek = min(1.0, en_uzun / max(gri.shape))
         kucuk = cv2.resize(gri, None, fx=olcek, fy=olcek, interpolation=cv2.INTER_AREA) if olcek < 1 else gri
@@ -384,7 +400,7 @@ class AdayOkuyucu:
                 continue
             oranlar = []
             for k in sr["kutular"]:
-                pay = ADAY_KUTU_IC_PAY_MM if sablon_fark_kullan else -0.3
+                pay = min(ADAY_KUTU_IC_PAY_MM, round(k["w_mm"] * 0.14, 3)) if sablon_fark_kullan else -0.3
                 x0, y0, x1, y1 = self._mm_kutu_px(k, pay_mm=pay)
                 bolge = fark[y0:y1, x0:x1]
                 oranlar.append(round(float((bolge > ADAY_FARK_ESIK).mean()), 4))
@@ -862,9 +878,100 @@ def karsilastirma_calistir(cikti_json: Path, onizleme_dir: Path) -> dict:
             rapor["profiller"][p_ad] = p_sonuc
 
         rapor["deney7_dinamik_dayaniklilik"] = _deney7_dinamik_dayaniklilik(aday_dir, tt, tmp_dir, pilot_a)
+        rapor["deney8_yuksek_olcek"] = _deney8_yuksek_olcek(aday_dir, tt, tmp_dir, pilot_a, onizleme_dir)
 
     cikti_json.write_text(json.dumps(rapor, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return rapor
+
+
+def _sinir_tasimi_say(geometri: dict) -> int:
+    """Üst alanlar, ölçek satırları ve açık uçlu kutular için [16..194] x [20..276] mm taşma sayısını döndür."""
+    tasim = 0
+    for ua in geometri["ust_alanlar"]:
+        if ua["x_mm"] < 16.0 or ua["x_mm"] + ua["w_mm"] > 194.0 or ua["y_mm"] < 20.0 or ua["y_mm"] + ua["h_mm"] > 276.0:
+            tasim += 1
+    for sr in geometri["olcek_satirlari"]:
+        if sr["satir_y0_mm"] < 20.0 or sr["satir_y0_mm"] + sr["satir_h_mm"] > 276.0:
+            tasim += 1
+        for k in sr["kutular"]:
+            if k["x_mm"] < 104.0 or k["x_mm"] + k["w_mm"] > 194.0 or k["y_mm"] < 20.0 or k["y_mm"] + k["h_mm"] > 276.0:
+                tasim += 1
+    for aa in geometri["acik_uclu_alanlar"]:
+        if aa["x_mm"] < 16.0 or aa["x_mm"] + aa["w_mm"] > 194.0 or aa["y_mm"] < 20.0 or aa["y_mm"] + aa["h_mm"] > 276.0:
+            tasim += 1
+    return tasim
+
+
+def _sayfa_png_kaydet(pdf_yol: Path, sayfa_1indeks: int, hedef_png: Path, dpi: int = 160) -> None:
+    hedef_png.parent.mkdir(parents=True, exist_ok=True)
+    with pymupdf.open(pdf_yol) as doc:
+        pix = doc[sayfa_1indeks - 1].get_pixmap(dpi=dpi, colorspace=pymupdf.csRGB, alpha=False)
+        pix.save(str(hedef_png))
+
+
+def _dinamik_test_kos(tanim: dict, referans: dict, tt, calisma_dir: Path, etiket: str) -> tuple[dict, dict, Path, Path]:
+    """Tanımdan PDF + geometri üret, sentetik doldur, 200 dpi taramadan geçir ve doğrula."""
+    bos_pdf = calisma_dir / f"{etiket}-bos.pdf"
+    geo_yol = calisma_dir / f"{etiket}-geometri.json"
+    geo = sablon_uret(tanim, bos_pdf, geo_yol)
+
+    sentetik_pdf = calisma_dir / f"{etiket}-sentetik.pdf"
+    doc = pymupdf.open(bos_pdf)
+    formu_sentetik_doldur(doc, geo, referans)
+    doc.subset_fonts()
+    doc.save(sentetik_pdf, garbage=4, deflate=True)
+    doc.close()
+
+    tarama_pdf = calisma_dir / f"{etiket}-tarama-200dpi.pdf"
+    with pymupdf.open(sentetik_pdf) as src:
+        tt.ornek_uret(src, tarama_pdf, 200, 1.25, (2.0, 3.0), 60)
+
+    ok_obj = AdayOkuyucu(bos_pdf, geo)
+    gors = okuyucu.pdf_sayfalari(str(tarama_pdf))
+    hiz = [ok_obj.hizala_sayfa(g) for g in gors]
+
+    okunan_olcek: dict[str, dict] = {}
+    kirpilan_alanlar: list[str] = []
+    for r in hiz:
+        if r["basarili"]:
+            for item in ok_obj.olcek_oku(r["goruntu"], r["tip"], sablon_fark_kullan=True):
+                okunan_olcek[item["alan_kodu"]] = item
+            for kirp in ok_obj.alan_kirp(r["goruntu"], r["tip"]):
+                kirpilan_alanlar.append(kirp["alan_kodu"])
+
+    dogru_olcek = 0
+    for sr in geo["olcek_satirlari"]:
+        kod = sr["alan_kodu"]
+        ref = referans[kod]
+        ok = okunan_olcek.get(kod)
+        if ok and ok["durum"] == ref["durum"] and ok["deger"] == ref["deger"]:
+            dogru_olcek += 1
+
+    beklenen_el_yazisi = len(geo["ust_alanlar"]) + len(geo["acik_uclu_alanlar"])
+    olcek_sayisi = len(geo["olcek_satirlari"])
+    ozet = {
+        "sablon_surumu": geo["sablon_surumu"],
+        "sablon_kodu": geo["sablon_kodu"],
+        "toplam_sayfa": geo["toplam_sayfa"],
+        "olcek_secenek_sayisi": geo["olcek_secenek_sayisi"],
+        "olcek_kutu_boyut_mm": geo["olcek_kutu_boyut_mm"],
+        "olcek_sayfa_dagilimi": {
+            str(s_no): sum(1 for sr in geo["olcek_satirlari"] if sr["sayfa"] == s_no)
+            for s_no in range(1, geo["toplam_sayfa"] + 1)
+        },
+        "acik_uclu_sayfa_dagilimi": {
+            str(s_no): sum(1 for aa in geo["acik_uclu_alanlar"] if aa["sayfa"] == s_no)
+            for s_no in range(1, geo["toplam_sayfa"] + 1)
+        },
+        "sinir_tasimi": _sinir_tasimi_say(geo),
+        "tarama_profili": "200dpi",
+        "ortalama_sure_ms": round(sum(r["sure_ms"] for r in hiz) / max(1, len(hiz)), 2),
+        "hizalanan_sayfa": f"{sum(r['basarili'] for r in hiz)}/{geo['toplam_sayfa']}",
+        "sayfa_tipleri": [r["tip"] for r in hiz],
+        "dogru_olcek_okuma": f"{dogru_olcek}/{olcek_sayisi}",
+        "kirpilan_el_yazisi_alani": f"{len(kirpilan_alanlar)}/{beklenen_el_yazisi}",
+    }
+    return ozet, geo, sentetik_pdf, ok_obj
 
 
 def _deney7_dinamik_dayaniklilik(aday_dir: Path, tt, tmp_dir: Path, pilot_a: dict) -> dict:
@@ -893,83 +1000,123 @@ def _deney7_dinamik_dayaniklilik(aday_dir: Path, tt, tmp_dir: Path, pilot_a: dic
         {"alan_kodu": "ACIK_07", "metin": "Tez veya proje danışmanlığı sürecine dair ek görüşünüz nedir?"},
     ])
 
-    v2_bos = tmp_dir / "aday-v2-bos.pdf"
-    v2_geo_yol = tmp_dir / "aday-v2-geometri.json"
-    v2_geo = sablon_uret(tanim_v2, v2_bos, v2_geo_yol)
-
-    # Sınır taşması kontrolü (tüm alanlar [20.0, 276.0] mm güvenli bandında olmalı)
-    sinir_tasimi = 0
-    for ua in v2_geo["ust_alanlar"]:
-        if ua["y_mm"] < 20.0 or ua["y_mm"] + ua["h_mm"] > 276.0:
-            sinir_tasimi += 1
-    for sr in v2_geo["olcek_satirlari"]:
-        if sr["satir_y0_mm"] < 20.0 or sr["satir_y0_mm"] + sr["satir_h_mm"] > 276.0:
-            sinir_tasimi += 1
-    for aa in v2_geo["acik_uclu_alanlar"]:
-        if aa["y_mm"] < 20.0 or aa["y_mm"] + aa["h_mm"] > 276.0:
-            sinir_tasimi += 1
-
-    # 32 ölçek + 4 üst + 7 açık uçlu sentetik yanıt üret
     ref_v2 = json.loads(json.dumps(pilot_a))
     for q_no in range(27, 33):
         ref_v2[f"OLCEK_{q_no:02d}"] = {"durum": "tek seçim", "deger": str(((q_no - 1) % 5) + 1)}
     ref_v2["ACIK_06"] = {"durum": "okunabilir", "deger": "GPU erişimi artırılabilir."}
     ref_v2["ACIK_07"] = {"durum": "okunabilir", "deger": "Haftalık toplantılar faydalı."}
 
-    v2_sentetik = tmp_dir / "aday-v2-sentetik.pdf"
-    v2_doc = pymupdf.open(v2_bos)
-    formu_sentetik_doldur(v2_doc, v2_geo, ref_v2)
-    v2_doc.subset_fonts()
-    v2_doc.save(v2_sentetik, garbage=4, deflate=True)
-    v2_doc.close()
-
-    v2_tarama = tmp_dir / "aday-v2-tarama-200dpi.pdf"
-    with pymupdf.open(v2_sentetik) as src:
-        tt.ornek_uret(src, v2_tarama, 200, 1.25, (2.0, 3.0), 60)
-
-    v2_okuyucu = AdayOkuyucu(v2_bos, v2_geo)
-    v2_gors = okuyucu.pdf_sayfalari(str(v2_tarama))
-    v2_hiz = [v2_okuyucu.hizala_sayfa(g) for g in v2_gors]
-
-    okunan_olcek: dict[str, dict] = {}
-    kirpilan_alanlar: list[str] = []
-    for r in v2_hiz:
-        if r["basarili"]:
-            for item in v2_okuyucu.olcek_oku(r["goruntu"], r["tip"], sablon_fark_kullan=True):
-                okunan_olcek[item["alan_kodu"]] = item
-            for kirp in v2_okuyucu.alan_kirp(r["goruntu"], r["tip"]):
-                kirpilan_alanlar.append(kirp["alan_kodu"])
-
-    dogru_olcek = 0
-    for q_no in range(1, 33):
-        kod = f"OLCEK_{q_no:02d}"
-        ref = ref_v2[kod]
-        ok = okunan_olcek.get(kod)
-        if ok and ok["durum"] == ref["durum"] and ok["deger"] == ref["deger"]:
-            dogru_olcek += 1
-
-    uzun_soru_yuk = next(
-        s["satir_h_mm"] for s in v2_geo["olcek_satirlari"] if s["alan_kodu"] == "OLCEK_27"
+    ozet, geo, _, _ = _dinamik_test_kos(tanim_v2, ref_v2, tt, tmp_dir, "aday-v2")
+    ozet["uzun_soru_satir_yuk_mm"] = next(
+        s["satir_h_mm"] for s in geo["olcek_satirlari"] if s["alan_kodu"] == "OLCEK_27"
     )
+    return ozet
+
+
+def _deney8_yuksek_olcek(aday_dir: Path, tt, tmp_dir: Path, pilot_a: dict, onizleme_dir: Path) -> dict:
+    """Deney 8: 130 soruluk (9+ sayfa, 3 basamaklı numaralar) ve 7 seçenek / 30 üst alanlı stres testleri."""
+    temel = json.loads((aday_dir / "aday-form-tanim.json").read_text(encoding="utf-8"))
+
+    # --- 8a: 130 ölçek sorusu + 6 üst alan + 10 açık uçlu soru ---
+    tanim_130 = json.loads(json.dumps(temel))
+    tanim_130["sablon_surumu"] = "aday-v3-130soru"
+    tanim_130["sablon_kodu"] = 37
+    tanim_130["ust_alanlar"].extend([
+        {"alan_kodu": "UST_DONEM", "etiket": "Dönem"},
+        {"alan_kodu": "UST_KAMPUS", "etiket": "Yerleşke"},
+    ])
+    for i in range(27, 131):
+        if i % 25 == 0:
+            metin = (
+                "Enstitü bünyesinde verilen danışmanlık, laboratuvar altyapısı, burs ve araştırma "
+                "olanaklarının çok satırlı soru sarma ve dinamik yükseklik akışı altındaki tutarlılığı "
+                f"beklentileri karşılamaktadır (madde {i})."
+            )
+        elif i == 112:
+            metin = "Birinci satır kısa başlık.\nİkinci satırda açık uçlu ek değerlendirme ölçütü yer almaktadır."
+        else:
+            metin = f"Ölçek maddesi {i}: dönem içi eğitim ve rehberlik süreçlerinden memnunum."
+        tanim_130["olcek_sorulari"].append({"alan_kodu": f"OLCEK_{i:03d}", "metin": metin})
+
+    for i in range(6, 11):
+        tanim_130["acik_uclu_sorular"].append({
+            "alan_kodu": f"ACIK_{i:02d}",
+            "metin": f"Ek görüş ve öneri alanı {i}: değerlendirmenizi yazınız.",
+        })
+
+    ref_130 = json.loads(json.dumps(pilot_a))
+    ref_130["UST_DONEM"] = {"durum": "okunabilir", "deger": "2026-2027 Güz"}
+    ref_130["UST_KAMPUS"] = {"durum": "okunabilir", "deger": "Ayazağa"}
+    for i in range(27, 131):
+        kod = f"OLCEK_{i:03d}"
+        if i in (60, 120):
+            ref_130[kod] = {"durum": "boş", "deger": None}
+        elif i == 105:
+            ref_130[kod] = {"durum": "çoklu", "deger": "2;4"}
+        else:
+            ref_130[kod] = {"durum": "tek seçim", "deger": str(((i - 1) % 5) + 1)}
+    for i in range(6, 11):
+        ref_130[f"ACIK_{i:02d}"] = {"durum": "okunabilir", "deger": f"Sentetik açık yanıt {i}."}
+
+    ozet_130, geo_130, sentetik_130, ok_130 = _dinamik_test_kos(tanim_130, ref_130, tt, tmp_dir, "aday-v3-130")
+
+    # Son ölçek sayfasının (100.+ soru numaralı) PNG önizlemesini ve son sayfa 180° ters tarama kontrolünü al
+    son_olcek_sayfa = geo_130["olcek_satirlari"][-1]["sayfa"]
+    _sayfa_png_kaydet(sentetik_130, son_olcek_sayfa, onizleme_dir / "aday-130soru-son-sayfa.png")
+
+    son_sayfa_no = geo_130["toplam_sayfa"]
+    ters_tek_pdf = tmp_dir / "aday-v3-son-180.pdf"
+    ters_tarama_pdf = tmp_dir / "aday-v3-son-180-tarama.pdf"
+    with pymupdf.open(sentetik_130) as src, pymupdf.open() as dst:
+        s = src[son_sayfa_no - 1]
+        pix = s.get_pixmap(dpi=200, colorspace=pymupdf.csRGB, alpha=False)
+        arr = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width, 3)
+        rot = cv2.rotate(arr, cv2.ROTATE_180)
+        ok, buf = cv2.imencode(".png", cv2.cvtColor(rot, cv2.COLOR_RGB2BGR))
+        if not ok:
+            raise RuntimeError("PNG kodlanamadı")
+        p = dst.new_page(width=s.rect.width, height=s.rect.height)
+        p.insert_image(p.rect, stream=buf.tobytes())
+        dst.save(ters_tek_pdf, garbage=4, deflate=True)
+    with pymupdf.open(ters_tek_pdf) as src:
+        tt.ornek_uret(src, ters_tarama_pdf, 200, 1.25, (2.0, 3.0), 60)
+    son_gri = okuyucu.pdf_sayfalari(str(ters_tarama_pdf))[0]
+    son_hiz = ok_130.hizala_sayfa(son_gri, orb_yedek_kullan=False)
+    ozet_130["son_sayfa_180_dogru"] = bool(
+        son_hiz["basarili"] and son_hiz["tip"] == son_sayfa_no and son_hiz.get("dondurme_180") is True
+    )
+    ozet_130["uc_basamakli_ornek_sayfa"] = son_olcek_sayfa
+
+    # --- 8b: 7 seçenekli ölçek + 30 üst alan (çok sayfalı üst alan testi) ---
+    tanim_7 = json.loads(json.dumps(temel))
+    tanim_7["sablon_surumu"] = "aday-v4-7secenek"
+    tanim_7["sablon_kodu"] = 63
+    tanim_7["ust_alanlar"] = [
+        {"alan_kodu": f"UST_EK_{i:02d}", "etiket": f"Bilgi Alanı {i:02d}"}
+        for i in range(1, 31)
+    ]
+    tanim_7["olcek_secenekleri"] = [
+        "Hiç", "Çok Az", "Az", "Orta", "Oldukça", "Çok", "Tamamen"
+    ]
+    tanim_7["olcek_sorulari"] = tanim_7["olcek_sorulari"][:20]
+    tanim_7["acik_uclu_sorular"] = tanim_7["acik_uclu_sorular"][:3]
+
+    ref_7 = {}
+    for i in range(1, 31):
+        ref_7[f"UST_EK_{i:02d}"] = {"durum": "okunabilir", "deger": f"Değer {i:02d}"}
+    for i, sr in enumerate(tanim_7["olcek_sorulari"], start=1):
+        ref_7[sr["alan_kodu"]] = {"durum": "tek seçim", "deger": str(((i - 1) % 7) + 1)}
+    for i, aa in enumerate(tanim_7["acik_uclu_sorular"], start=1):
+        ref_7[aa["alan_kodu"]] = {"durum": "okunabilir", "deger": f"Açık yanıt {i}."}
+
+    ozet_7, geo_7, sentetik_7, _ = _dinamik_test_kos(tanim_7, ref_7, tt, tmp_dir, "aday-v4-7sec")
+    ozet_7["ust_alan_sayfa_sayisi"] = len({u["sayfa"] for u in geo_7["ust_alanlar"]})
+    ilk_olcek_sayfa_7 = geo_7["olcek_satirlari"][0]["sayfa"]
+    _sayfa_png_kaydet(sentetik_7, ilk_olcek_sayfa_7, onizleme_dir / "aday-7secenek-ornek.png")
+
     return {
-        "sablon_surumu": v2_geo["sablon_surumu"],
-        "sablon_kodu": v2_geo["sablon_kodu"],
-        "toplam_sayfa": v2_geo["toplam_sayfa"],
-        "olcek_sayfa_dagilimi": {
-            str(s_no): sum(1 for sr in v2_geo["olcek_satirlari"] if sr["sayfa"] == s_no)
-            for s_no in range(1, v2_geo["toplam_sayfa"] + 1)
-        },
-        "acik_uclu_sayfa_dagilimi": {
-            str(s_no): sum(1 for aa in v2_geo["acik_uclu_alanlar"] if aa["sayfa"] == s_no)
-            for s_no in range(1, v2_geo["toplam_sayfa"] + 1)
-        },
-        "uzun_soru_satir_yuk_mm": uzun_soru_yuk,
-        "sinir_tasimi": sinir_tasimi,
-        "tarama_profili": "200dpi",
-        "hizalanan_sayfa": f"{sum(r['basarili'] for r in v2_hiz)}/{v2_geo['toplam_sayfa']}",
-        "sayfa_tipleri": [r["tip"] for r in v2_hiz],
-        "dogru_olcek_okuma": f"{dogru_olcek}/32",
-        "kirpilan_el_yazisi_alani": f"{len(kirpilan_alanlar)}/11",
+        "yuksek_soru_sayisi_130": ozet_130,
+        "yedi_secenek_ve_cok_sayfali_ust": ozet_7,
     }
 
 

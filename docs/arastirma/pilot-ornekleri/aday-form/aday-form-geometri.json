@@ -3,6 +3,8 @@
   "sablon_kodu": 1,
   "tanim_ozeti": "99048874d8cc",
   "toplam_sayfa": 2,
+  "olcek_secenek_sayisi": 5,
+  "olcek_kutu_boyut_mm": 5.0,
   "sayfa_boyutu_mm": {
     "w": 210.0,
     "h": 297.0
@@ -37,11 +39,11 @@
     ]
   },
   "optik_kod": {
-    "x0_mm": 120.0,
-    "y0_mm": 10.0,
-    "boyut_mm": 4.0,
-    "adim_mm": 5.5,
-    "bit_sayisi": 12,
+    "x0_mm": 118.0,
+    "y0_mm": 10.4,
+    "boyut_mm": 3.2,
+    "adim_mm": 4.2,
+    "bit_sayisi": 16,
     "baslangic_bitler": [
       1,
       1
@@ -49,8 +51,10 @@
     "bitis_bitler": [
       0
     ],
-    "sablon_kodu_bit_sayisi": 5,
-    "sayfa_bit_sayisi": 3,
+    "sablon_kodu_bit_sayisi": 6,
+    "sayfa_bit_sayisi": 6,
+    "max_sablon_kodu": 63,
+    "max_sayfa": 63,
     "sayfalar": {
       "1": [
         1,
@@ -59,7 +63,11 @@
         0,
         0,
         0,
+        0,
         1,
+        0,
+        0,
+        0,
         0,
         0,
         1,
@@ -73,7 +81,11 @@
         0,
         0,
         0,
+        0,
         1,
+        0,
+        0,
+        0,
         0,
         1,
         0,
