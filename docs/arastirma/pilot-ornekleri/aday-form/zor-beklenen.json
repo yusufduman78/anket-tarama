@@ -1,0 +1,186 @@
+{
+  "referans": {
+    "UST_BOLUM": {
+      "durum": "okunabilir",
+      "deger": "Bilişim"
+    },
+    "UST_PROGRAM": {
+      "durum": "okunabilir",
+      "deger": "Yüksek Lisans"
+    },
+    "UST_UYRUK": {
+      "durum": "okunabilir",
+      "deger": "Türkiye"
+    },
+    "UST_CINSIYET": {
+      "durum": "okunabilir",
+      "deger": "Belirtmek istemiyorum"
+    },
+    "OLCEK_01": {
+      "durum": "tek seçim",
+      "deger": "1"
+    },
+    "OLCEK_02": {
+      "durum": "çoklu",
+      "deger": "2;4"
+    },
+    "OLCEK_03": {
+      "durum": "boş",
+      "deger": null
+    },
+    "OLCEK_04": {
+      "durum": "boş",
+      "deger": null
+    },
+    "OLCEK_05": {
+      "durum": "tek seçim",
+      "deger": "3"
+    },
+    "OLCEK_06": {
+      "durum": "tek seçim",
+      "deger": "5"
+    },
+    "OLCEK_07": {
+      "durum": "boş",
+      "deger": null
+    },
+    "OLCEK_08": {
+      "durum": "tek seçim",
+      "deger": "3"
+    },
+    "OLCEK_09": {
+      "durum": "boş",
+      "deger": null
+    },
+    "OLCEK_10": {
+      "durum": "tek seçim",
+      "deger": "3"
+    },
+    "OLCEK_11": {
+      "durum": "boş",
+      "deger": null
+    },
+    "OLCEK_12": {
+      "durum": "tek seçim",
+      "deger": "2"
+    },
+    "OLCEK_13": {
+      "durum": "boş",
+      "deger": null
+    },
+    "OLCEK_14": {
+      "durum": "boş",
+      "deger": null
+    },
+    "OLCEK_15": {
+      "durum": "tek seçim",
+      "deger": "3"
+    },
+    "OLCEK_16": {
+      "durum": "tek seçim",
+      "deger": "4"
+    },
+    "OLCEK_17": {
+      "durum": "tek seçim",
+      "deger": "2"
+    },
+    "OLCEK_18": {
+      "durum": "tek seçim",
+      "deger": "3"
+    },
+    "OLCEK_19": {
+      "durum": "boş",
+      "deger": null
+    },
+    "OLCEK_20": {
+      "durum": "tek seçim",
+      "deger": "3"
+    },
+    "OLCEK_21": {
+      "durum": "tek seçim",
+      "deger": "1"
+    },
+    "OLCEK_22": {
+      "durum": "boş",
+      "deger": null
+    },
+    "OLCEK_23": {
+      "durum": "boş",
+      "deger": null
+    },
+    "OLCEK_24": {
+      "durum": "boş",
+      "deger": null
+    },
+    "OLCEK_25": {
+      "durum": "boş",
+      "deger": null
+    },
+    "OLCEK_26": {
+      "durum": "tek seçim",
+      "deger": "5"
+    },
+    "ACIK_01": {
+      "durum": "okunabilir",
+      "deger": "Veri Görselleştirme"
+    },
+    "ACIK_02": {
+      "durum": "okunabilir",
+      "deger": "Uygulamalı Veri Bilimi"
+    },
+    "ACIK_03": {
+      "durum": "okunabilir",
+      "deger": "Ders çeşitliliği"
+    },
+    "ACIK_04": {
+      "durum": "okunabilir",
+      "deger": "Ders saatlerinin çakışması"
+    },
+    "ACIK_05": {
+      "durum": "okunabilir",
+      "deger": "Daha fazla proje desteği"
+    }
+  },
+  "zorluklar": {
+    "OLCEK_05": {
+      "tur": "ince_tik",
+      "aciklama": "kısa soru / dar Fikrim yok sütunu"
+    },
+    "OLCEK_06": {
+      "tur": "ince_tik",
+      "aciklama": "4 satırlık uzun soru / geniş sütun"
+    },
+    "OLCEK_18": {
+      "tur": "ince_tik",
+      "aciklama": "kısa soru / dar Fikrim yok sütunu"
+    },
+    "OLCEK_21": {
+      "tur": "ince_tik",
+      "aciklama": "3 satırlık uzun soru / sol sütun"
+    },
+    "OLCEK_08": {
+      "tur": "kayik_carpi",
+      "dx_mm": 3.5,
+      "dy_mm": 0.0,
+      "aciklama": "dar sütundan sağa (+3.5 mm) kayma"
+    },
+    "OLCEK_10": {
+      "tur": "kayik_carpi",
+      "dx_mm": -3.5,
+      "dy_mm": 0.0,
+      "aciklama": "dar sütundan sola (-3.5 mm) kayma"
+    },
+    "OLCEK_12": {
+      "tur": "kayik_carpi",
+      "dx_mm": 0.0,
+      "dy_mm": 2.4,
+      "aciklama": "satır içinde aşağı (+2.4 mm) kayma"
+    },
+    "OLCEK_20": {
+      "tur": "kayik_carpi",
+      "dx_mm": 3.5,
+      "dy_mm": 0.0,
+      "aciklama": "dar sütundan sağa (+3.5 mm) kayma"
+    }
+  }
+}
