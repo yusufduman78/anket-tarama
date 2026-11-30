@@ -441,6 +441,35 @@ def sutun_siniri_olcumu(klasor: str, beklenen: dict, sablon, gecici: str) -> dic
                               "inceleme": "-"}}
 
 
+def kalem_izi_olcumu(klasor: str, beklenen: dict, sablon, gecici: str) -> dict:
+    """Hücre ortasındaki ince yatay kalem izi tablo çizgisi sayılıp silinmemeli (PR #48 incelemesi, P1).
+
+    temiz.pdf 1. sayfasında boş OLCEK_03'ün 1. şıkkına y=637'de gri 100, 3 piksel kalınlıkta üç kısa
+    yatay parça çizilir (x 460–484, 491–516, 523–548). Noktalı çizgi yolu bu parçaları birleştirip
+    çizgi sayabilir; doluluk hesabı yalnız bulunan tablo kenarlarının yakınındaki çizgileri çıkardığı
+    için iz işaret olarak kalmalı. Hizalamasız ve hizalamalı okumada OLCEK_03 "boş" otomatik kabul
+    edilmemeli."""
+    sayfalar = okuyucu.pdf_sayfalari(os.path.join(klasor, "temiz.pdf"))
+    sayfa1 = sayfalar[0].copy()
+    for x0, x1 in ((460, 484), (491, 516), (523, 548)):
+        cv2.line(sayfa1, (x0, 637), (x1, 637), 100, 3)
+    yollar = [os.path.join(gecici, "kalem-izi-1.png"), os.path.join(gecici, "kalem-izi-2.png")]
+    cv2.imwrite(yollar[0], sayfa1)
+    cv2.imwrite(yollar[1], sayfalar[1])
+    kontroller = []
+    for ad, hizalayici in (("hizalamasız", None), ("hizalamalı", hizalama.Hizalayici(sablon))):
+        c = okuyucu.oku(yollar, sablon, "doğrulanmış", hizalayici)
+        alan = next((a for a in c.get("alanlar", []) if a["alan_kodu"] == "OLCEK_03"), {})
+        bos_kabul = alan.get("inceleme_karari") == KABUL and alan.get("durum") == "boş"
+        kontroller.append((f"{ad}: OLCEK_03 1. şıktaki kısa yatay kalem izi boş sayılmadı",
+                           bool(alan) and not bos_kabul,
+                           f"{alan.get('durum')} {alan.get('deger')}, {alan.get('inceleme_karari')}, "
+                           f"doluluk {alan.get('doluluk')}"))
+    return {"girdi": "hücre içindeki ince yatay kalem izi", "cikti": {"notlar": []},
+            "degerlendirme": {"kontroller": kontroller, "otomatik_kabul": "-", "otomatik_kabul_hatasi": 0,
+                              "inceleme": "-"}}
+
+
 GERCEK_TARAMA = "tarama-2026-11-30"  # #35: fiziksel baskının toplu tarayıcı taramaları (kurgu yanıtlar)
 
 
@@ -560,6 +589,7 @@ def main(argv=None) -> int:
     sonuclar.append(varsayilan)
     with tempfile.TemporaryDirectory(prefix="anket-sutun-") as gecici:
         sonuclar.append(sutun_siniri_olcumu(args.klasor, beklenen, sablon, gecici))
+        sonuclar.append(kalem_izi_olcumu(args.klasor, beklenen, sablon, gecici))
 
     if not args.fotografsiz:
         hizalayici = hizalama.Hizalayici(sablon)

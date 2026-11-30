@@ -517,14 +517,29 @@ def hizala(bulunan: list[int], sablon: list[int], sablon_bas: int = 0, sablon_so
 
 # --------------------------------------------------------------------------- işaret
 
-def tablo_cizgileri(gri: np.ndarray) -> np.ndarray:
+KENAR_BANDI = 12  # doluluktan çıkarılan çizgi pikselleri, bulunan tablo kenarına en çok bu kadar uzak (piksel)
+
+
+def tablo_cizgileri(gri: np.ndarray, yapi: SayfaYapisi | None = None) -> np.ndarray:
     """Sayfadaki yatay ve dikey tablo çizgisi pikselleri (2 piksel genişletilmiş).
 
     Hücre doluluğu ölçülürken bu pikseller sayılmaz. Kâğıt kıvrımı veya küçük hizalama
     hatasıyla hücre içine giren çizgi parçası böylece işaret sayılmaz.
+    yapi verilirse yalnız bulunan satır ayırıcılarına ve sütun sınırlarına KENAR_BANDI içinde
+    kalan çizgiler çıkarılır. Hücrenin ortasındaki uzun, ince bir kalem izi (kısa yatay
+    çizgiler, alt çizgi) çizgi maskesine girse de işaret olarak sayılmaya devam eder (PR #48).
     """
     cizgi = (_cizgi_maskesi(gri, "yatay") | _cizgi_maskesi(gri, "dikey")).astype(np.uint8)
-    return cv2.dilate(cizgi, np.ones((5, 5), np.uint8)) > 0
+    cizgi = cv2.dilate(cizgi, np.ones((5, 5), np.uint8)) > 0
+    if yapi is None:
+        return cizgi
+    bant = np.zeros_like(cizgi)
+    h, w = cizgi.shape
+    for y in {v for satir in yapi.satirlar for v in satir}:
+        bant[max(0, y - KENAR_BANDI):min(h, y + KENAR_BANDI + 1), :] = True
+    for x in {v for sutun in yapi.sutunlar for v in sutun}:
+        bant[:, max(0, x - KENAR_BANDI):min(w, x + KENAR_BANDI + 1)] = True
+    return cizgi & bant
 
 
 def doluluk(gri: np.ndarray, parcalar, sutun: tuple[int, int], cizgi: np.ndarray | None = None) -> float:
@@ -634,7 +649,8 @@ def oku(girdi, sablon: Sablon, sayfa_gruplamasi: str | None = None, hizalayici=N
     hizalama = hizala([s.yukseklik for s in satirlar], sablon.yukseklikler, sablon_bas, sablon_son)
 
     kapsanan = set()
-    cizgiler = [tablo_cizgileri(g) for g in goruntuler]
+    yapi_sayfasi = {s.indeks: s for s in yapilar}
+    cizgiler = [tablo_cizgileri(g, yapi_sayfasi.get(i)) for i, g in enumerate(goruntuler)]
     sapmalar = {s.indeks: round(cizgi_sapmasi(goruntuler[s.indeks], s, sablon.geometri), 2) for s in yapilar}
     sonuc["cizgi_sapmasi"] = [sapmalar[i] for i in sorted(sapmalar)]
     bukuk = {i for i, v in sapmalar.items() if v > BUKULME_ESIK}
