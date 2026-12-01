@@ -436,36 +436,66 @@ def sutun_siniri_olcumu(klasor: str, beklenen: dict, sablon, gecici: str) -> dic
                            and otomatik + sutunsuz <= okuyucu.SORU_SAYISI,
                            f"sutun_siniri_bulunamadi {sutunsuz}/{beklenen_inceleme}, otomatik kabul {otomatik}, "
                            f"hatalı: {hatali or 'yok'}"))
+    # 2. sayfanın ölçek tablosundaki bütün yatay çizgiler silinir; sayfa açık uçlu tablodan yine 2. sayfa
+    # tanınır ama hiç ölçek satırı bulunmaz. Hizalama 1. sayfanın satırlarını 2. sayfanın sorularına
+    # yaymamalı: yanlış otomatik kabul olmamalı, 2. sayfanın soruları otomatik kabul edilmemeli.
+    yollar = []
+    for i, g in enumerate(sayfalar):
+        g = g.copy()
+        if i == 1:
+            yatay = okuyucu._cizgi_maskesi(g, "yatay")
+            y_alt = okuyucu.sayfa_yapisi(1, sayfalar[1], sablon.geometri).satirlar[-1][1] + 5
+            bolge = np.zeros_like(yatay)
+            bolge[:y_alt, sablon.geometri.sol - 5:sablon.geometri.secenek[-1] + 6] = True
+            g[cv2.dilate((yatay & bolge).astype(np.uint8), np.ones((5, 5), np.uint8)) > 0] = 255
+        yollar.append(os.path.join(gecici, f"satirsiz-{i}.png"))
+        cv2.imwrite(yollar[-1], g)
+    c = okuyucu.oku(yollar, sablon, "doğrulanmış")
+    alanlar = c.get("alanlar", [])
+    otomatik, hatali = _okuma_ozeti(c, ref)
+    sayfa2_kabul = [a["alan_kodu"] for a in alanlar if a["inceleme_karari"] == KABUL
+                    and int(a["alan_kodu"][-2:]) > sablon.sayfa1_soru]
+    kontroller.append(("2. sayfada ölçek satırı yok: satırlar başka sayfanın sorularına bağlanmadı",
+                       not hatali and not sayfa2_kabul,
+                       f"otomatik kabul {otomatik}, hatalı: {hatali or 'yok'}, 2. sayfa sorusu kabul: "
+                       f"{sayfa2_kabul or 'yok'}; notlar {c.get('notlar')}"))
     return {"girdi": "seçenek sütunları bulunamayan sayfa", "cikti": {"notlar": []},
             "degerlendirme": {"kontroller": kontroller, "otomatik_kabul": "-", "otomatik_kabul_hatasi": 0,
                               "inceleme": "-"}}
 
 
 def kalem_izi_olcumu(klasor: str, beklenen: dict, sablon, gecici: str) -> dict:
-    """Hücre ortasındaki ince yatay kalem izi tablo çizgisi sayılıp silinmemeli (PR #48 incelemesi, P1).
+    """Hücre içindeki ince yatay kalem izi "boş" otomatik kabul edilmemeli (PR #48 incelemesi).
 
-    temiz.pdf 1. sayfasında boş OLCEK_03'ün 1. şıkkına y=637'de gri 100, 3 piksel kalınlıkta üç kısa
-    yatay parça çizilir (x 460–484, 491–516, 523–548). Noktalı çizgi yolu bu parçaları birleştirip
-    çizgi sayabilir; doluluk hesabı yalnız bulunan tablo kenarlarının yakınındaki çizgileri çıkardığı
-    için iz işaret olarak kalmalı. Hizalamasız ve hizalamalı okumada OLCEK_03 "boş" otomatik kabul
-    edilmemeli."""
+    temiz.pdf 1. sayfasında boş OLCEK_03'ün (satır y 594–674) 1. şıkkına gri 100, 3 piksel kalınlıkta
+    üç kısa yatay parça çizilir (x 460–484, 491–516, 523–548):
+    - y=637, hücre ortası: noktalı çizgi yolu parçaları çizgi sayabilir; doluluk yalnız tablo kenarına
+      yakın çizgileri çıkardığı için iz 1. şık okunmalı.
+    - satırın üst çizgisinden 9, 12 ve 15 piksel içeride: kenar bandı ve hücre payı nedeniyle iz
+      ölçülmeyebilir; basılı çizgiden ayrılamıyorsa satır incelemeye gitmeli, "boş" kabul edilmemeli.
+    Her durum hizalamasız ve hizalamalı okunur."""
     sayfalar = okuyucu.pdf_sayfalari(os.path.join(klasor, "temiz.pdf"))
-    sayfa1 = sayfalar[0].copy()
-    for x0, x1 in ((460, 484), (491, 516), (523, 548)):
-        cv2.line(sayfa1, (x0, 637), (x1, 637), 100, 3)
-    yollar = [os.path.join(gecici, "kalem-izi-1.png"), os.path.join(gecici, "kalem-izi-2.png")]
-    cv2.imwrite(yollar[0], sayfa1)
-    cv2.imwrite(yollar[1], sayfalar[1])
+    yol2 = os.path.join(gecici, "kalem-izi-2.png")
+    cv2.imwrite(yol2, sayfalar[1])
+    hizalayici = hizalama.Hizalayici(sablon)
     kontroller = []
-    for ad, hizalayici in (("hizalamasız", None), ("hizalamalı", hizalama.Hizalayici(sablon))):
-        c = okuyucu.oku(yollar, sablon, "doğrulanmış", hizalayici)
-        alan = next((a for a in c.get("alanlar", []) if a["alan_kodu"] == "OLCEK_03"), {})
-        bos_kabul = alan.get("inceleme_karari") == KABUL and alan.get("durum") == "boş"
-        kontroller.append((f"{ad}: OLCEK_03 1. şıktaki kısa yatay kalem izi boş sayılmadı",
-                           bool(alan) and not bos_kabul,
-                           f"{alan.get('durum')} {alan.get('deger')}, {alan.get('inceleme_karari')}, "
-                           f"doluluk {alan.get('doluluk')}"))
-    return {"girdi": "hücre içindeki ince yatay kalem izi", "cikti": {"notlar": []},
+    for konum, y in (("hücre ortası", 637), ("üst kenardan 9 px", 603), ("üst kenardan 12 px", 606),
+                     ("üst kenardan 15 px", 609)):
+        sayfa1 = sayfalar[0].copy()
+        for x0, x1 in ((460, 484), (491, 516), (523, 548)):
+            cv2.line(sayfa1, (x0, y), (x1, y), 100, 3)
+        yol1 = os.path.join(gecici, f"kalem-izi-{y}-1.png")
+        cv2.imwrite(yol1, sayfa1)
+        for ad, h in (("hizalamasız", None), ("hizalamalı", hizalayici)):
+            c = okuyucu.oku([yol1, yol2], sablon, "doğrulanmış", h)
+            alan = next((a for a in c.get("alanlar", []) if a["alan_kodu"] == "OLCEK_03"), {})
+            bos_kabul = alan.get("inceleme_karari") == KABUL and alan.get("durum") == "boş"
+            yanlis_secenek = alan.get("inceleme_karari") == KABUL and alan.get("deger") not in (None, "1")
+            kontroller.append((f"{konum}, {ad}: OLCEK_03 1. şıktaki kalem izi boş sayılmadı",
+                               bool(alan) and not bos_kabul and not yanlis_secenek,
+                               f"{alan.get('durum')} {alan.get('deger')}, {alan.get('inceleme_karari')}, "
+                               f"doluluk {alan.get('doluluk')}"))
+    return {"girdi": "hücre içindeki ve kenara yakın ince kalem izi", "cikti": {"notlar": []},
             "degerlendirme": {"kontroller": kontroller, "otomatik_kabul": "-", "otomatik_kabul_hatasi": 0,
                               "inceleme": "-"}}
 

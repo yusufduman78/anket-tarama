@@ -33,6 +33,10 @@ NOKTALI_KOYU = 200    # noktalı açık gri çizgi için gri eşik (gerçek bask
 NOKTALI_KARSITLIK = 25  # noktalı yolda pikselin yerel zeminden en az bu kadar koyu olması
 CIZGI_BOSLUK = 5      # çizgi yönünde kapatılan en büyük nokta aralığı (piksel)
 CIZGI_KALINLIK = 7    # bundan kalın bileşen çizgi sayılmaz (piksel)
+# Yatay çizgi, aranan bölge genişliğinin bu oranından fazlasını kaplamalı. Gerçek taramada noktalı
+# çizgilerin seçenek bölgesindeki kapsaması 0.42–0.77; 0.5 sınırda kalıyordu (macOS/OpenCV 5.1'de
+# form-05/06 yerleşimi bozuldu). Çizgi dışı satırlar en çok ~0.3 (yazı, kalınlık süzgecinden sonra).
+CIZGI_KAPSAMA = 0.35
 IS_KOYU = 140         # işaret pikseli için gri eşik
 CIZGI_UZUNLUK = 60    # morfolojik çizgi çekirdeği (piksel)
 HUCRE_PAYI = 8        # hücre kenarından içeri bırakılan pay (piksel)
@@ -42,6 +46,14 @@ ISARET_ESIK = 0.020   # bu oranın üstü işaretli
 # otomatik kabul ediyordu; alt sınır güvenli yönde düşürüldü (fazlası incelemeye gider).
 # İşaret eşiklerinin kendisi #50'de belirlenecek.
 BELIRSIZ_ESIK = 0.0015
+# İz: yerel zeminden IZ_KARSITLIK kadar koyu (gri < IZ_KOYU), IZ_EN_AZ pikselden büyük bileşenler.
+# IS_KOYU'ya göre çok daha duyarlı; yalnız "işaret yok" kararını korumak için kullanılır. Gerçek
+# taramalarda (#60 anahtarı) boş hücrelerde en çok 0.0007, işaretli hücrelerde en az 0.013 ölçüldü.
+# İşaretli sayılmayan bir hücrede iz IZ_ESIK'i aşarsa satır otomatik kabul edilmez (belirsiz_isaret).
+IZ_KARSITLIK = 30
+IZ_KOYU = 220
+IZ_EN_AZ = 6
+IZ_ESIK = 0.004
 HIZALAMA_TOLERANS = 0.20  # satır yüksekliğinde kabul edilen göreli fark
 BUKULME_ESIK = 4.0    # bir tablo çizgisinin sütunlar arasındaki en büyük dikey sapması (piksel);
                       # HUCRE_PAYI'nın yarısı. Üstü, kâğıt kıvrımı gibi düzeltilemeyen bozulma.
@@ -77,7 +89,7 @@ def girdi_goruntuleri(girdi) -> list[np.ndarray]:
     return [gri]
 
 
-def _cizgi_maskesi(gri: np.ndarray, yon: str) -> np.ndarray:
+def _cizgi_maskesi(gri: np.ndarray, yon: str, uzunluk: int = CIZGI_UZUNLUK) -> np.ndarray:
     """Yatay ya da dikey uzun çizgilerin maskesi; iki yolun birleşimi.
 
     1. Düz çizgi: KOYU altındaki pikseller, CIZGI_UZUNLUK'luk açma ile yalnızca uzun çizgiler.
@@ -87,7 +99,7 @@ def _cizgi_maskesi(gri: np.ndarray, yon: str) -> np.ndarray:
        çizgi yönünde CIZGI_BOSLUK'luk kapatma ve aynı açma uygulanır. Kalınlık süzgeci olmadan
        açık eşik ve kapatma yazı satırlarını sahte çizgiye çevirir. Süzgeç yalnız bu yolda: düz
        çizgiye yazı ya da işaret değdiğinde birinci yol çizgiyi yine bulur."""
-    cekirdek = (CIZGI_UZUNLUK, 1) if yon == "yatay" else (1, CIZGI_UZUNLUK)
+    cekirdek = (uzunluk, 1) if yon == "yatay" else (1, uzunluk)
     uzun = cv2.getStructuringElement(cv2.MORPH_RECT, cekirdek)
     duz = cv2.morphologyEx((gri < KOYU).astype(np.uint8) * 255, cv2.MORPH_OPEN, uzun)
     # Yalnız yerel zeminden belirgin koyu pikseller: gölge geçişleri çizgi sayılmaz.
@@ -114,7 +126,7 @@ def _grupla(degerler, bosluk=2) -> list[tuple[int, int]]:
 
 def _yatay_cizgiler(yatay: np.ndarray, x0: int, x1: int) -> list[int]:
     kapsama = yatay[:, x0:x1].sum(axis=1) / max(1, x1 - x0)
-    return [a for a, _ in _grupla(np.where(kapsama > 0.5)[0])]
+    return [a for a, _ in _grupla(np.where(kapsama > CIZGI_KAPSAMA)[0])]
 
 
 # --------------------------------------------------------------------------- sayfa yapısı
@@ -198,11 +210,24 @@ def sayfa_yapisi(indeks: int, gri: np.ndarray, geo: Geometri = VARSAYILAN_GEOMET
     # Yalnızca seçenek bölgesinde görünen çizgi: "Önem Ölçeği" ile seçenek başlıkları arası.
     baslik_ici = [y for y in secenek_cizgileri if all(abs(y - s) > 3 for s in soru_cizgileri)]
 
-    # Ölçek tablosunun alt sınırı: sol dış çerçevenin ilk kesintisiz parçasının sonu.
-    sol = dikey[:, max(0, geo.sol - 10):geo.sol + 10].any(axis=1)
-    # Noktalı basılmış çerçevede kısa kesintiler olabilir; ölçek ile açık uçlu tablo arası (~60 px) ayrık kalır.
-    parcalar = [p for p in _grupla(np.where(sol)[0], bosluk=15) if p[1] - p[0] > 100]
-    tablo_alt = parcalar[0][1] if parcalar else gri.shape[0]
+    # Ölçek tablosunun alt sınırı: dört iç seçenek çizgisinin (1|2 … 4|5) birleşiminin, seçenek
+    # bölgesindeki yatay çizgilerin en çoğunu kapsayan parçasının sonu. İç seçenek çizgileri yalnız ölçek
+    # tablosunda var; açık uçlu tablo ve üst bilgi tablosu karışmaz. Gerçek baskıda çizgiler noktalı ve
+    # yer yer kopuk; tek bir çizgi erken bitebilir, ama kopukluklar dört çizgide aynı yükseklikte olmaz.
+    # Son satır ~45 px; çizgi kesişimde koparsa o parça CIZGI_UZUNLUK'luk süzgeçte kaybolur. Bu yüzden
+    # yalnız sınır konumlarında, daha kısa (30 px) çekirdekli maske kullanılır. Kısa çekirdek tablonun
+    # üstünde de parça bulabildiği için (gölge kenarı) ilk parça değil, çizgileri kapsayan parça alınır.
+    dikey_kisa = _cizgi_maskesi(gri, "dikey", uzunluk=30)
+    sol = np.zeros(dikey.shape[0], bool)
+    for x in geo.secenek[1:-1]:
+        sol |= dikey_kisa[:, max(0, x - 10):x + 10].any(axis=1)
+    # Tekrar eden başlığın "Önem Ölçeği" bandında iç çizgi yok (~40 px); bu kesinti birleştirilir.
+    # Açık uçlu tabloda iç çizgi olmadığı için geniş tolerans onu tabloya katmaz.
+    parcalar = [p for p in _grupla(np.where(sol)[0], bosluk=60) if p[1] - p[0] > 100]
+    tablo_alt = gri.shape[0]
+    if parcalar:
+        tablo = max(parcalar, key=lambda p: (sum(1 for y in secenek_cizgileri if p[0] - 3 <= y <= p[1] + 10), -p[0]))
+        tablo_alt = tablo[1]
 
     # Başlık bantları: her baslik_ici çizgisinin hemen üstündeki ve altındaki ayırıcı.
     tum = sorted(set(secenek_cizgileri))
@@ -557,6 +582,74 @@ def doluluk(gri: np.ndarray, parcalar, sutun: tuple[int, int], cizgi: np.ndarray
     return koyu / alan if alan else 0.0
 
 
+def yerel_zemin(gri: np.ndarray) -> np.ndarray:
+    """Her pikselin çevresindeki kâğıt parlaklığı (15×15 en açık değer)."""
+    return cv2.dilate(gri, np.ones((15, 15), np.uint8))
+
+
+def iz_orani(gri: np.ndarray, zemin: np.ndarray, parcalar, sutun: tuple[int, int],
+             cizgi: np.ndarray | None = None) -> float:
+    """Hücrede yerel zeminden belirgin koyu kalem izi oranı (açık kalem ve bulanıklığa duyarlı)."""
+    x0, x1 = sutun[0] + HUCRE_PAYI, sutun[1] - HUCRE_PAYI
+    iz = alan = 0
+    for _, y0, y1 in parcalar:
+        a0, a1 = y0 + HUCRE_PAYI, y1 - HUCRE_PAYI
+        if a1 <= a0 or x1 <= x0:
+            continue
+        g = gri[a0:a1, x0:x1].astype(np.int16)
+        m = (g < IZ_KOYU) & (g < zemin[a0:a1, x0:x1].astype(np.int16) - IZ_KARSITLIK)
+        if cizgi is not None:
+            m &= ~cizgi[a0:a1, x0:x1]
+        n, _, st, _ = cv2.connectedComponentsWithStats(m.astype(np.uint8), connectivity=8)
+        iz += int(sum(st[i, cv2.CC_STAT_AREA] for i in range(1, n) if st[i, cv2.CC_STAT_AREA] >= IZ_EN_AZ))
+        alan += m.size
+    return iz / alan if alan else 0.0
+
+
+KENAR_IZ_SATIR = 0.15   # kenar şeridinde bir satırın hücre genişliğinin bu oranından fazlası koyuysa iz satırı
+KENAR_KOMSU_BOS = 0.10  # komşu hücrelerde aynı satır (±1) bu oranın altındaysa satır bu hücreye özgü
+KENAR_IZ_EN_AZ = 15     # hücreye özgü satırlarda en az bu kadar koyu piksel varsa kenar izi
+
+
+def kenar_izleri(gri: np.ndarray, zemin: np.ndarray, parcalar, sutunlar) -> list[bool]:
+    """Her seçenek hücresinin üst ya da alt kenarına yakın kalem izi.
+
+    Doluluk ve iz ölçümü tablo kenarına yakın çizgi piksellerini (KENAR_BANDI) ve hücre payını
+    (HUCRE_PAYI) saymaz; kenara 9 piksel yakın çizilmiş kısa yatay iz bu yüzden görünmüyordu
+    (PR #48 incelemesi). Kenardan hücre içine HUCRE_PAYI + 4 piksellik şeritte koyu satırlar
+    (iz ölçütü) bulunur. Basılı çizgi (tek ya da çift) komşu hücrelerde de aynı satırlarda görünür;
+    kalem izi yalnız kendi hücresindedir. Komşu hücrelerde (±1 satır) karşılığı olmayan satırlarda
+    yeterli koyu piksel olan hücre işaretlenir. Çizgiye yapışık iz de çizgiyi o hücrede kalınlaştırdığı
+    için böyle yakalanır."""
+    sonuc = [False] * len(sutunlar)
+    h = gri.shape[0]
+    for _, y0, y1 in parcalar:
+        for y_kenar, asagi in ((y0, True), (y1, False)):
+            a, b = (y_kenar - 4, y_kenar + HUCRE_PAYI + 5) if asagi else (y_kenar - HUCRE_PAYI - 4, y_kenar + 5)
+            a, b = max(0, a), min(h, b)
+            if b <= a:
+                continue
+            seritler = []
+            for x0, x1 in sutunlar:
+                c0, c1 = x0 + HUCRE_PAYI, x1 - HUCRE_PAYI
+                g = gri[a:b, c0:c1].astype(np.int16)
+                m = (g < IZ_KOYU) & (g < zemin[a:b, c0:c1].astype(np.int16) - IZ_KARSITLIK)
+                seritler.append(m)
+            profiller = [m.mean(axis=1) if m.size else np.zeros(b - a) for m in seritler]
+            for j, m in enumerate(seritler):
+                if not m.size:
+                    continue
+                komsular = [profiller[k] for k in (j - 1, j + 1) if 0 <= k < len(seritler)]
+                if not komsular:
+                    continue
+                komsu = np.max(komsular, axis=0)
+                komsu = np.maximum(komsu, np.maximum(np.roll(komsu, 1), np.roll(komsu, -1)))
+                ozgu = (profiller[j] > KENAR_IZ_SATIR) & (komsu < KENAR_KOMSU_BOS)
+                if int(m[ozgu].sum()) >= KENAR_IZ_EN_AZ:
+                    sonuc[j] = True
+    return sonuc
+
+
 # --------------------------------------------------------------------------- ana okuma
 
 def alan_kodu(i: int) -> str:
@@ -650,6 +743,7 @@ def oku(girdi, sablon: Sablon, sayfa_gruplamasi: str | None = None, hizalayici=N
 
     kapsanan = set()
     yapi_sayfasi = {s.indeks: s for s in yapilar}
+    zeminler = [yerel_zemin(g) for g in goruntuler]
     cizgiler = [tablo_cizgileri(g, yapi_sayfasi.get(i)) for i, g in enumerate(goruntuler)]
     sapmalar = {s.indeks: round(cizgi_sapmasi(goruntuler[s.indeks], s, sablon.geometri), 2) for s in yapilar}
     sonuc["cizgi_sapmasi"] = [sapmalar[i] for i in sorted(sapmalar)]
@@ -660,6 +754,13 @@ def oku(girdi, sablon: Sablon, sayfa_gruplamasi: str | None = None, hizalayici=N
     # satırları otomatik kabul edilmez: boş sütun listesiyle hiçbir işaret görülmez ve satır
     # yanlışlıkla "boş" sayılırdı (PR #48 incelemesi).
     sayfa_sutunlari = {s.indeks: s.sutunlar for s in yapilar}  # eksikse sayfa_yapisi notu zaten yazılı
+    satirsiz = [s.indeks for s in yapilar if not s.satirlar]
+    if satirsiz:
+        # Tanınan bir sayfada hiç ölçek satırı bulunamadı. Hizalama öteki sayfanın satırlarını bu
+        # sayfanın sorularına yayabilir (yanlış soruya bağlama); bu yüzden yerleşim incelemeye gider.
+        for i in satirsiz:
+            sonuc["notlar"].append(f"sayfa {i + 1}: ölçek satırı bulunamadı")
+        hizalama = None
     if hizalama is None:
         # Görünen sayfanın yerleşimi beklenen soru aralığıyla eşleşmiyor: o aralık incelemeye.
         sonuc["notlar"].append("satırlar şablonla hizalanamadı")
@@ -702,10 +803,23 @@ def oku(girdi, sablon: Sablon, sayfa_gruplamasi: str | None = None, hizalayici=N
             continue
         isaretli = [i + 1 for i, o in enumerate(oranlar) if o >= ISARET_ESIK]
         belirsiz = [i + 1 for i, o in enumerate(oranlar) if BELIRSIZ_ESIK <= o < ISARET_ESIK]
+        # Doluluk eşiğine takılmayan açık kalem izi: işaretli sayılmayan bir hücrede iz varsa
+        # satır "boş" ya da tek seçim olarak otomatik kabul edilmez.
+        izler = [round(max(iz_orani(goruntuler[p[0]], zeminler[p[0]], [p], sayfa_sutunlari[p[0]][j],
+                                    cizgiler[p[0]]) for p in satir.parcalar), 4)
+                 for j in range(SECENEK_SAYISI)]
+        izli = [i + 1 for i, v in enumerate(izler) if v >= IZ_ESIK and i + 1 not in isaretli]
+        # Kenara yakın, basılı çizgiden ayrılamayan iz: işaretli sayılmayan hücrede varsa incelemeye.
+        kenarli = set()
+        for p in satir.parcalar:
+            for j, var in enumerate(kenar_izleri(goruntuler[p[0]], zeminler[p[0]], [p], sayfa_sutunlari[p[0]])):
+                if var and j + 1 not in isaretli:
+                    kenarli.add(j + 1)
+        izli += sorted(kenarli - set(izli))
         kod = kodlar[0]
-        if belirsiz:
+        if belirsiz or izli:
             sonuc["alanlar"].append(kayit(kod, "belirsiz", None, "insan incelemesi gerekli",
-                                          "belirsiz_isaret", doluluk=oranlar))
+                                          "belirsiz_isaret", doluluk=oranlar, iz=izler))
         elif len(isaretli) > 1:
             sonuc["alanlar"].append(kayit(kod, "çoklu", ";".join(map(str, isaretli)),
                                           "insan incelemesi gerekli", "coklu_isaret", doluluk=oranlar))
