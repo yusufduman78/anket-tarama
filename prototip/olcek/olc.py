@@ -473,8 +473,9 @@ def kalem_izi_olcumu(klasor: str, beklenen: dict, sablon, gecici: str) -> dict:
       çizgi sayabilir; doluluk yalnız tablo kenarına yakın çizgileri çıkardığı için iz 1. şık okunmalı.
     - 1. şıkta, satırın üst çizgisinden 9, 12 ve 15 piksel içeride: kenar bandı ve hücre payı nedeniyle
       iz ölçülmeyebilir; basılı çizgiden ayrılamıyorsa satır incelemeye gitmeli.
-    - İki komşu şıkta (1. ve 2.) aynı yükseklikte, kenardan 5 ve 9 piksel: izler birbirini basılı çizgi
-      gibi göstermemeli (karar 0002).
+    - İki komşu şıkta (1. ve 2.) aynı yükseklikte, kenardan 5 ve 9 piksel; ayrıca incelemedeki örnek:
+      1. şıkta y=603 (x 470–489, 494–512, 518–540), 2. şıkta y=604 (x 623–642, 647–665, 671–691). İzler
+      birbirini basılı çizgi gibi göstermemeli (karar 0002, PR #48 incelemesi).
     - Dört şıkta aynı yükseklikte, kenardan 9 piksel (çizgiden ayrık): komşu karşılaştırması yetmez;
       hizalamalı okumada boş şablonla karşılaştırma yakalamalı. Hizalamasız okumada şablon dayanağı yok,
       ölçülmez. Çizgiye değen (kenardan ~5 px) ve üç ya da daha çok hücreye düşen iz kapsam dışı.
@@ -486,6 +487,9 @@ def kalem_izi_olcumu(klasor: str, beklenen: dict, sablon, gecici: str) -> dict:
     hizalayici = hizalama.Hizalayici(sablon)
 
     def parcalar(sutun_sayisi, y):
+        if sutun_sayisi == 0:  # PR #48 incelemesindeki örnek: iki şıkta 9 ve 10 px, farklı uzunluklar
+            return ([((x0, 603), (x1, 603)) for x0, x1 in ((470, 489), (494, 512), (518, 540))]
+                    + [((x0, 604), (x1, 604)) for x0, x1 in ((623, 642), (647, 665), (671, 691))])
         if sutun_sayisi == 1:
             return [((460, y), (484, y)), ((491, y), (516, y)), ((523, y), (548, y))]
         return [((x0 + 25 + k * 32, y), (x0 + 49 + k * 32, y)) for x0, _ in sutunlar[:sutun_sayisi] for k in range(3)]
@@ -493,6 +497,7 @@ def kalem_izi_olcumu(klasor: str, beklenen: dict, sablon, gecici: str) -> dict:
     durumlar = [("1. şık, hücre ortası", 1, 637, True), ("1. şık, üst kenardan 9 px", 1, 603, True),
                 ("1. şık, üst kenardan 12 px", 1, 606, True), ("1. şık, üst kenardan 15 px", 1, 609, True),
                 ("1. ve 2. şık, üst kenardan 5 px", 2, 599, True), ("1. ve 2. şık, üst kenardan 9 px", 2, 603, True),
+                ("1. ve 2. şık, 9 ve 10 px, farklı uzunluk (inceleme örneği)", 0, 603, True),
                 ("1–4. şık, üst kenardan 9 px", 4, 603, False)]
     kontroller = []
     for konum, sayi, y, hizalamasiz_da in durumlar:
