@@ -41,6 +41,9 @@ def degerlendir(sayac, karar, durum, deger, referans):
 
 
 def main():
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--okuyucu-koku", required=True, type=Path, help="#48 / 3e712ee kaynak klasörü")
     ap.add_argument("--tarama", required=True, type=Path, help="#60 beklenen.json ve tarama PDF'lerinin klasörü")
