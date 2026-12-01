@@ -168,6 +168,140 @@ class IncelemeTestleri(unittest.TestCase):
                 sunucu.shutdown()
                 sunucu.server_close()
 
+    def _cikti_baytlari(self, cikti_dir: Path) -> dict[str, bytes]:
+        return {
+            ad: (cikti_dir / ad).read_bytes()
+            for ad in ("katman_a.jsonl", "katman_a.csv", "katman_b.csv", "inceleme_kuyrugu.csv")
+        }
+
+    def _http_karar_post(self, base: str, payload: dict) -> tuple[int, dict]:
+        istek_govdesi = json.dumps(payload).encode("utf-8")
+        req = urllib.request.Request(
+            f"{base}/api/karar",
+            data=istek_govdesi,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req) as resp:
+                return resp.status, json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            return exc.code, json.loads(exc.read().decode("utf-8"))
+
+    def test_form_eslesme_siradan_islemlerle_kapatilamaz(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            kok = Path(tmp)
+            cikti_dir = kok / "cikti"
+            sablon = olcek_okuyucu.sablon_yukle(str(PILOT_KLASOR / "temiz.pdf"))
+            form = form_oku(
+                str(PILOT_KLASOR / "belirsiz-eslesme.pdf"),
+                sablon,
+                form_id="F-BELIRSIZ",
+            )
+            disa_aktar([form], str(cikti_dir))
+
+            depo = IncelemeDeposu(cikti_dir)
+            ilk_baytlar = self._cikti_baytlari(cikti_dir)
+
+            with open(cikti_dir / "katman_b.csv", encoding="utf-8-sig", newline="") as f:
+                b_satir = next(csv.DictReader(f))
+            self.assertEqual(b_satir["birlesik_form_sayisi"], "0")
+            self.assertTrue(
+                any(r["form_id"] == "F-BELIRSIZ" and r["alan_kodu"] == "FORM_ESLESME" for r in depo.kuyruk())
+            )
+
+            for islem, kwargs in (
+                ("bos", {}),
+                ("onayla", {"son_deger": "tamam"}),
+                ("duzelt", {"son_deger": "1"}),
+                ("okunaksiz", {}),
+                ("goruntu_eksik", {}),
+            ):
+                with self.assertRaises(ValueError):
+                    depo.karar_kaydet("F-BELIRSIZ", "FORM_ESLESME", islem, operator="op_01", **kwargs)
+
+            sunucu = sunucu_olustur(depo, host="127.0.0.1", port=0)
+            port = sunucu.server_address[1]
+            t = threading.Thread(target=sunucu.serve_forever, daemon=True)
+            t.start()
+            try:
+                durum, _ = self._http_karar_post(
+                    f"http://127.0.0.1:{port}",
+                    {
+                        "form_id": "F-BELIRSIZ",
+                        "alan_kodu": "FORM_ESLESME",
+                        "islem": "bos",
+                        "operator": "op_http",
+                    },
+                )
+                self.assertEqual(durum, 400)
+            finally:
+                sunucu.shutdown()
+                sunucu.server_close()
+
+            self.assertEqual(self._cikti_baytlari(cikti_dir), ilk_baytlar)
+            self.assertTrue(
+                any(r["form_id"] == "F-BELIRSIZ" and r["alan_kodu"] == "FORM_ESLESME" for r in depo.kuyruk())
+            )
+            with open(cikti_dir / "katman_b.csv", encoding="utf-8-sig", newline="") as f:
+                b_son = next(csv.DictReader(f))
+            self.assertEqual(b_son["birlesik_form_sayisi"], "0")
+
+    def test_olcek_gecersiz_deger_ve_islem_kurallari_dosyalari_korur(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cikti_dir, kirpim_dir = self._ornek_uretim(Path(tmp))
+            depo = IncelemeDeposu(cikti_dir, goruntu_kokleri=[kirpim_dir])
+            ilk_baytlar = self._cikti_baytlari(cikti_dir)
+
+            gecersiz_cagrilar = [
+                ("OLCEK_02", "duzelt", {"son_deger": "6"}),
+                ("OLCEK_02", "duzelt", {"son_deger": "0"}),
+                ("OLCEK_02", "duzelt", {"son_deger": "abc"}),
+                ("OLCEK_02", "duzelt", {"son_deger": "1;2"}),
+                ("OLCEK_02", "coklu", {"son_deger": "6"}),
+                ("OLCEK_02", "coklu", {"son_deger": "2"}),
+                ("OLCEK_02", "coklu", {"son_deger": "2;2"}),
+                ("OLCEK_02", "bos", {"son_deger": "2"}),
+                ("UST_BOLUM", "coklu", {"son_deger": "1;2"}),
+            ]
+            for alan_kodu, islem, kwargs in gecersiz_cagrilar:
+                with self.assertRaises(ValueError):
+                    depo.karar_kaydet("F-001", alan_kodu, islem, operator="op_01", **kwargs)
+
+            sunucu = sunucu_olustur(depo, host="127.0.0.1", port=0)
+            port = sunucu.server_address[1]
+            t = threading.Thread(target=sunucu.serve_forever, daemon=True)
+            t.start()
+            try:
+                durum, _ = self._http_karar_post(
+                    f"http://127.0.0.1:{port}",
+                    {
+                        "form_id": "F-001",
+                        "alan_kodu": "OLCEK_02",
+                        "islem": "duzelt",
+                        "operator": "op_http",
+                        "son_deger": "6",
+                    },
+                )
+                self.assertEqual(durum, 400)
+            finally:
+                sunucu.shutdown()
+                sunucu.server_close()
+
+            self.assertEqual(self._cikti_baytlari(cikti_dir), ilk_baytlar)
+            self.assertTrue(
+                any(r["form_id"] == "F-001" and r["alan_kodu"] == "OLCEK_02" for r in depo.kuyruk())
+            )
+
+            # Geçerli çoklu ve boş kararları çalışmalı
+            coklu = depo.karar_kaydet("F-001", "OLCEK_02", "coklu", operator="op_01", son_deger="4;2")
+            self.assertEqual(coklu["durum"], "çoklu")
+            self.assertEqual(coklu["son_deger"], "2;4")
+
+            bos = depo.karar_kaydet("F-002", "OLCEK_02", "bos", operator="op_01", son_deger=None)
+            self.assertEqual(bos["durum"], "boş")
+            self.assertIsNone(bos["son_deger"])
+
 
 if __name__ == "__main__":
     unittest.main()

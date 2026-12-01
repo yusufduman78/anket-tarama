@@ -197,6 +197,7 @@
         return;
       }
       const k = kuyruk[indeks];
+      const formEslesme = k.bolum === "form" || k.alan_kodu === "FORM_ESLESME";
       const oneri = k.norm_deger || k.ham_deger || "";
       const imgHtml = k.kirpim_referansi
         ? `<img src="/api/goruntu?yol=${encodeURIComponent(k.kirpim_referansi)}" alt="${kacis(k.alan_kodu)}" onerror="this.outerHTML='<span>Görüntü önizlemesi yok (${kacis(k.kirpim_referansi)})</span>'">`
@@ -206,6 +207,29 @@
         <div class="scale-keys">
           ${[1, 2, 3, 4, 5].map(n => `<button class="scale-btn" onclick="gonder('duzelt', '${n}')">${n}</button>`).join("")}
         </div>` : "";
+
+      const islemAlaniHtml = formEslesme ? `
+        <div class="status-msg">
+          Sayfa eşleşmesi (<code>FORM_ESLESME</code>) kayıtları sıradan alan işlemleriyle kapatılamaz;
+          sayfalar ilişkilendirilip form yeniden okunana kadar bu kayıt açık ve birleşmemiş kalır.
+        </div>
+        <div class="actions">
+          <button class="btn ghost" onclick="atla()">Atla (S)</button>
+        </div>` : `
+        <div class="editor">
+          <label for="deger-girdi">Kesinleşecek Değer (` + "`son_deger`" + `):</label>
+          <textarea id="deger-girdi" rows="${k.bolum === "acik_uclu" ? 3 : 1}">${kacis(oneri)}</textarea>
+          ${olcekHtml}
+        </div>
+        <div class="actions">
+          <button class="btn ok" onclick="gonder('onayla')">Onayla (Enter)</button>
+          <button class="btn" onclick="gonder('duzelt')">Değeri Kaydet</button>
+          <button class="btn ghost" onclick="gonder('bos')">Boş (B)</button>
+          <button class="btn warn" onclick="gonder('coklu')">Çoklu (C)</button>
+          <button class="btn danger" onclick="gonder('okunaksiz')">Okunaksız (O)</button>
+          <button class="btn danger" onclick="gonder('goruntu_eksik')">Görüntü Eksik (G)</button>
+          <button class="btn ghost" onclick="atla()">Atla (S)</button>
+        </div>`;
 
       kart.innerHTML = `
         <div class="meta">
@@ -222,20 +246,7 @@
           <div><small>Sözlük Önerisi</small><strong>${kacis(k.norm_deger ?? "-")}</strong></div>
           <div><small>Mevcut Durum / Güven</small><strong>${kacis(k.durum)} (${k.guven_puani ?? "-"})</strong></div>
         </div>
-        <div class="editor">
-          <label for="deger-girdi">Kesinleşecek Değer (` + "`son_deger`" + `):</label>
-          <textarea id="deger-girdi" rows="${k.bolum === "acik_uclu" ? 3 : 1}">${kacis(oneri)}</textarea>
-          ${olcekHtml}
-        </div>
-        <div class="actions">
-          <button class="btn ok" onclick="gonder('onayla')">Onayla (Enter)</button>
-          <button class="btn" onclick="gonder('duzelt')">Değeri Kaydet</button>
-          <button class="btn ghost" onclick="gonder('bos')">Boş (B)</button>
-          <button class="btn warn" onclick="gonder('coklu')">Çoklu (C)</button>
-          <button class="btn danger" onclick="gonder('okunaksiz')">Okunaksız (O)</button>
-          <button class="btn danger" onclick="gonder('goruntu_eksik')">Görüntü Eksik (G)</button>
-          <button class="btn ghost" onclick="atla()">Atla (S)</button>
-        </div>
+        ${islemAlaniHtml}
         <div class="status-msg" id="durum-mesaj"></div>
       `;
     }
@@ -244,8 +255,10 @@
       if (!kuyruk.length) return;
       const k = kuyruk[indeks];
       const operator = document.getElementById("operator").value.trim();
-      const alanDeger = document.getElementById("deger-girdi").value;
-      const sonDeger = zorunluDeger !== undefined ? zorunluDeger : alanDeger;
+      const bosIslem = islem === "bos" || islem === "okunaksiz" || islem === "goruntu_eksik";
+      const girdi = document.getElementById("deger-girdi");
+      const alanDeger = girdi ? girdi.value : "";
+      const sonDeger = bosIslem ? null : (zorunluDeger !== undefined ? zorunluDeger : alanDeger);
       try {
         await api("/api/karar", {
           method: "POST",
@@ -273,14 +286,20 @@
     document.addEventListener("keydown", (e) => {
       const tag = (e.target && e.target.tagName) || "";
       const yaziyor = tag === "INPUT" || tag === "TEXTAREA";
+      const k = kuyruk[indeks];
+      const formEslesme = k && (k.bolum === "form" || k.alan_kodu === "FORM_ESLESME");
+      const tus = e.key.toLowerCase();
+      if (formEslesme) {
+        if (!yaziyor && tus === "s") atla();
+        return;
+      }
       if (e.key === "Enter" && !e.shiftKey && tag !== "INPUT") {
         e.preventDefault();
         gonder("onayla");
         return;
       }
       if (yaziyor) return;
-      const tus = e.key.toLowerCase();
-      if (kuyruk[indeks] && kuyruk[indeks].bolum === "olcek" && ["1", "2", "3", "4", "5"].includes(e.key)) {
+      if (k && k.bolum === "olcek" && ["1", "2", "3", "4", "5"].includes(e.key)) {
         gonder("duzelt", e.key);
       } else if (tus === "b") gonder("bos");
       else if (tus === "c") gonder("coklu");

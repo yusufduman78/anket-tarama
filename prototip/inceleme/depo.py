@@ -16,6 +16,12 @@ from prototip.birlesik.akisi import (
 BEKLEYEN_KARAR = "insan incelemesi gerekli"
 KABUL_KARARLARI = {"otomatik kabul", "incelemede onaylandi", "incelemede duzeltildi"}
 GECERLI_ISLEMLER = {"onayla", "duzelt", "bos", "coklu", "okunaksiz", "goruntu_eksik"}
+OLCEK_GECERLI_SIKLAR = {"1", "2", "3", "4", "5"}
+BOS_DEGER_ISLEMLERI = {
+    "bos": "boş",
+    "okunaksiz": "okunaksız",
+    "goruntu_eksik": "görüntü eksik",
+}
 
 ONCELIK_1_GEREKCELERI = {
     "eksik_sayfa",
@@ -56,6 +62,30 @@ def _bos_none(deger: str | None) -> str | None:
     if deger is None or deger == "":
         return None
     return deger
+
+
+def _olcek_tek_dogrula(deger: str | None) -> str:
+    """Tek seçimli ölçek değerinin 1–5 arasında olduğunu doğrular."""
+    temiz = "" if deger is None else str(deger).strip()
+    if temiz not in OLCEK_GECERLI_SIKLAR:
+        raise ValueError("Ölçek tek seçim değeri 1 ile 5 arasında olmalıdır")
+    return temiz
+
+
+def _olcek_coklu_dogrula(deger: str | None) -> str | None:
+    """Çoklu ölçek değerinin en az iki farklı 1–5 şık kodundan oluştuğunu doğrular."""
+    if deger is None or str(deger).strip() == "":
+        return None
+    parcalar = [p.strip() for p in str(deger).split(";")]
+    if (
+        len(parcalar) < 2
+        or any(p not in OLCEK_GECERLI_SIKLAR for p in parcalar)
+        or len(set(parcalar)) != len(parcalar)
+    ):
+        raise ValueError(
+            "Ölçek çoklu değeri noktalı virgülle ayrılmış en az iki farklı 1–5 şık kodu olmalıdır"
+        )
+    return ";".join(sorted(parcalar, key=int))
 
 
 class IncelemeDeposu:
@@ -190,7 +220,7 @@ class IncelemeDeposu:
             ilk = fs[0]
             alan_harita = {r["alan_kodu"]: r for r in fs}
             form_satiri = alan_harita.get("FORM_ESLESME")
-            birlesik = 0 if (form_satiri and form_satiri["inceleme_karari"] == BEKLEYEN_KARAR) else 1
+            birlesik = 0 if (form_satiri is not None or any(r.get("bolum") == "form" for r in fs)) else 1
 
             satir: dict = {
                 "form_id": fid,
@@ -258,7 +288,49 @@ class IncelemeDeposu:
             if hedef is None:
                 raise KeyError(f"Kayıt bulunamadı: {form_id} / {alan_kodu}")
 
-            if islem == "onayla":
+            if hedef.get("bolum") == "form" or hedef.get("alan_kodu") == "FORM_ESLESME":
+                raise ValueError(
+                    "Sayfa eşleşmesi (FORM_ESLESME) kayıtları sıradan alan işlemleriyle kapatılamaz; "
+                    "sayfalar ilişkilendirilip form yeniden okunmalıdır"
+                )
+
+            if islem in BOS_DEGER_ISLEMLERI:
+                if son_deger is not None and str(son_deger).strip() != "":
+                    raise ValueError(f"'{islem}' işlemi değer alamaz; son_deger boş olmalıdır")
+                beklenen_durum = BOS_DEGER_ISLEMLERI[islem]
+                if durum and durum != beklenen_durum:
+                    raise ValueError(f"'{islem}' işlemi için geçersiz durum: {durum}")
+                yeni_karar = "incelemede duzeltildi"
+                yeni_durum = beklenen_durum
+                yeni_deger: str | None = None
+            elif islem == "coklu":
+                if hedef["bolum"] != "olcek":
+                    raise ValueError("Çoklu seçimi yalnızca ölçek alanlarında kullanılabilir")
+                if durum and durum != "çoklu":
+                    raise ValueError(f"'coklu' işlemi için geçersiz durum: {durum}")
+                yeni_deger = _olcek_coklu_dogrula(son_deger)
+                yeni_karar = "incelemede duzeltildi"
+                yeni_durum = "çoklu"
+            elif islem == "duzelt":
+                if son_deger is None or str(son_deger).strip() == "":
+                    raise ValueError("Düzeltme işlemi için geçerli bir değer girilmelidir")
+                temiz = str(son_deger).strip()
+                yeni_durum = durum or ("tek seçim" if hedef["bolum"] == "olcek" else "okunabilir")
+                if yeni_durum in {"boş", "okunaksız", "görüntü eksik", "belirsiz"}:
+                    raise ValueError(f"Düzeltme işlemi için geçersiz durum: {yeni_durum}")
+                if hedef["bolum"] == "olcek":
+                    if yeni_durum == "tek seçim":
+                        yeni_deger = _olcek_tek_dogrula(temiz)
+                    elif yeni_durum == "çoklu":
+                        yeni_deger = _olcek_coklu_dogrula(temiz)
+                    else:
+                        raise ValueError(f"Ölçek alanı için geçersiz durum: {yeni_durum}")
+                else:
+                    if yeni_durum != "okunabilir":
+                        raise ValueError(f"Metin alanı düzeltmesi için geçersiz durum: {yeni_durum}")
+                    yeni_deger = temiz
+                yeni_karar = "incelemede duzeltildi"
+            else:  # islem == "onayla"
                 onay_deger = son_deger
                 if onay_deger is None:
                     onay_deger = (
@@ -266,42 +338,33 @@ class IncelemeDeposu:
                         if hedef.get("norm_deger") not in (None, "")
                         else hedef.get("ham_deger")
                     )
-                if onay_deger in (None, "") and hedef.get("durum") in {"belirsiz", "okunaksız"}:
-                    raise ValueError("Onaylanacak önerilen değer yok; lütfen değer girin veya durum seçin")
-                hedef["inceleme_karari"] = "incelemede onaylandi"
-                hedef["son_deger"] = onay_deger
                 if durum:
-                    hedef["durum"] = durum
+                    yeni_durum = durum
                 elif hedef.get("durum") == "belirsiz":
-                    hedef["durum"] = "tek seçim" if hedef["bolum"] == "olcek" else "okunabilir"
-            elif islem == "duzelt":
-                if son_deger is None or str(son_deger).strip() == "":
-                    raise ValueError("Düzeltme işlemi için geçerli bir değer girilmelidir")
-                hedef["inceleme_karari"] = "incelemede duzeltildi"
-                hedef["son_deger"] = str(son_deger).strip()
-                if durum:
-                    hedef["durum"] = durum
-                elif hedef["bolum"] == "olcek":
-                    hedef["durum"] = "tek seçim"
-                elif hedef["bolum"] in {"ust_bilgi", "acik_uclu"}:
-                    hedef["durum"] = "okunabilir"
-            elif islem == "bos":
-                hedef["inceleme_karari"] = "incelemede duzeltildi"
-                hedef["durum"] = "boş"
-                hedef["son_deger"] = None
-            elif islem == "coklu":
-                hedef["inceleme_karari"] = "incelemede duzeltildi"
-                hedef["durum"] = "çoklu"
-                hedef["son_deger"] = str(son_deger).strip() if son_deger else None
-            elif islem == "okunaksiz":
-                hedef["inceleme_karari"] = "incelemede duzeltildi"
-                hedef["durum"] = "okunaksız"
-                hedef["son_deger"] = None
-            elif islem == "goruntu_eksik":
-                hedef["inceleme_karari"] = "incelemede duzeltildi"
-                hedef["durum"] = "görüntü eksik"
-                hedef["son_deger"] = None
+                    yeni_durum = "tek seçim" if hedef["bolum"] == "olcek" else "okunabilir"
+                else:
+                    yeni_durum = hedef.get("durum")
 
+                if yeni_durum in {"boş", "okunaksız", "görüntü eksik"}:
+                    if son_deger is not None and str(son_deger).strip() != "":
+                        raise ValueError(f"'{yeni_durum}' durumunda son_deger boş olmalıdır")
+                    yeni_deger = None
+                elif hedef["bolum"] == "olcek":
+                    if yeni_durum == "tek seçim":
+                        yeni_deger = _olcek_tek_dogrula(onay_deger)
+                    elif yeni_durum == "çoklu":
+                        yeni_deger = _olcek_coklu_dogrula(onay_deger)
+                    else:
+                        raise ValueError(f"Ölçek alanı için geçersiz durum: {yeni_durum}")
+                else:
+                    if onay_deger in (None, "") or str(onay_deger).strip() == "":
+                        raise ValueError("Onaylanacak önerilen değer yok; lütfen değer girin veya durum seçin")
+                    yeni_deger = str(onay_deger).strip()
+                yeni_karar = "incelemede onaylandi"
+
+            hedef["inceleme_karari"] = yeni_karar
+            hedef["durum"] = yeni_durum
+            hedef["son_deger"] = yeni_deger
             hedef["duzelten_kullanici"] = operator.strip()
             hedef["duzeltme_zamani_utc"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
             self._disa_aktar_kilitli()
