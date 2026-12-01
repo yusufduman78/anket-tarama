@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Anket Tarama — Yerel İnsan İncelemesi (#18)</title>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --ink: #1a2433;
+      --muted: #5a6778;
+      --border: #d5dce4;
+      --accent: #1d4ed8;
+      --ok: #15803d;
+      --warn: #b45309;
+      --danger: #b91c1c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.45;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 20px; }
+    header {
+      display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between;
+      align-items: center; margin-bottom: 16px;
+    }
+    h1 { font-size: 1.25rem; margin: 0; }
+    .operator-box { display: flex; align-items: center; gap: 8px; }
+    .operator-box input {
+      padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px;
+      font-size: 0.95rem; width: 140px;
+    }
+    .stats {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px; margin-bottom: 14px;
+    }
+    .stat {
+      background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .stat b { display: block; font-size: 1.25rem; }
+    .stat span { color: var(--muted); font-size: 0.85rem; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .tab {
+      border: 1px solid var(--border); background: var(--card); color: var(--ink);
+      padding: 7px 12px; border-radius: 999px; cursor: pointer; font-size: 0.9rem;
+    }
+    .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+      padding: 18px;
+    }
+    .meta {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+      margin-bottom: 12px; font-size: 0.9rem;
+    }
+    .badge {
+      display: inline-block; padding: 3px 9px; border-radius: 6px;
+      background: #e8eef7; color: var(--accent); font-weight: 600;
+    }
+    .badge.warn { background: #fef3c7; color: var(--warn); }
+    .img-box {
+      border: 1px dashed var(--border); border-radius: 8px; padding: 12px;
+      background: #fafbfc; text-align: center; margin-bottom: 14px; min-height: 80px;
+    }
+    .img-box img { max-width: 100%; max-height: 280px; border: 1px solid #cbd5e1; }
+    .kv {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px; margin-bottom: 14px;
+      background: #f8fafc; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);
+    }
+    .kv small { display: block; color: var(--muted); }
+    .editor label { display: block; font-weight: 600; margin-bottom: 6px; }
+    .editor textarea, .editor input[type="text"] {
+      width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px;
+      font-size: 1rem; font-family: inherit;
+    }
+    .scale-keys { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+    .scale-btn {
+      padding: 8px 14px; border: 1px solid var(--border); background: #f8fafc;
+      border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 0.95rem;
+    }
+    .scale-btn:hover { border-color: var(--accent); }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .btn {
+      border: none; padding: 9px 14px; border-radius: 6px; cursor: pointer;
+      font-weight: 600; font-size: 0.92rem; color: #fff; background: var(--accent);
+    }
+    .btn.ok { background: var(--ok); }
+    .btn.warn { background: var(--warn); }
+    .btn.danger { background: var(--danger); }
+    .btn.ghost { background: #e2e8f0; color: var(--ink); }
+    .status-msg { margin-top: 10px; font-size: 0.9rem; color: var(--muted); }
+    .shortcuts { margin-top: 14px; font-size: 0.85rem; color: var(--muted); }
+    kbd {
+      background: #e2e8f0; border-radius: 4px; padding: 1px 5px; font-family: monospace;
+      color: var(--ink);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Anket Tarama — Yerel İnsan İncelemesi (#18)</h1>
+      <div class="operator-box">
+        <label for="operator">Operatör:</label>
+        <input id="operator" type="text" value="op_01" autocomplete="off">
+      </div>
+    </header>
+
+    <section class="stats" id="stats"></section>
+    <nav class="tabs" id="tabs"></nav>
+
+    <main class="card" id="card">
+      <p>Kuyruk yükleniyor...</p>
+    </main>
+
+    <p class="shortcuts">
+      Kısayollar:
+      <kbd>1</kbd>–<kbd>5</kbd> Ölçek seçimi ·
+      <kbd>Enter</kbd> Onayla ·
+      <kbd>B</kbd> Boş ·
+      <kbd>C</kbd> Çoklu ·
+      <kbd>O</kbd> Okunaksız ·
+      <kbd>G</kbd> Görüntü Eksik ·
+      <kbd>S</kbd> Atla
+    </p>
+  </div>
+
+  <script>
+    let aktifOncelik = null;
+    let kuyruk = [];
+    let indeks = 0;
+
+    async function api(yol, secenekler) {
+      const yanit = await fetch(yol, secenekler);
+      const veri = await yanit.json();
+      if (!yanit.ok) throw new Error(veri.hata || "İstek başarısız");
+      return veri;
+    }
+
+    function kacis(str) {
+      const div = document.createElement("div");
+      div.textContent = str == null ? "" : String(str);
+      return div.innerHTML;
+    }
+
+    async function yukle() {
+      const [ozet, liste] = await Promise.all([
+        api("/api/ozet"),
+        api(aktifOncelik ? `/api/kuyruk?oncelik=${aktifOncelik}` : "/api/kuyruk"),
+      ]);
+      kuyruk = liste.kuyruk || [];
+      if (indeks >= kuyruk.length) indeks = 0;
+      cizOzet(ozet);
+      cizSekmeler(ozet);
+      cizKart();
+    }
+
+    function cizOzet(o) {
+      document.getElementById("stats").innerHTML = `
+        <div class="stat"><b>${o.bekleyen}</b><span>Bekleyen inceleme</span></div>
+        <div class="stat"><b>${o.otomatik_kabul}</b><span>Otomatik kabul</span></div>
+        <div class="stat"><b>${o.incelemede_onaylandi}</b><span>İncelemede onaylandı</span></div>
+        <div class="stat"><b>${o.incelemede_duzeltildi}</b><span>İncelemede düzeltildi</span></div>
+      `;
+    }
+
+    function cizSekmeler(o) {
+      const adlar = [
+        [null, `Tümü (${o.bekleyen})`],
+        [1, `1 · Sayfa/Form (${o.oncelik_dagilimi["1"]})`],
+        [2, `2 · Ölçek (${o.oncelik_dagilimi["2"]})`],
+        [3, `3 · Kısa Alan (${o.oncelik_dagilimi["3"]})`],
+        [4, `4 · Açık Uçlu (${o.oncelik_dagilimi["4"]})`],
+      ];
+      document.getElementById("tabs").innerHTML = adlar.map(([p, etiket]) => `
+        <button class="tab ${aktifOncelik === p ? "active" : ""}" onclick="sekmeSec(${p})">${etiket}</button>
+      `).join("");
+    }
+
+    window.sekmeSec = function(p) {
+      aktifOncelik = p;
+      indeks = 0;
+      yukle();
+    };
+
+    function cizKart() {
+      const kart = document.getElementById("card");
+      if (!kuyruk.length) {
+        kart.innerHTML = "<h2>İnceleme kuyruğu boş</h2><p>Seçili öncelik için bekleyen kayıt yok. Katman A ve Katman B dosyaları günceldir.</p>";
+        return;
+      }
+      const k = kuyruk[indeks];
+      const formEslesme = k.bolum === "form" || k.alan_kodu === "FORM_ESLESME";
+      const oneri = k.norm_deger || k.ham_deger || "";
+      const imgHtml = k.kirpim_referansi
+        ? `<img src="/api/goruntu?yol=${encodeURIComponent(k.kirpim_referansi)}" alt="${kacis(k.alan_kodu)}" onerror="this.outerHTML='<span>Görüntü önizlemesi yok (${kacis(k.kirpim_referansi)})</span>'">`
+        : `<span>Kırpım görüntüsü yok (kaynak: ${kacis(k.kaynak_goruntu)})</span>`;
+
+      const olcekHtml = k.bolum === "olcek" ? `
+        <div class="scale-keys">
+          ${[1, 2, 3, 4, 5].map(n => `<button class="scale-btn" onclick="gonder('duzelt', '${n}')">${n}</button>`).join("")}
+        </div>` : "";
+
+      const islemAlaniHtml = formEslesme ? `
+        <div class="status-msg">
+          Sayfa eşleşmesi (<code>FORM_ESLESME</code>) kayıtları sıradan alan işlemleriyle kapatılamaz;
+          sayfalar ilişkilendirilip form yeniden okunana kadar bu kayıt açık ve birleşmemiş kalır.
+        </div>
+        <div class="actions">
+          <button class="btn ghost" onclick="atla()">Atla (S)</button>
+        </div>` : `
+        <div class="editor">
+          <label for="deger-girdi">Kesinleşecek Değer (` + "`son_deger`" + `):</label>
+          <textarea id="deger-girdi" rows="${k.bolum === "acik_uclu" ? 3 : 1}">${kacis(oneri)}</textarea>
+          ${olcekHtml}
+        </div>
+        <div class="actions">
+          <button class="btn ok" onclick="gonder('onayla')">Onayla (Enter)</button>
+          <button class="btn" onclick="gonder('duzelt')">Değeri Kaydet</button>
+          <button class="btn ghost" onclick="gonder('bos')">Boş (B)</button>
+          <button class="btn warn" onclick="gonder('coklu')">Çoklu (C)</button>
+          <button class="btn danger" onclick="gonder('okunaksiz')">Okunaksız (O)</button>
+          <button class="btn danger" onclick="gonder('goruntu_eksik')">Görüntü Eksik (G)</button>
+          <button class="btn ghost" onclick="atla()">Atla (S)</button>
+        </div>`;
+
+      kart.innerHTML = `
+        <div class="meta">
+          <span class="badge">Öncelik ${k.oncelik}</span>
+          <strong>${kacis(k.form_id)}</strong> ·
+          <span>${kacis(k.alan_kodu)}</span> ·
+          <span>Sayfa ${k.sayfa_no ?? "-"}</span> ·
+          <span class="badge warn">${kacis(k.inceleme_gerekcesi || k.durum)}</span>
+          <span style="margin-left:auto;color:var(--muted)">${indeks + 1} / ${kuyruk.length}</span>
+        </div>
+        <div class="img-box">${imgHtml}</div>
+        <div class="kv">
+          <div><small>Ham Değer (Değişmez)</small><strong>${kacis(k.ham_deger ?? "-")}</strong></div>
+          <div><small>Sözlük Önerisi</small><strong>${kacis(k.norm_deger ?? "-")}</strong></div>
+          <div><small>Mevcut Durum / Güven</small><strong>${kacis(k.durum)} (${k.guven_puani ?? "-"})</strong></div>
+        </div>
+        ${islemAlaniHtml}
+        <div class="status-msg" id="durum-mesaj"></div>
+      `;
+    }
+
+    window.gonder = async function(islem, zorunluDeger) {
+      if (!kuyruk.length) return;
+      const k = kuyruk[indeks];
+      const operator = document.getElementById("operator").value.trim();
+      const bosIslem = islem === "bos" || islem === "okunaksiz" || islem === "goruntu_eksik";
+      const girdi = document.getElementById("deger-girdi");
+      const alanDeger = girdi ? girdi.value : "";
+      const sonDeger = bosIslem ? null : (zorunluDeger !== undefined ? zorunluDeger : alanDeger);
+      try {
+        await api("/api/karar", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            form_id: k.form_id,
+            alan_kodu: k.alan_kodu,
+            islem,
+            operator,
+            son_deger: sonDeger === "" ? null : sonDeger,
+          }),
+        });
+        await yukle();
+      } catch (err) {
+        document.getElementById("durum-mesaj").textContent = "Hata: " + err.message;
+      }
+    };
+
+    window.atla = function() {
+      if (!kuyruk.length) return;
+      indeks = (indeks + 1) % kuyruk.length;
+      cizKart();
+    };
+
+    document.addEventListener("keydown", (e) => {
+      const tag = (e.target && e.target.tagName) || "";
+      const yaziyor = tag === "INPUT" || tag === "TEXTAREA";
+      const k = kuyruk[indeks];
+      const formEslesme = k && (k.bolum === "form" || k.alan_kodu === "FORM_ESLESME");
+      const tus = e.key.toLowerCase();
+      if (formEslesme) {
+        if (!yaziyor && tus === "s") atla();
+        return;
+      }
+      if (!k) return;
+      if (e.key === "Enter" && !e.shiftKey && tag !== "INPUT") {
+        e.preventDefault();
+        const girdi = document.getElementById("deger-girdi");
+        const girilen = girdi ? girdi.value.trim() : "";
+        const oneri = String(k.norm_deger || k.ham_deger || "").trim();
+        gonder(girilen !== oneri ? "duzelt" : "onayla");
+        return;
+      }
+      if (yaziyor) return;
+      if (k && k.bolum === "olcek" && ["1", "2", "3", "4", "5"].includes(e.key)) {
+        gonder("duzelt", e.key);
+      } else if (tus === "b") gonder("bos");
+      else if (tus === "c") gonder("coklu");
+      else if (tus === "o") gonder("okunaksiz");
+      else if (tus === "g") gonder("goruntu_eksik");
+      else if (tus === "s") atla();
+    });
+
+    yukle();
+  </script>
+</body>
+</html>

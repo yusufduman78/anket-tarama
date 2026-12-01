@@ -99,3 +99,16 @@ python -m prototip.birlesik.calistir --pdf docs/arastirma/pilot-ornekleri/temiz.
 - `katman_a.csv` (UTF-8 BOM, RFC 4180) ve `katman_a.jsonl`: Alan bazlı uzun tablo (16 standart `#17` sütunu).
 - `katman_b.csv` (UTF-8 BOM): Form bazlı geniş analiz tablosu. Yalnızca `otomatik kabul` alanlarının `son_deger` verisini taşır; inceleme bekleyen ham çıktılar analiz tablosuna yazılmaz.
 - `inceleme_kuyrugu.csv` (UTF-8 BOM): `#18` dört aşamalı öncelik sırasıyla (`1` sayfa/form, `2` ölçek, `3` kısa alan, `4` açık uçlu) sıralanmış inceleme listesi.
+
+## İnsan incelemesi arayüzü (`inceleme/`)
+
+`birlesik/` çıktılarındaki inceleme kuyruğunu tamamen yerel (`127.0.0.1`) ve çevrimdışı bir tarayıcı ekranında operatöre sunar (`#18`, `#19`).
+
+```
+# Birleşik çıktıları ve kırpım PNG'lerini ürettikten sonra inceleme arayüzünü başlat
+python -m prototip.inceleme.sunucu --cikti cikti_pilot --kirpim-klasoru kirpimlar
+```
+
+- **Güvenlik (`#19`):** Sunucu yalnızca `127.0.0.1` / `localhost` adreslerine bağlanır; görsel önizleme yalnızca `--cikti` ve `--kirpim-klasoru` içindeki dosyalarla sınırlıdır; arayüz haricî ağ isteği yapmaz.
+- **Karar kaydı (`#18`, `#17`):** Operatör onay veya düzeltmelerinde `ham_deger` ve `guven_puani` değişmeden kalır; `duzelten_kullanici` ve UTC zaman damgası yazılır, `katman_a.jsonl`, `katman_a.csv`, `inceleme_kuyrugu.csv` ve kesinleşen `son_deger` verileriyle `katman_b.csv` anında güncellenir.
+- **Klavye kısayolları:** Ölçek sorularında `1`–`5`, genel olarak `Enter` (Onayla), `B` (Boş), `C` (Çoklu), `O` (Okunaksız), `G` (Görüntü Eksik), `S` (Atla).
