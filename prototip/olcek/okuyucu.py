@@ -685,9 +685,11 @@ def oku(girdi, sablon: Sablon, sayfa_gruplamasi: str | None = None, hizalayici=N
         hucre_metni = {}
         for s in yapilar:
             if s.indeks not in sutunsuz_sayfalar:
-                metinler = metin_dogrulayici.satir_metinleri(goruntuler[s.indeks], s.sutunlar[0][0] - 4,
-                                                             s.satirlar, cizgiler[s.indeks],
-                                                             sablon.geometri.sol)
+                gri = goruntuler[s.indeks]
+                # OCR kırpımında tüm tablo çizgileri temizlenir. İşaret ölçümünde ise
+                # kalem izini korumak için yalnız hücre kenarlarına yakın çizgiler çıkarılır.
+                metinler = metin_dogrulayici.satir_metinleri(gri, s.sutunlar[0][0] - 4, s.satirlar,
+                                                             tablo_cizgileri(gri), sablon.geometri.sol)
                 hucre_metni.update({(s.indeks, y0, y1): m for (y0, y1), m in zip(s.satirlar, metinler)})
         for n, (satir, (ilk, adet, _)) in enumerate(zip(satirlar, hizalama)):
             # Eksik bir soru parçasından üretilen OCR sonucu diğer sayfaya taşınmamalı.
