@@ -607,20 +607,40 @@ def iz_orani(gri: np.ndarray, zemin: np.ndarray, parcalar, sutun: tuple[int, int
 
 
 KENAR_IZ_SATIR = 0.15   # kenar şeridinde bir satırın hücre genişliğinin bu oranından fazlası koyuysa iz satırı
-KENAR_KOMSU_BOS = 0.10  # komşu hücrelerde aynı satır (±1) bu oranın altındaysa satır bu hücreye özgü
+KENAR_KOMSU_BOS = 0.10  # öteki hücrelerde ya da şablonda aynı satır (±1) bu oranı aşıyorsa basılı çizgi
 KENAR_IZ_EN_AZ = 15     # hücreye özgü satırlarda en az bu kadar koyu piksel varsa kenar izi
 
 
-def kenar_izleri(gri: np.ndarray, zemin: np.ndarray, parcalar, sutunlar) -> list[bool]:
+def _kenar_maskesi(gri: np.ndarray, zemin: np.ndarray, a: int, b: int, c0: int, c1: int) -> np.ndarray:
+    g = gri[a:b, c0:c1].astype(np.int16)
+    return (g < IZ_KOYU) & (g < zemin[a:b, c0:c1].astype(np.int16) - IZ_KARSITLIK)
+
+
+def _yay(profil: np.ndarray, pay: int = 1) -> np.ndarray:
+    """Satır profilini ±pay satır en büyük değerle genişlet (küçük eğim ve hizalama farkı)."""
+    sonuc = profil.copy()
+    for k in range(1, pay + 1):
+        sonuc[k:] = np.maximum(sonuc[k:], profil[:-k])
+        sonuc[:-k] = np.maximum(sonuc[:-k], profil[k:])
+    return sonuc
+
+
+def kenar_izleri(gri: np.ndarray, zemin: np.ndarray, parcalar, sutunlar,
+                 sablon_gri: np.ndarray | None = None, sablon_zemin: np.ndarray | None = None) -> list[bool]:
     """Her seçenek hücresinin üst ya da alt kenarına yakın kalem izi.
 
     Doluluk ve iz ölçümü tablo kenarına yakın çizgi piksellerini (KENAR_BANDI) ve hücre payını
     (HUCRE_PAYI) saymaz; kenara 9 piksel yakın çizilmiş kısa yatay iz bu yüzden görünmüyordu
     (PR #48 incelemesi). Kenardan hücre içine HUCRE_PAYI + 4 piksellik şeritte koyu satırlar
-    (iz ölçütü) bulunur. Basılı çizgi (tek ya da çift) komşu hücrelerde de aynı satırlarda görünür;
-    kalem izi yalnız kendi hücresindedir. Komşu hücrelerde (±1 satır) karşılığı olmayan satırlarda
-    yeterli koyu piksel olan hücre işaretlenir. Çizgiye yapışık iz de çizgiyi o hücrede kalınlaştırdığı
-    için böyle yakalanır."""
+    (iz ölçütü) bulunur ve iki dayanakla karşılaştırılır:
+    - Komşu hücreler: basılı çizgi (tek ya da çift) iki yandaki hücrelerde de aynı satırlarda (±1)
+      görünür; çizgiye yapışık iz çizgiyi yalnız kendi hücresinde kalınlaştırır.
+    - Çoğunluk: basılı çizgi öteki hücrelerin dörtte en az üçünde (±2) görünür. İki komşu hücredeki
+      izler birbirini basılı çizgi gibi göstermez.
+    - Hizalanmış boş şablon (verilirse): basılı çizgi şablonun aynı şeridinde de vardır; kalem izi yoktur.
+      Bu, aynı yükseklikte birçok hücreye düşen izi de yakalar (karar 0002, 3. adım).
+    Dayanaklardan birinde karşılığı olmayan koyu satırlarda yeterli piksel olan hücre işaretlenir.
+    Çizgiye yapışık iz de çizgiyi kalınlaştırdığı için böyle yakalanır."""
     sonuc = [False] * len(sutunlar)
     h = gri.shape[0]
     for _, y0, y1 in parcalar:
@@ -629,23 +649,64 @@ def kenar_izleri(gri: np.ndarray, zemin: np.ndarray, parcalar, sutunlar) -> list
             a, b = max(0, a), min(h, b)
             if b <= a:
                 continue
-            seritler = []
-            for x0, x1 in sutunlar:
-                c0, c1 = x0 + HUCRE_PAYI, x1 - HUCRE_PAYI
-                g = gri[a:b, c0:c1].astype(np.int16)
-                m = (g < IZ_KOYU) & (g < zemin[a:b, c0:c1].astype(np.int16) - IZ_KARSITLIK)
-                seritler.append(m)
-            profiller = [m.mean(axis=1) if m.size else np.zeros(b - a) for m in seritler]
+            araliklar = [(x0 + HUCRE_PAYI, x1 - HUCRE_PAYI) for x0, x1 in sutunlar]
+            seritler = [_kenar_maskesi(gri, zemin, a, b, c0, c1) if c1 > c0 else None for c0, c1 in araliklar]
+            ham = [m.mean(axis=1) if m is not None and m.size else np.zeros(b - a) for m in seritler]
+            yakin = [_yay(p, 1) for p in ham]   # komşu hücre, ±1 satır: çizgiye yapışık iz
+            genis = [_yay(p, 2) for p in ham]   # uzak hücreler, ±2 satır: satır boyunca küçük eğim
             for j, m in enumerate(seritler):
-                if not m.size:
+                if m is None or not m.size:
                     continue
-                komsular = [profiller[k] for k in (j - 1, j + 1) if 0 <= k < len(seritler)]
-                if not komsular:
+                koyu = m.mean(axis=1) > KENAR_IZ_SATIR
+                # 1) İki yanındaki hücrelerde (±1) karşılığı olmayan satır.
+                komsular = [yakin[k] for k in (j - 1, j + 1) if 0 <= k < len(seritler)]
+                if komsular:
+                    basili = np.max(komsular, axis=0) >= KENAR_KOMSU_BOS
+                    if int(m[koyu & ~basili].sum()) >= KENAR_IZ_EN_AZ:
+                        sonuc[j] = True
+                        continue
+                # 2) Öteki hücrelerin çoğunda (dörtte en az üç, ±2) karşılığı olmayan satır: iki komşu
+                # hücredeki izler birbirini basılı çizgi gibi göstermez.
+                digerleri = [genis[k] >= KENAR_KOMSU_BOS for k in range(len(seritler)) if k != j]
+                if len(digerleri) >= 2:
+                    basili = np.sum(digerleri, axis=0) >= len(digerleri) - 1
+                    if int(m[koyu & ~basili].sum()) >= KENAR_IZ_EN_AZ:
+                        sonuc[j] = True
+                        continue
+            # 3) Hizalanmış boş şablon (verilirse): şablon şeridi ±4 piksel kaydırılarak girdiyle en iyi
+            # örtüşen konuma getirilir (hizalamanın sayfa kenarlarındaki 2–3 piksellik artık hatası). Şablonda
+            # çizgi bulunan satırlarla (±1) hiç örtüşmeyen, hücrenin kendi tarafındaki ayrık koyu satır
+            # grupları iz sayılır. Aynı yükseklikte birçok hücreye düşen ayrık izi de yakalar (karar 0002,
+            # 3. adım). Çizgiye değen iz burada sayılmaz: bulanık, eğik ya da soluk basılmış çizgi de şablondan
+            # kalın görünür ve ikisi satır profilinden ayrılamaz.
+            if sablon_gri is None or sablon_zemin is None or sablon_gri.shape != gri.shape:
+                continue
+            satir_y = np.arange(a, b)
+            kendi = satir_y > y_kenar if asagi else satir_y < y_kenar
+            for j, m in enumerate(seritler):
+                if m is None or not m.size or sonuc[j]:
                     continue
-                komsu = np.max(komsular, axis=0)
-                komsu = np.maximum(komsu, np.maximum(np.roll(komsu, 1), np.roll(komsu, -1)))
-                ozgu = (profiller[j] > KENAR_IZ_SATIR) & (komsu < KENAR_KOMSU_BOS)
-                if int(m[ozgu].sum()) >= KENAR_IZ_EN_AZ:
+                c0, c1 = araliklar[j]
+                aa, bb = max(0, a - 4), min(h, b + 4)
+                sablon_profil = _kenar_maskesi(sablon_gri, sablon_zemin, aa, bb, c0, c1).mean(axis=1) >= KENAR_KOMSU_BOS
+                girdi_profil = m.mean(axis=1) >= KENAR_KOMSU_BOS
+                en_iyi = None
+                for kay in range(-4, 5):
+                    bas = a - aa + kay
+                    if bas < 0 or bas + (b - a) > len(sablon_profil):
+                        continue
+                    aday = sablon_profil[bas:bas + (b - a)]
+                    ortusme = int((aday & girdi_profil).sum())
+                    if en_iyi is None or ortusme > en_iyi[0] or (ortusme == en_iyi[0] and abs(kay) < abs(en_iyi[1])):
+                        en_iyi = (ortusme, kay, aday)
+                if en_iyi is None:
+                    continue
+                sablonda = _yay(en_iyi[2].astype(float), 1) > 0
+                koyu = m.mean(axis=1) > KENAR_IZ_SATIR
+                ayrik = sum(int(m[g0:g1 + 1][koyu[g0:g1 + 1] & kendi[g0:g1 + 1]].sum())
+                            for g0, g1 in _grupla(np.where(girdi_profil)[0], bosluk=1)
+                            if not sablonda[g0:g1 + 1].any())
+                if ayrik >= KENAR_IZ_EN_AZ:
                     sonuc[j] = True
     return sonuc
 
@@ -744,6 +805,13 @@ def oku(girdi, sablon: Sablon, sayfa_gruplamasi: str | None = None, hizalayici=N
     kapsanan = set()
     yapi_sayfasi = {s.indeks: s for s in yapilar}
     zeminler = [yerel_zemin(g) for g in goruntuler]
+    # Hizalanmış girdide kenar izi boş şablonla da karşılaştırılır (aynı koordinatlar).
+    sablon_seridi = {}
+    if hizalama_tipleri is not None:
+        for s_ in yapilar:
+            sg = sablon.sayfalar.get(s_.tip)
+            if sg is not None and sg.shape == goruntuler[s_.indeks].shape:
+                sablon_seridi[s_.indeks] = (sg, yerel_zemin(sg))
     cizgiler = [tablo_cizgileri(g, yapi_sayfasi.get(i)) for i, g in enumerate(goruntuler)]
     sapmalar = {s.indeks: round(cizgi_sapmasi(goruntuler[s.indeks], s, sablon.geometri), 2) for s in yapilar}
     sonuc["cizgi_sapmasi"] = [sapmalar[i] for i in sorted(sapmalar)]
@@ -812,7 +880,8 @@ def oku(girdi, sablon: Sablon, sayfa_gruplamasi: str | None = None, hizalayici=N
         # Kenara yakın, basılı çizgiden ayrılamayan iz: işaretli sayılmayan hücrede varsa incelemeye.
         kenarli = set()
         for p in satir.parcalar:
-            for j, var in enumerate(kenar_izleri(goruntuler[p[0]], zeminler[p[0]], [p], sayfa_sutunlari[p[0]])):
+            sg, sz = sablon_seridi.get(p[0], (None, None))
+            for j, var in enumerate(kenar_izleri(goruntuler[p[0]], zeminler[p[0]], [p], sayfa_sutunlari[p[0]], sg, sz)):
                 if var and j + 1 not in isaretli:
                     kenarli.add(j + 1)
         izli += sorted(kenarli - set(izli))

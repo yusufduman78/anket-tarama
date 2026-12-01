@@ -467,31 +467,48 @@ def sutun_siniri_olcumu(klasor: str, beklenen: dict, sablon, gecici: str) -> dic
 def kalem_izi_olcumu(klasor: str, beklenen: dict, sablon, gecici: str) -> dict:
     """Hücre içindeki ince yatay kalem izi "boş" otomatik kabul edilmemeli (PR #48 incelemesi).
 
-    temiz.pdf 1. sayfasında boş OLCEK_03'ün (satır y 594–674) 1. şıkkına gri 100, 3 piksel kalınlıkta
-    üç kısa yatay parça çizilir (x 460–484, 491–516, 523–548):
-    - y=637, hücre ortası: noktalı çizgi yolu parçaları çizgi sayabilir; doluluk yalnız tablo kenarına
-      yakın çizgileri çıkardığı için iz 1. şık okunmalı.
-    - satırın üst çizgisinden 9, 12 ve 15 piksel içeride: kenar bandı ve hücre payı nedeniyle iz
-      ölçülmeyebilir; basılı çizgiden ayrılamıyorsa satır incelemeye gitmeli, "boş" kabul edilmemeli.
-    Her durum hizalamasız ve hizalamalı okunur."""
+    temiz.pdf 1. sayfasında boş OLCEK_03'e (satır y 594–674) gri 100, 3 piksel kalınlıkta üç kısa
+    yatay parça çizilir:
+    - 1. şıkta (x 460–484, 491–516, 523–548), hücre ortasında (y=637): noktalı çizgi yolu parçaları
+      çizgi sayabilir; doluluk yalnız tablo kenarına yakın çizgileri çıkardığı için iz 1. şık okunmalı.
+    - 1. şıkta, satırın üst çizgisinden 9, 12 ve 15 piksel içeride: kenar bandı ve hücre payı nedeniyle
+      iz ölçülmeyebilir; basılı çizgiden ayrılamıyorsa satır incelemeye gitmeli.
+    - İki komşu şıkta (1. ve 2.) aynı yükseklikte, kenardan 5 ve 9 piksel: izler birbirini basılı çizgi
+      gibi göstermemeli (karar 0002).
+    - Dört şıkta aynı yükseklikte, kenardan 9 piksel (çizgiden ayrık): komşu karşılaştırması yetmez;
+      hizalamalı okumada boş şablonla karşılaştırma yakalamalı. Hizalamasız okumada şablon dayanağı yok,
+      ölçülmez. Çizgiye değen (kenardan ~5 px) ve üç ya da daha çok hücreye düşen iz kapsam dışı.
+    Satır "boş" ya da 1. şık dışında bir değerle otomatik kabul edilmemeli."""
     sayfalar = okuyucu.pdf_sayfalari(os.path.join(klasor, "temiz.pdf"))
+    sutunlar = okuyucu.sayfa_yapisi(0, sayfalar[0], sablon.geometri).sutunlar
     yol2 = os.path.join(gecici, "kalem-izi-2.png")
     cv2.imwrite(yol2, sayfalar[1])
     hizalayici = hizalama.Hizalayici(sablon)
+
+    def parcalar(sutun_sayisi, y):
+        if sutun_sayisi == 1:
+            return [((460, y), (484, y)), ((491, y), (516, y)), ((523, y), (548, y))]
+        return [((x0 + 25 + k * 32, y), (x0 + 49 + k * 32, y)) for x0, _ in sutunlar[:sutun_sayisi] for k in range(3)]
+
+    durumlar = [("1. şık, hücre ortası", 1, 637, True), ("1. şık, üst kenardan 9 px", 1, 603, True),
+                ("1. şık, üst kenardan 12 px", 1, 606, True), ("1. şık, üst kenardan 15 px", 1, 609, True),
+                ("1. ve 2. şık, üst kenardan 5 px", 2, 599, True), ("1. ve 2. şık, üst kenardan 9 px", 2, 603, True),
+                ("1–4. şık, üst kenardan 9 px", 4, 603, False)]
     kontroller = []
-    for konum, y in (("hücre ortası", 637), ("üst kenardan 9 px", 603), ("üst kenardan 12 px", 606),
-                     ("üst kenardan 15 px", 609)):
+    for konum, sayi, y, hizalamasiz_da in durumlar:
         sayfa1 = sayfalar[0].copy()
-        for x0, x1 in ((460, 484), (491, 516), (523, 548)):
-            cv2.line(sayfa1, (x0, y), (x1, y), 100, 3)
-        yol1 = os.path.join(gecici, f"kalem-izi-{y}-1.png")
+        for p0, p1 in parcalar(sayi, y):
+            cv2.line(sayfa1, p0, p1, 100, 3)
+        yol1 = os.path.join(gecici, f"kalem-izi-{sayi}-{y}-1.png")
         cv2.imwrite(yol1, sayfa1)
         for ad, h in (("hizalamasız", None), ("hizalamalı", hizalayici)):
+            if h is None and not hizalamasiz_da:
+                continue
             c = okuyucu.oku([yol1, yol2], sablon, "doğrulanmış", h)
             alan = next((a for a in c.get("alanlar", []) if a["alan_kodu"] == "OLCEK_03"), {})
             bos_kabul = alan.get("inceleme_karari") == KABUL and alan.get("durum") == "boş"
             yanlis_secenek = alan.get("inceleme_karari") == KABUL and alan.get("deger") not in (None, "1")
-            kontroller.append((f"{konum}, {ad}: OLCEK_03 1. şıktaki kalem izi boş sayılmadı",
+            kontroller.append((f"{konum}, {ad}: OLCEK_03 kalem izi boş sayılmadı",
                                bool(alan) and not bos_kabul and not yanlis_secenek,
                                f"{alan.get('durum')} {alan.get('deger')}, {alan.get('inceleme_karari')}, "
                                f"doluluk {alan.get('doluluk')}"))
