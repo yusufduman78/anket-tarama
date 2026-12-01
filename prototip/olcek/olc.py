@@ -22,7 +22,7 @@ from . import fotograf_uret, hizalama, okuyucu, sablon_hazirla, soru_metni
 
 KABUL = "otomatik kabul"
 
-# Soru metni doğrulayıcısı main() içinde bir kez kurulur; bütün okumalarda kullanılır.
+# Soru metni doğrulayıcısı main() içinde bir kez kurulur; _oku çağrılarında kullanılır.
 _metin_dogrulayici = None
 
 
@@ -474,6 +474,122 @@ def taranmis_sablon_olcumu(klasor: str, beklenen: dict, gecici: str) -> dict:
                               "otomatik_kabul_hatasi": toplam_hatali, "inceleme": "-"}}
 
 
+def sutun_siniri_olcumu(klasor: str, beklenen: dict, sablon, gecici: str) -> dict:
+    """Seçenek sütunları bulunamayan sayfa (PR #48 incelemesi, P1).
+
+    temiz.pdf sayfalarında 2. ile 3. seçenek arasındaki dikey çizgi silinir (yalnız 1. sayfa,
+    yalnız 2. sayfa, ikisi birden). Etkilenen sayfanın satırları otomatik kabul edilmemeli ve
+    sutun_siniri_bulunamadi gerekçesiyle incelemeye gitmeli; diğer sayfa normal okunmalı."""
+    ref = _ref_olcek(beklenen["referans_formlar"]["PILOT-A"])
+    sayfalar = okuyucu.pdf_sayfalari(os.path.join(klasor, "temiz.pdf"))
+    x = sablon.geometri.secenek[2]
+    temiz_beklenen = next(s["beklenen"] for s in beklenen["senaryolar"] if s["girdi"] == "temiz.pdf")
+    normal_inceleme = set(temiz_beklenen["incelemeye_gidecek_alanlar"])
+    kontroller = []
+    for ad, silinen in (("1. sayfa", {0}), ("2. sayfa", {1}), ("iki sayfa", {0, 1})):
+        yollar = []
+        for i, g in enumerate(sayfalar):
+            g = g.copy()
+            if i in silinen:
+                g[:, x - 4:x + 5] = 255
+            yollar.append(os.path.join(gecici, f"sutunsuz-{len(yollar)}-{''.join(map(str, sorted(silinen)))}.png"))
+            cv2.imwrite(yollar[-1], g)
+        c = _oku(yollar, sablon, "doğrulanmış")
+        alanlar = c.get("alanlar", [])
+        otomatik, hatali = _okuma_ozeti(c, ref)
+        sutunsuz = {a["alan_kodu"] for a in alanlar if a.get("inceleme_gerekcesi") == "sutun_siniri_bulunamadi"}
+        beklenen_inceleme = {
+            okuyucu.alan_kodu(i) for i in range(okuyucu.SORU_SAYISI)
+            if (0 if i < sablon.sayfa1_soru else 1) in silinen
+        }
+        beklenen_otomatik = len(ref.keys() - beklenen_inceleme - normal_inceleme)
+        kontroller.append((f"{ad}: sütun çizgisi eksik, o sayfanın satırları incelemeye gitti",
+                           not hatali and sutunsuz == beklenen_inceleme and otomatik == beklenen_otomatik,
+                           f"sutun_siniri_bulunamadi {len(sutunsuz)}/{len(beklenen_inceleme)}, "
+                           f"otomatik kabul {otomatik}/{beklenen_otomatik}, hatalı: {hatali or 'yok'}"))
+    return {"girdi": "seçenek sütunları bulunamayan sayfa", "cikti": {"notlar": []},
+            "degerlendirme": {"kontroller": kontroller, "otomatik_kabul": "-", "otomatik_kabul_hatasi": 0,
+                              "inceleme": "-"}}
+
+
+def kalem_izi_olcumu(klasor: str, beklenen: dict, sablon, gecici: str) -> dict:
+    """Hücre ortasındaki ince yatay kalem izi tablo çizgisi sayılıp silinmemeli (PR #48 incelemesi, P1).
+
+    temiz.pdf 1. sayfasında boş OLCEK_03'ün 1. şıkkına y=637'de gri 100, 3 piksel kalınlıkta üç kısa
+    yatay parça çizilir (x 460–484, 491–516, 523–548). Noktalı çizgi yolu bu parçaları birleştirip
+    çizgi sayabilir; doluluk hesabı yalnız bulunan tablo kenarlarının yakınındaki çizgileri çıkardığı
+    için iz işaret olarak kalmalı. Hizalamasız ve hizalamalı okumada OLCEK_03 "boş" otomatik kabul
+    edilmemeli."""
+    sayfalar = okuyucu.pdf_sayfalari(os.path.join(klasor, "temiz.pdf"))
+    sayfa1 = sayfalar[0].copy()
+    for x0, x1 in ((460, 484), (491, 516), (523, 548)):
+        cv2.line(sayfa1, (x0, 637), (x1, 637), 100, 3)
+    yollar = [os.path.join(gecici, "kalem-izi-1.png"), os.path.join(gecici, "kalem-izi-2.png")]
+    cv2.imwrite(yollar[0], sayfa1)
+    cv2.imwrite(yollar[1], sayfalar[1])
+    kontroller = []
+    for ad, hizalayici in (("hizalamasız", None), ("hizalamalı", hizalama.Hizalayici(sablon))):
+        c = okuyucu.oku(yollar, sablon, "doğrulanmış", hizalayici)
+        alan = next((a for a in c.get("alanlar", []) if a["alan_kodu"] == "OLCEK_03"), {})
+        bos_kabul = alan.get("inceleme_karari") == KABUL and alan.get("durum") == "boş"
+        kontroller.append((f"{ad}: OLCEK_03 1. şıktaki kısa yatay kalem izi boş sayılmadı",
+                           bool(alan) and not bos_kabul,
+                           f"{alan.get('durum')} {alan.get('deger')}, {alan.get('inceleme_karari')}, "
+                           f"doluluk {alan.get('doluluk')}"))
+    return {"girdi": "hücre içindeki ince yatay kalem izi", "cikti": {"notlar": []},
+            "degerlendirme": {"kontroller": kontroller, "otomatik_kabul": "-", "otomatik_kabul_hatasi": 0,
+                              "inceleme": "-"}}
+
+
+GERCEK_TARAMA = "tarama-2026-11-30"  # #35: fiziksel baskının toplu tarayıcı taramaları (kurgu yanıtlar)
+
+
+def gercek_tarama_olcumu(klasor: str, gecici: str) -> dict | None:
+    """Gerçek taramalar (#35): açık gri, noktalı tablo çizgileri ve kalemle atılmış ince işaretler.
+
+    Ters taranmış boş formdan sablon_hazirla ile şablon hazırlanmalı; doldurulmuş formların her
+    sayfası hizalanmalı ve yerleşim kaynaklı incelemeye gitmemeli. Boş taranan form-01'in 26 alanı
+    "boş" otomatik kabul edilmeli. form-02'nin her satırında işaret var (taramada gözle doğrulandı):
+    hiçbir alanı "boş" otomatik kabul edilmemeli. İşaret eşikleri #50'de; burada yalnız açık
+    işaretin boş sayılmaması ölçülür."""
+    kok = os.path.join(klasor, GERCEK_TARAMA)
+    if not os.path.isdir(kok):
+        return None
+    kontroller = []
+    try:
+        duz, geo, yollar = sablon_hazirla.sablon_hazirla(okuyucu.pdf_sayfalari(os.path.join(kok, "bos-form.pdf")))
+    except ValueError as e:
+        kontroller.append(("boş form taramasından şablon hazırlandı", False, str(e)))
+        duz = None
+    if duz is not None:
+        dosyalar = []
+        for i, g in enumerate(duz):
+            dosyalar.append(os.path.join(gecici, f"gercek-sablon-{i + 1}.png"))
+            cv2.imwrite(dosyalar[-1], g)
+        sablon = okuyucu.sablon_yukle(dosyalar)
+        kontroller.append(("boş form taramasından şablon hazırlandı", True,
+                           f"düzleştirme {yollar}; geometri {sablon.geometri.ozet()}"))
+        hizalayici = hizalama.Hizalayici(sablon)
+        for ad in sorted(f for f in os.listdir(kok) if f.startswith("form-") and f.endswith(".pdf")):
+            c = okuyucu.oku(os.path.join(kok, ad), sablon, "doğrulanmış", hizalayici)
+            alanlar = c.get("alanlar", [])
+            yerlesim = sorted(a["alan_kodu"] for a in alanlar if a.get("inceleme_gerekcesi") in YERLESIM_GEREKCELERI)
+            if c.get("birlesik_form_sayisi") != 1:
+                yerlesim = [f"form okunmadı: {c.get('inceleme_gerekcesi')}"]
+            bos = sorted(a["alan_kodu"] for a in alanlar if a["inceleme_karari"] == KABUL and a["durum"] == "boş")
+            kontroller.append((f"{ad} hizalandı ve yerleşim kaynaklı inceleme yok", not yerlesim,
+                               f"yerleşim kaynaklı inceleme {yerlesim or 'yok'}"))
+            if ad == "form-01.pdf":
+                kontroller.append((f"{ad}: boş form 26 alan 'boş' otomatik kabul", len(bos) == okuyucu.SORU_SAYISI,
+                                   f"boş otomatik kabul {len(bos)}/26"))
+            elif ad == "form-02.pdf":
+                kontroller.append((f"{ad}: işaretli satırlar 'boş' otomatik kabul edilmedi", not bos,
+                                   f"boş otomatik kabul: {', '.join(bos) or 'yok'}"))
+    return {"girdi": f"gerçek taramalar ({GERCEK_TARAMA})", "cikti": {"notlar": []},
+            "degerlendirme": {"kontroller": kontroller, "otomatik_kabul": "-", "otomatik_kabul_hatasi": "-",
+                              "inceleme": "-"}}
+
+
 def rapor(sonuclar: list[dict]) -> str:
     satirlar = ["# Ölçek okuyucu ölçümü", "",
                 "| Senaryo | Kontroller | Otomatik kabul | Otomatik kabul hatası | İncelemeye giden "
@@ -559,6 +675,9 @@ def main(argv=None) -> int:
         # Satır değişimini yalnızca soru metni doğrulaması yakalayabilir; OCR'sız yöntem bu testi
         # tasarım gereği geçemez (iki yanlış otomatik kabul), bu yüzden atlanır.
         varsayilan["cikti"]["notlar"].append("--ocrsuz: satır değişimi senaryosu atlandı")
+    with tempfile.TemporaryDirectory(prefix="anket-sutun-") as gecici:
+        sonuclar.append(sutun_siniri_olcumu(args.klasor, beklenen, sablon, gecici))
+        sonuclar.append(kalem_izi_olcumu(args.klasor, beklenen, sablon, gecici))
 
     if not args.fotografsiz:
         hizalayici = hizalama.Hizalayici(sablon)
@@ -567,6 +686,9 @@ def main(argv=None) -> int:
             sonuclar.append(fotograf_negatifleri(args.klasor, beklenen, sablon, hizalayici, gecici))
             sonuclar.append(sablon_hazirlama_olcumu(args.klasor, beklenen, gecici))
             sonuclar.append(taranmis_sablon_olcumu(args.klasor, beklenen, gecici))
+            gercek = gercek_tarama_olcumu(args.klasor, gecici)
+            if gercek is not None:
+                sonuclar.append(gercek)
 
     if args.json:
         with open(args.json, "w", encoding="utf-8") as f:

@@ -79,16 +79,17 @@ sonuc = okuyucu.oku(["foto-1.jpg", "foto-2.jpg"], sablon, "doğrulanmış", hiza
    - Görüntü şablon boyutuna (1241×1754) düzeltilir. Işık farkları, görüntü kâğıt parlaklığı tahminine bölünerek dengelenir.
    - Şu durumlarda sayfa okunmaz, form incelemeye gider: tutarlı eşleşme 120'den az (`hizalama_basarisiz`); iki şablon sayfası yakın skor veriyor (`sayfa_tipi_belirsiz`); eşleşmeler sayfanın küçük bir bölgesinde (`hizalama_zayif`); şablonun basılı tablo alanının bir köşesi fotoğraf dışında (`sayfa_kismen_gorunur`). Kâğıdın boş kenar payı denetlenmez: tam kadraj ya da kenarı kırpılmış kâğıt, tablo görünüyorsa okunur. Hizalamanın seçtiği sayfa tipi tablo yapısıyla çelişirse de form incelemeye gider.
 1. **Sayfa yapısı:** Her sayfada yatay ve dikey tablo çizgileri, şablon geometrisinin gösterdiği bölgelerde aranır.
+   - Gerçek baskıda çizgiler açık gri ve noktalı: çizgi maskesi iki yolun birleşimidir. Düz çizgiler 160 gri eşiğiyle bulunur. Noktalı çizgiler için 200 gri eşiği altında ve yerel zeminden en az 25 düzey koyu pikseller kullanılır (gölge geçişleri çizgi sayılmaz); 7 pikselden kalın bileşenler (yazı, işaret) çıkarılır ve noktalar arasındaki en çok 5 piksellik boşluklar çizgi yönünde kapatılır. Kalınlık süzgeci olmadan yazı satırları sahte çizgiye dönüşür; süzgeç yalnız noktalı yolda olduğu için yazı değen düz çizgi yine bulunur.
    - Ölçek başlığı, yalnızca seçenek sütunlarında görünen çizgiden tanınır.
-   - Seçenek sütunları dikey çizgilerden çıkarılır.
+   - Seçenek sütunları dikey çizgilerden çıkarılır: her sınır, şablondaki konumuna 15 piksel içinde en yakın çizgidir. Fazladan bir çizgi (gölge kenarı, işaret) sütunları kaydırmaz. Her satır kendi sayfasının sütunlarıyla ölçülür. Bir sayfada altı sınırdan biri bulunamazsa o sayfanın satırları otomatik kabul edilmez, `sutun_siniri_bulunamadi` gerekçesiyle incelemeye gider.
    - Sayfa tipi şöyle belirlenir: üst bilgi satırları varsa sayfa 1, açık uçlu tablo varsa sayfa 2.
 2. **Sayfa sırası ve eksik sayfa:** Sayfalar tipe göre sıralanır. Ters sıra kaydedilir. Eksik sayfanın soruları `görüntü eksik` olur.
 3. **Bölünen satır:** Sayfa 1 tekrar eden bir başlıkla ve yarım bir satırla bitiyor, sayfa 2 de başlıksız başlıyorsa, iki parça tek soru olarak birleştirilir.
 4. **Soruya bağlama:** Bulunan satırların yükseklikleri, şablondaki 26 sorunun beklenen yükseklikleriyle sırasıyla hizalanır.
    - Bir satır iki ya da üç şablon satırını kapsıyorsa çizgi eksik demektir; bu sorular `satir_siniri_dogrulanamadi` gerekçesiyle incelemeye gider.
    - Böylece eksik çizgiden sonraki sorular kaymaz.
-5. **İşaret:** Her hücrede kenardan 8 piksel içeride koyu piksel oranı ölçülür. Sayfada bulunan tablo çizgisi pikselleri sayılmaz; böylece hücreye giren eğik bir çizgi parçası işaret sayılmaz.
-   - `≥ 0,020`: işaretli; `0,008–0,020`: belirsiz.
+5. **İşaret:** Her hücrede kenardan 8 piksel içeride koyu piksel oranı ölçülür. Tablo çizgisi pikselleri sayılmaz; böylece hücreye giren eğik bir çizgi parçası işaret sayılmaz. Yalnız bulunan satır ayırıcılarına ve sütun sınırlarına 12 piksel yakın çizgiler çıkarılır: hücrenin ortasındaki ince yatay kalem izi çizgi maskesine girse de işaret sayılır.
+   - `≥ 0,020`: işaretli; `0,0015–0,020`: belirsiz. Alt sınır gerçek taramalara göre düşürüldü: kalemle atılmış ince işaretler 0,0019–0,008, boş hücreler en çok 0,0012 ölçüldü. İşaret eşikleri #50'de belirlenecek.
    - Tek işaret `tek seçim`, birden fazlası `çoklu` (incelemeye), hiç işaret yoksa `boş` olur.
 6. **Sayfa gruplaması:** Çok sayfalı bir girdi, sayfaların aynı nüshaya ait olduğu açıkça bildirilmedikçe (`sayfa_gruplamasi="doğrulanmış"`) birleştirilmez; form `belirsiz_eslesme` ile incelemeye gider. Ölçümde bu bilgi `beklenen.json`'daki `girdi_baglami`'ndan gelir; eksikse doğrulanmış sayılmaz.
 7. **Kâğıt kıvrımı:** Her satır sınır çizgisinin sütundan sütuna dikey sapması ölçülür. Bir sayfada 4 pikseli (hücre payının yarısı) aşarsa kâğıt kıvrık sayılır; homografi bunu düzeltemediği için o sayfanın soruları `sayfa_bukuk` ile incelemeye gider. Ölçülen değer çıktıda `cizgi_sapmasi` alanındadır.
@@ -124,13 +125,63 @@ sonuc = okuyucu.oku(["foto-1.jpg", "foto-2.jpg"], sablon, "doğrulanmış", hiza
   - Her koşulda aynı baskının açılı ve gölgeli fotoğrafları bu şablonla okunur. Yanlış otomatik kabul olmamalı ve hiçbir alan yerleşim kaynaklı incelemeye gitmemeli (satır sınırı, yerleşim, kıvrım, eksik sayfa). İşaret eşiğine takılan alanlar (#50) ayrıca sayılır.
   - Soru metni doğrulaması açıkken `soru_metni_celiskisi` de yerleşim kaynaklı sayılır; yalnız OCR yüzünden incelemeye giden satırlar (`soru_metni_dogrulanamadi`) ayrıca raporlanır.
 - **Taranmış şablon:** `fotograf_uret.tara`, #53'teki iki tarayıcı profilini taklit eder (300 dpi, ±0,7°, 1,5–2 mm kayma, JPEG 85; 200 dpi, ±1,25°, 2–3 mm, JPEG 60; sayfalar ters yönde). Temiz ve farklı baskının bir profildeki taraması doğrudan şablon olarak verilir; aynı baskının iki profildeki taramaları bu şablonla okunur. `temiz.pdf` şablonuyla temiz baskının taramaları da okunur. Yanlış otomatik kabul olmamalı, yerleşim kaynaklı inceleme olmamalı.
+- **Sütun sınırı bulunamayan sayfa:** `temiz.pdf`'te 2. ile 3. seçenek arasındaki çizgi 1. sayfada, 2. sayfada ve ikisinde birden silinir. O sayfanın bütün soruları `sutun_siniri_bulunamadi` ile incelemeye gitmeli, yanlış otomatik kabul olmamalı. Soru metni doğrulaması açıkken de bu kontrol geçerli.
+- **Hücre içindeki ince kalem izi:** `temiz.pdf`'te boş `OLCEK_03`'ün 1. şıkkına üç kısa yatay kalem parçası çizilir (PR #48 incelemesindeki örnek). Hizalamasız ve hizalamalı okumada alan `boş` otomatik kabul edilmemeli.
+- **Gerçek taramalar** (`tarama-2026-11-30/`, #35; fotoğraf ölçümüyle birlikte çalışır): Ters taranmış boş formdan `sablon_hazirla` ile şablon hazırlanmalı. `form-01`–`form-06`'nın her sayfası hizalanmalı, yerleşim kaynaklı inceleme olmamalı. Boş `form-01`'in 26 alanı `boş` otomatik kabul edilmeli. Her satırı işaretli `form-02`'de hiçbir alan `boş` otomatik kabul edilmemeli.
 - `bolunen-satir.pdf`, Word–PDF dönüşümünden çıkan farklı bir sayfa düzeni; basılı formun fotoğrafı bu düzende olmadığı için fotoğraf ölçümüne alınmaz.
 
 ### Sınırlar
 
-- **Fiziksel baskıyla doğrulanmadı:** Şablon hazırlama ve geometri çıkarımı yalnızca sentetik baskılarla denendi. Gerçek baskının boş fotoğrafından hazırlanan şablonla hizalama ve okuma, boş form görüntülerinin bulunduğu ortamda ölçülmeli. Tablo çizgisi yolu, tablonun dış çerçevesinin dört kenarının da fotoğrafta göründüğünü varsayar. Görünmüyorsa köşeler elle verilmeli ya da düz bir tarama kullanılmalı.
+- **Fiziksel baskı yalnız taramayla denendi:** Şablon hazırlama, hizalama ve okuma #35'teki toplu tarayıcı taramalarıyla doğrulandı. Gerçek baskının fotoğrafı henüz denenmedi. Tablo çizgisi yolu, tablonun dış çerçevesinin dört kenarının da fotoğrafta göründüğünü varsayar. Görünmüyorsa köşeler elle verilmeli ya da düz bir tarama kullanılmalı.
 - **Sentetik fotoğraf gerçek fotoğraf değildir:** Geometri ve ışık bozulmaları programatik. Gerçek kalem işaretleri, el yazısı, mercek bozulması, odak kayması ve parlama ile [elle doldurma planındaki](../docs/arastirma/pilot-ornekleri/elle-doldurma-plani.md) fotoğraflarla yeniden ölçülmeli. Hizalama eşikleri (120 tutarlı eşleşme, 1,5 kat skor farkı, 4 piksel çizgi sapması) bu sentetik kümede seçildi.
 - **Kâğıt kıvrımı düzeltilmiyor:** Kıvrık sayfa yakalanıp incelemeye gönderiliyor, düzeltilmiyor. 3 piksel kıvrım genellikle okunuyor, daha fazlası incelemeye gidiyor. Gerçek fotoğraflarda inceleme oranı yüksek çıkarsa parçalı (yerel) hizalama ya da C yöntemi (köşe işaretleri) değerlendirilebilir.
 - **Eşikler:** 150 dpi temiz sentetik örneklerde ayarlandı. Gerçek kalem işaretleri, silgi izi ve tarama gürültüsüyle yeniden ayarlanmalı.
 - **Soru metinleri** `temiz.pdf`'ten OCR ile çıkarılıp görüntüyle karşılaştırılarak elle düzeltildi. Kurumdan gelen Word kaynağıyla karşılaştırılmalı. Benzerlik eşikleri (0,85 ve 0,05) sentetik kümede seçildi.
-- **Kapsam:** Üst bilgi ve açık uçlu alanlar okunmuyor.
+- **Kapsam:** Üst bilgi ve açık uçlu alanlar `olcek/` kapsamında değil, aşağıdaki `elyazisi/` modülünde ele alınır.
+
+## El yazısı okuyucu (`elyazisi/`)
+
+[Türkçe el yazısı araştırması](../docs/arastirma/turkce-el-yazisi-tanima.md) (#3), [çıktı biçimi](../docs/arastirma/cikti-bicimi.md) (#17) ve [veri işleme ortamı](../docs/arastirma/veri-isleme-ortami.md) (#19) notlarına uygun olarak Sayfa 1'deki 4 üst kısa alanı (`UST_BOLUM`, `UST_PROGRAM`, `UST_UYRUK`, `UST_CINSIYET`) ve Sayfa 2'deki 5 açık uçlu yanıt alanını (`ACIK_01`–`ACIK_05`) kırpar ve yerel bir motorla okur.
+
+```
+# Motorsuz: yalnızca alan kırpma, boş kutu ön filtresi ve #15/#17 güvenlik kontrolleri
+python -m prototip.elyazisi.olc docs/arastirma/pilot-ornekleri
+
+# Yerel Ollama VLM ile (yalnızca localhost/127.0.0.1 kabul edilir)
+python -m prototip.elyazisi.olc docs/arastirma/pilot-ornekleri --motor ollama --model qwen2.5vl:3b
+
+# Yerel Tesseract CLI ile (sentetik/basılı baseline)
+python -m prototip.elyazisi.olc docs/arastirma/pilot-ornekleri --motor tesseract
+```
+
+### Nasıl çalışır
+
+1. **Bölge kırpma (`kirpici.py`):** Tablo çizgilerinden Sayfa 1'deki 4 üst bilgi satırını (basılı etiket payı çıkarılarak) ve Sayfa 2'deki 5 açık uçlu yanıt kutusunu kırpar. İki sayfa arasında kayma olsa da (`bolunen-satir.pdf`) açık uçlu tablo sol dış çerçevenin ikinci parçasından dinamik olarak bulunur.
+2. **Boş kutu ön filtresi:** Koyu piksel sayısı ve oranı eşik altında kalan kutular VLM/OCR motoruna gönderilmeden `boş` olarak işaretlenir; böylece boş kutularda halüsinasyon önlenir ve 4 GB VRAM'de süre kazanılır.
+3. **Takılabilir yerel motorlar (`motor.py`):** `SadeceKirpmaMotoru` (varsayılan, dolu kutuları otomatik kabul etmez), yerel `OllamaMotoru` (`localhost` dışına istek atmayı reddeder, kırpımı en fazla 1024 px'e ölçekler) ve `TesseractMotoru` (CLI).
+4. **İnsan incelemesi:** Ollama ve Tesseract adaptörleri güven puanı üretmediğinden dolu alanların ham metni ve varsa sözlük önerisi incelemeye gider. İnceleme bekleyen metin kesinleşmiş değer olarak işlenmez.
+5. **Ölçüm (`olc.py`):** `beklenen.json` üzerindeki 9 metin alanını `#4` kurallarıyla ve `#15` güvenli sayfa gruplamasıyla doğrular. Ham metin kısa alanlarda tam eşleşme, açık uçlu alanlarda toplam düzenleme hatasının toplam referans grafem veya kelime sayısına bölünmesiyle ölçülür.
+
+### Sınırlar
+
+- **Çözünürlük ve fotoğraf hizalama:** `olcek/` ile aynı 150 dpi düz görüntü varsayımını paylaşır; gerçek fotoğraflar için hizalama (homografi) entegrasyonu PR #48 sonrasında bağlanacaktır.
+- **Gerçek el yazısı ölçümü:** Programatik sentetik PDF'ler kırpma ve boru hattı doğrulaması sağlar; gerçek Türkçe el yazısı CER/WER değerleri elle doldurulmuş sentetik nüshalar (`#35`) ve yerel VLM ile ölçülecektir.
+
+## Birleşik okuyucu ve `#17`/`#18` çıktıları (`birlesik/`)
+
+`olcek/` ve `elyazisi/` modüllerini değiştirmeden tek komutta birleştirir; 35 alanın tamamı için [çıktı biçimi](../docs/arastirma/cikti-bicimi.md) (`#17`) ve [insan incelemesi](../docs/arastirma/insan-incelemesi.md) (`#18`) dosyalarını üretir.
+
+```
+# Pilot klasöründeki tüm senaryoları okuyup #17 Katman A/B ve #18 inceleme kuyruğu üret
+python -m prototip.birlesik.calistir docs/arastirma/pilot-ornekleri --cikti cikti_pilot
+
+# Tek bir sentetik PDF üzerinde yerel Ollama motoruyla çalıştır
+python -m prototip.birlesik.calistir --pdf docs/arastirma/pilot-ornekleri/temiz.pdf \
+    --sablon docs/arastirma/pilot-ornekleri/temiz.pdf --gruplama doğrulanmış \
+    --motor ollama --model qwen2.5vl:3b --cikti cikti_tek
+```
+
+`--cikti` verildiğinde dört dosya yazılır:
+- `katman_a.csv` (UTF-8 BOM, RFC 4180) ve `katman_a.jsonl`: Alan bazlı uzun tablo (16 standart `#17` sütunu).
+- `katman_b.csv` (UTF-8 BOM): Form bazlı geniş analiz tablosu. Yalnızca `otomatik kabul` alanlarının `son_deger` verisini taşır; inceleme bekleyen ham çıktılar analiz tablosuna yazılmaz.
+- `inceleme_kuyrugu.csv` (UTF-8 BOM): `#18` dört aşamalı öncelik sırasıyla (`1` sayfa/form, `2` ölçek, `3` kısa alan, `4` açık uçlu) sıralanmış inceleme listesi.
