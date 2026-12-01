@@ -73,7 +73,7 @@ def main(argv=None) -> int:
     ap.add_argument("--ollama-url", default="http://127.0.0.1:11434", help="yerel Ollama sunucu adresi")
     ap.add_argument("--dil", default="tur", help="Tesseract dil kodu")
     ap.add_argument("--cikti", default=None, help="Katman A/B ve inceleme kuyruğunun yazılacağı klasör")
-    ap.add_argument("--kirpim-klasoru", default=None, help="el yazısı kırpım PNG klasörü")
+    ap.add_argument("--kirpim-klasoru", default=None, help="el yazısı ve ölçek inceleme kırpımı PNG klasörü")
     args = ap.parse_args(argv)
 
     if not args.klasor and not args.pdf:
@@ -116,7 +116,8 @@ def main(argv=None) -> int:
     if args.cikti:
         disa_aktar(form_sonuclari, args.cikti)
 
-    sys.stdout.reconfigure(encoding="utf-8")
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     print(rapor_olustur(form_sonuclari, motor.ad))
     return 0
 
