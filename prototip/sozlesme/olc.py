@@ -1,0 +1,291 @@
+"""Sözleşme okuyucusunu sentetik aday-v1 girdileriyle ölç (#68).
+
+    python -m prototip.sozlesme.olc docs/arastirma/pilot-ornekleri
+
+Her senaryo bir boş ya da sentetik doldurulmuş aday-v1 PDF'inden üretilir ve beklenen yanıtlarla
+karşılaştırılır. Temel ölçüt: yanlış otomatik kabul olmamalı. Bir kontrol başarısız olursa çıkış
+kodu 1 olur. Gerçek taramalar bu ölçüme girmez; onların sonuçları #68'de raporlanır.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+import cv2
+import numpy as np
+import pymupdf
+
+from prototip.sozlesme import okuyucu as o
+
+MM = 72.0 / 25.4
+# docs/arastirma/pilot-ornekleri/tarama_taklidi.py profilleriyle aynı koşullar
+TARAMA_PROFILLERI = {"300 dpi": (300, 0.7, (1.5, 2.0), 85), "200 dpi": (200, 1.25, (2.0, 3.0), 60)}
+
+
+def _sayfa_goruntuleri(doc: pymupdf.Document, dpi: int = o.DPI) -> list[np.ndarray]:
+    out = []
+    for sayfa in doc:
+        pix = sayfa.get_pixmap(dpi=dpi, colorspace=pymupdf.csGRAY, alpha=False)
+        out.append(np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.width).copy())
+    return out
+
+
+def tarama_taklidi(goruntuler: list[np.ndarray], profil: str) -> list[np.ndarray]:
+    """tarama_taklidi.ornek_uret'in dönüşümü: dpi'ye ölçekle, döndür, kaydır, JPEG'le."""
+    dpi, aci, kayma, jpeg = TARAMA_PROFILLERI[profil]
+    out = []
+    for sira, g in enumerate(goruntuler):
+        olcek = dpi / o.DPI
+        g = cv2.resize(g, None, fx=olcek, fy=olcek, interpolation=cv2.INTER_AREA)
+        h, w = g.shape
+        yon = 1 if sira % 2 == 0 else -1
+        m = cv2.getRotationMatrix2D(((w - 1) / 2, (h - 1) / 2), yon * aci, 1.0)
+        m[0, 2] += yon * kayma[0] * dpi / 25.4
+        m[1, 2] += yon * kayma[1] * dpi / 25.4
+        g = cv2.warpAffine(g, m, (w, h), flags=cv2.INTER_LINEAR, borderValue=255)
+        _, veri = cv2.imencode(".jpg", g, [cv2.IMWRITE_JPEG_QUALITY, jpeg])
+        out.append(cv2.imdecode(veri, cv2.IMREAD_GRAYSCALE))
+    return out
+
+
+def dikey_esneme(g: np.ndarray, oran: float = 0.012) -> np.ndarray:
+    """Besleyicili tarayıcının sayfa boyunca artan dikey esnemesi (doğrusal olmayan, alt kenarda ~%1,2).
+
+    Gerçek taramada kutuların yerel kayması 7 piksele kadar çıktı (#68); bu esneme ~8 piksel üretir."""
+    h, w = g.shape
+    y = np.arange(h, dtype=np.float32)
+    kaynak_y = y / (1 + oran * (y / h))
+    harita_x, harita_y = np.meshgrid(np.arange(w, dtype=np.float32), kaynak_y)
+    return cv2.remap(g, harita_x, harita_y, cv2.INTER_LINEAR, borderValue=255)
+
+
+def kodu_gri_bas(g: np.ndarray, s: o.Sozlesme, yarim_ton: bool) -> np.ndarray:
+    """Optik kod karelerini gerçek baskıdaki gibi gri bas (yalnız düz, şablon boyutlu sayfada).
+
+    yarim_ton: kare noktalarla (%40 koyu) basılır, ortalama ~150; değilse düz gri 155."""
+    g = g.copy()
+    oc = s.geometri["optik_kod"]
+    x0, y0 = s.mm_px(oc["x0_mm"] - 1, oc["y0_mm"] - 1)
+    x1, y1 = s.mm_px(oc["x0_mm"] + oc["bit_sayisi"] * oc["adim_mm"] + 1, oc["y0_mm"] + oc["boyut_mm"] + 1)
+    bolge = g[int(y0):int(y1), int(x0):int(x1)]
+    koyu = bolge < 128
+    if yarim_ton:
+        rng = np.random.default_rng(68)
+        bolge[koyu] = np.where(rng.random(int(koyu.sum())) < 0.4, 40, 235).astype(np.uint8)
+    else:
+        bolge[koyu] = 155
+    return g
+
+
+def _nokta(sayfa: pymupdf.Page, k: dict, cap_mm: float, renk: float, dx_mm: float = 0.0, dy_mm: float = 0.0) -> None:
+    cx, cy = k["x_mm"] + k["w_mm"] / 2 + dx_mm, k["y_mm"] + k["h_mm"] / 2 + dy_mm
+    sayfa.draw_circle(pymupdf.Point(cx * MM, cy * MM), cap_mm / 2 * MM, color=None, fill=(renk,) * 3, width=0)
+
+
+def _carpi(sayfa: pymupdf.Page, k: dict) -> None:
+    cx, cy, h = k["x_mm"] + k["w_mm"] / 2, k["y_mm"] + k["h_mm"] / 2, k["w_mm"] * 0.36
+    renk, w = (0.08, 0.24, 0.56), 0.65 * MM
+    sayfa.draw_line(pymupdf.Point((cx - h) * MM, (cy - h) * MM), pymupdf.Point((cx + h) * MM, (cy + h) * MM), color=renk, width=w)
+    sayfa.draw_line(pymupdf.Point((cx + h) * MM, (cy - h) * MM), pymupdf.Point((cx - h) * MM, (cy + h) * MM), color=renk, width=w)
+
+
+def iz_formu(bos_pdf: Path, s: o.Sozlesme) -> tuple[list[np.ndarray], dict]:
+    """Boş baskıya nokta, leke ve işaret + nokta senaryoları çiz; beklenen kararları döndür."""
+    satirlar = {r["alan_kodu"]: r for r in s.geometri["olcek_satirlari"]}
+    beklenen = {}
+    with pymupdf.open(bos_pdf) as doc:
+        def sayfa(kod):
+            return doc[satirlar[kod]["sayfa"] - 1]
+
+        def kutu(kod, n):
+            return satirlar[kod]["kutular"][n - 1]
+        # Gerçek taramadaki kalem noktaları 0,06–0,17 mm² (#68). Doluluk eşiğinin altında
+        # kalan küçük koyu nokta yalnız iz denetimiyle yakalanır: gerekçe "kutuda_iz" olmalı.
+        _nokta(sayfa("OLCEK_02"), kutu("OLCEK_02", 2), 0.3, 0.05)
+        beklenen["OLCEK_02"] = ("kutuda_iz", None)
+        _nokta(sayfa("OLCEK_03"), kutu("OLCEK_03", 4), 0.3, 0.05, dx_mm=1.2, dy_mm=-1.2)  # kenara yakın
+        beklenen["OLCEK_03"] = ("kutuda_iz", None)
+        _carpi(sayfa("OLCEK_04"), kutu("OLCEK_04", 1))  # işaret + başka kutuda nokta
+        _nokta(sayfa("OLCEK_04"), kutu("OLCEK_04", 5), 0.3, 0.05)
+        beklenen["OLCEK_04"] = ("kutuda_iz", None)
+        _nokta(sayfa("OLCEK_20"), kutu("OLCEK_20", 3), 0.3, 0.05)  # sayfa 2
+        beklenen["OLCEK_20"] = ("kutuda_iz", None)
+        # Daha büyük nokta (0,5 mm): hangi gerekçeyle olursa olsun incelemeye gitmeli
+        _nokta(sayfa("OLCEK_07"), kutu("OLCEK_07", 3), 0.5, 0.05)
+        beklenen["OLCEK_07"] = ("inceleme", None)
+        # Açık gri toz (0,25 mm, gri 225; gerçek taramada toz farkı çoğunlukla ≤ 100): boş kalmalı
+        _nokta(sayfa("OLCEK_05"), kutu("OLCEK_05", 3), 0.25, 225 / 255)
+        beklenen["OLCEK_05"] = (None, "boş")
+        _carpi(sayfa("OLCEK_06"), kutu("OLCEK_06", 2))  # işaret + açık gri toz
+        _nokta(sayfa("OLCEK_06"), kutu("OLCEK_06", 4), 0.25, 225 / 255)
+        beklenen["OLCEK_06"] = (None, "tek seçim 2")
+        goruntuler = _sayfa_goruntuleri(doc)
+    return goruntuler, beklenen
+
+
+def _deger_metni(a: dict) -> str:
+    return a["durum"] if a["durum"] == "boş" else f"{a['durum']} {a['deger']}"
+
+
+def form_karsilastir(c: dict, ref: dict) -> dict:
+    alanlar = [a for a in c.get("alanlar", []) if a["alan_kodu"] in ref]
+    otomatik = [a for a in alanlar if a["inceleme_karari"] == o.KABUL]
+    yanlis = [a["alan_kodu"] for a in otomatik
+              if (a["durum"], a["deger"]) != (ref[a["alan_kodu"]]["durum"], ref[a["alan_kodu"]]["deger"])]
+    yerlesim = [a["alan_kodu"] for a in alanlar if a.get("inceleme_gerekcesi") == "yerel_hizalama_belirsiz"]
+    return {"otomatik": len(otomatik), "inceleme": len(alanlar) - len(otomatik), "yanlis": yanlis,
+            "yerlesim": yerlesim, "birlesik": c.get("birlesik_form_sayisi")}
+
+
+def calistir(klasor: Path) -> list[dict]:
+    aday = klasor / "aday-form"
+    s = o.sozlesme_yukle(aday / "aday-form-geometri.json", aday / "aday-form-bos.pdf")
+    pilot_a = json.loads((klasor / "beklenen.json").read_text(encoding="utf-8"))["referans_formlar"]["PILOT-A"]
+    zor = json.loads((aday / "zor-beklenen.json").read_text(encoding="utf-8"))["referans"]
+    olcek = lambda ref: {k: v for k, v in ref.items() if k.startswith("OLCEK_")}  # noqa: E731
+    tekil = lambda ref: sum(v["durum"] in ("tek seçim", "boş") for v in ref.values())  # noqa: E731
+    bolumler = []
+
+    def bolum(ad):
+        b = {"ad": ad, "kontroller": []}
+        bolumler.append(b)
+        return b
+
+    def kontrol(b, ad, gecti, ayrinti=""):
+        b["kontroller"].append((ad, bool(gecti), ayrinti))
+
+    with pymupdf.open(aday / "aday-form-sentetik.pdf") as d:
+        sentetik = _sayfa_goruntuleri(d)
+    with pymupdf.open(aday / "aday-form-zor.pdf") as d:
+        zor_sayfalar = _sayfa_goruntuleri(d)
+    with pymupdf.open(aday / "aday-form-bos.pdf") as d:
+        bos = _sayfa_goruntuleri(d)
+
+    # 1. Doldurulmuş formlar: düz, iki tarama profili, doğrusal olmayan esneme
+    for form_ad, sayfalar, ref, tam in (("sentetik (PILOT-A)", sentetik, olcek(pilot_a), True),
+                                         ("zor vakalar", zor_sayfalar, olcek(zor), False)):
+        kosullar = {"düz": sayfalar, **{p: tarama_taklidi(sayfalar, p) for p in TARAMA_PROFILLERI},
+                    "300 dpi + %1,2 dikey esneme": tarama_taklidi([dikey_esneme(g) for g in sayfalar], "300 dpi")}
+        for kosul, goruntuler in kosullar.items():
+            b = bolum(f"{form_ad}: {kosul}")
+            c = o.oku(goruntuler, s, "doğrulanmış")
+            k = form_karsilastir(c, ref)
+            b["ozet"] = k
+            kontrol(b, "form birleşti, iki sayfa tanındı", k["birlesik"] == 1, str([h["sayfa"] for h in c["hizalama"]]))
+            kontrol(b, "yanlış otomatik kabul yok", not k["yanlis"], ", ".join(k["yanlis"]))
+            kontrol(b, "yerel hizalama kaynaklı inceleme yok", not k["yerlesim"], ", ".join(k["yerlesim"]))
+            if tam:
+                kontrol(b, "tek seçim ve boş satırların hepsi otomatik kabul", k["otomatik"] == tekil(ref),
+                        f"{k['otomatik']}/{tekil(ref)}")
+            coklu = [kod for kod, v in ref.items() if v["durum"] == "çoklu"]
+            alan = {a["alan_kodu"]: a for a in c.get("alanlar", [])}
+            kontrol(b, "çoklu işaretli satırlar incelemede",
+                    all(alan.get(kod, {}).get("inceleme_karari") == o.INCELEME for kod in coklu), ", ".join(coklu))
+
+    # 2. Sayfa düzeni: ters sıra, 180° ters, yarım ton kod, eksik, tekrarlanan, gruplanmamış
+    b = bolum("sayfa düzeni")
+    ref = olcek(pilot_a)
+    t300 = tarama_taklidi(sentetik, "300 dpi")
+    c = o.oku([t300[1], t300[0]], s, "doğrulanmış")
+    kontrol(b, "ters sıra: okundu, sıra hatası işaretlendi",
+            c.get("sayfa_sira_hatasi") and form_karsilastir(c, ref)["otomatik"] == tekil(ref) and not form_karsilastir(c, ref)["yanlis"])
+    c = o.oku([cv2.rotate(g, cv2.ROTATE_180) for g in t300], s, "doğrulanmış")
+    k = form_karsilastir(c, ref)
+    kontrol(b, "180° ters taranmış sayfalar düzeltildi ve okundu",
+            c.get("ters_sayfalar") == [1, 2] and k["otomatik"] == tekil(ref) and not k["yanlis"], f"{k}")
+    for yarim_ton, ad in ((True, "yarım ton"), (False, "düz gri")):
+        c = o.oku([kodu_gri_bas(g, s, yarim_ton) for g in sentetik], s, "doğrulanmış")
+        k = form_karsilastir(c, ref)
+        kontrol(b, f"{ad} basılmış optik kod okundu",
+                k["birlesik"] == 1 and k["otomatik"] == tekil(ref) and not k["yanlis"], str(c.get("notlar")))
+    c = o.oku([t300[0]], s)
+    eksik = [a for a in c.get("alanlar", []) if a.get("inceleme_gerekcesi") == "eksik_sayfa"]
+    sayfa1 = [r["alan_kodu"] for r in s.geometri["olcek_satirlari"] if r["sayfa"] == 1]
+    ref1 = {kod: ref[kod] for kod in sayfa1}
+    k = form_karsilastir(c, ref1)
+    kontrol(b, "eksik 2. sayfa: 1. sayfa okundu, 2. sayfa satırları incelemede",
+            c.get("eksik_sayfalar") == [2] and len(eksik) == len(ref) - len(sayfa1) and not k["yanlis"]
+            and k["otomatik"] == tekil(ref1), f"{k}")
+    c = o.oku([t300[0], t300[0]], s, "doğrulanmış")
+    kontrol(b, "tekrarlanan sayfa: form okunmadı", c.get("inceleme_gerekcesi") == "tekrarlanan_sayfa" and not c["alanlar"])
+    c = o.oku(t300, s)
+    kontrol(b, "gruplama bilgisi yok: form okunmadı", c.get("inceleme_gerekcesi") == "belirsiz_eslesme" and not c["alanlar"])
+
+    # 3. Okunmaması gereken sayfalar
+    b = bolum("reddedilen sayfalar")
+    c = o.oku([np.full_like(bos[0], 255)], s)
+    kontrol(b, "boş kâğıt: köşe bulunamadı", c.get("inceleme_gerekcesi") == "kose_bulunamadi", c.get("inceleme_gerekcesi"))
+    bozuk = sentetik[0].copy()
+    oc = s.geometri["optik_kod"]
+    x0, y0, x1, y1 = s.kutu_px({"x_mm": oc["x0_mm"] + 7 * oc["adim_mm"], "y_mm": oc["y0_mm"],
+                                "w_mm": oc["boyut_mm"], "h_mm": oc["boyut_mm"]}, pay_mm=-0.3)
+    bozuk[y0:y1, x0:x1] = 255  # şablon kodunun dolu bitini sil: parite tutmamalı
+    c = o.oku([bozuk], s)
+    kontrol(b, "bozuk optik kod: sayfa okunmadı", c.get("inceleme_gerekcesi") == "optik_kod_okunamadi", str(c.get("notlar")))
+    kivrik = sentetik[0].copy()
+    h, w = kivrik.shape
+    kivrik = cv2.warpPerspective(kivrik, cv2.getPerspectiveTransform(
+        np.float32([[0, 0], [w, 0], [w, h], [0, h]]), np.float32([[0, 0], [w, 0], [w * 0.94, h], [0, h]])), (w, h), borderValue=255)
+    c = o.oku([kivrik], s)
+    kontrol(b, "köşeleri dikdörtgen olmayan sayfa: okunmadı", c.get("inceleme_gerekcesi") == "kose_tutarsiz", str(c.get("notlar")))
+
+    # 4. İz denetimi: koyu nokta incelemeye, açık leke boş kalır
+    iz_sayfalar, iz_beklenen = iz_formu(aday / "aday-form-bos.pdf", s)
+    for kosul, goruntuler in {"düz": iz_sayfalar, "300 dpi": tarama_taklidi(iz_sayfalar, "300 dpi"),
+                              "200 dpi": tarama_taklidi(iz_sayfalar, "200 dpi")}.items():
+        b = bolum(f"iz denetimi: {kosul}")
+        c = o.oku(goruntuler, s, "doğrulanmış")
+        alanlar = {a["alan_kodu"]: a for a in c.get("alanlar", [])}
+        for kod, (gerekce, deger) in iz_beklenen.items():
+            a = alanlar.get(kod, {})
+            if gerekce == "inceleme":
+                kontrol(b, f"{kod}: incelemeye gitti", a.get("inceleme_karari") == o.INCELEME,
+                        f"{a.get('inceleme_gerekcesi')} {a.get('doluluk')}")
+            elif gerekce:
+                kontrol(b, f"{kod}: incelemeye gitti ({gerekce})", a.get("inceleme_gerekcesi") == gerekce,
+                        f"{a.get('inceleme_gerekcesi')} {a.get('doluluk')}")
+            else:
+                kontrol(b, f"{kod}: {deger} otomatik kabul", a.get("inceleme_karari") == o.KABUL and _deger_metni(a) == deger,
+                        f"{_deger_metni(a) if a else '-'} {a.get('inceleme_gerekcesi')} {a.get('doluluk')}")
+        oteki = [a for kod, a in alanlar.items() if kod not in iz_beklenen
+                 and not (a["inceleme_karari"] == o.KABUL and a["durum"] == "boş")]
+        kontrol(b, "öteki boş satırlar boş otomatik kabul", not oteki, ", ".join(a["alan_kodu"] for a in oteki))
+    return bolumler
+
+
+def rapor(bolumler: list[dict]) -> tuple[str, bool]:
+    satirlar = ["# Sözleşme okuyucusu ölçümü (aday-v1)", "",
+                "| Senaryo | Kontroller | Otomatik kabul | Yanlış otomatik kabul | İnceleme |", "|---|---|---|---|---|"]
+    hepsi = True
+    for b in bolumler:
+        gecen = sum(g for _, g, _ in b["kontroller"])
+        hepsi &= gecen == len(b["kontroller"])
+        oz = b.get("ozet")
+        satirlar.append(f"| {b['ad']} | {gecen}/{len(b['kontroller'])} | {oz['otomatik'] if oz else '-'} | "
+                        f"{len(oz['yanlis']) if oz else '-'} | {oz['inceleme'] if oz else '-'} |")
+    satirlar.append("")
+    for b in bolumler:
+        satirlar.append(f"## {b['ad']}")
+        satirlar += [f"- {'✅' if g else '❌'} {ad}" + (f" ({ay})" if ay else "") for ad, g, ay in b["kontroller"]]
+        satirlar.append("")
+    toplam = sum(len(b["kontroller"]) for b in bolumler)
+    gecen = sum(g for b in bolumler for _, g, _ in b["kontroller"])
+    satirlar.append(f"Toplam: {gecen}/{toplam} kontrol geçti.")
+    return "\n".join(satirlar), hepsi
+
+
+def main() -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("klasor", type=Path, help="pilot örnekleri klasörü (docs/arastirma/pilot-ornekleri)")
+    args = ap.parse_args()
+    metin, hepsi = rapor(calistir(args.klasor))
+    print(metin)
+    return 0 if hepsi else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
