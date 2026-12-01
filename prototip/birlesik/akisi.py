@@ -20,6 +20,8 @@ from prototip.elyazisi.kirpici import ACIK_ALAN_KODLARI, UST_ALAN_KODLARI
 from prototip.elyazisi.motor import MetinMotoru
 from prototip.olcek import okuyucu as olcek_okuyucu
 
+from .olcek_kirpici import olcek_satir_kirpimlari_uret
+
 KABUL = "otomatik kabul"
 OLCEK_ALAN_KODLARI = tuple(olcek_okuyucu.alan_kodu(i) for i in range(olcek_okuyucu.SORU_SAYISI))
 TUM_ALAN_SIRASI = UST_ALAN_KODLARI + OLCEK_ALAN_KODLARI + ACIK_ALAN_KODLARI
@@ -134,6 +136,20 @@ def form_oku(
     olcek_harita = {a["alan_kodu"]: a for a in olcek_sonuc.get("alanlar", [])}
     el_harita = {a["alan_kodu"]: a for a in el_sonuc.get("alanlar", [])}
 
+    olcek_inceleme_kodlari = {
+        kod
+        for kod, a in olcek_harita.items()
+        if a["inceleme_karari"] != KABUL and a["durum"] != "görüntü eksik"
+    }
+    olcek_kirpimlari = olcek_satir_kirpimlari_uret(
+        pdf,
+        sablon,
+        hedef_alanlar=olcek_inceleme_kodlari,
+        sayfa_gruplamasi=sayfa_gruplamasi,
+        kirpim_klasoru=kirpim_klasoru,
+        form_id=form_id,
+    )
+
     satirlar: list[dict] = []
     for kod in TUM_ALAN_SIRASI:
         if kod in olcek_harita:
@@ -141,6 +157,12 @@ def form_oku(
             karar = a["inceleme_karari"]
             ham = a.get("deger")
             son = ham if karar == KABUL else None
+            olcek_kirpim = olcek_kirpimlari.get(kod)
+            kirpim_ref = None
+            if olcek_kirpim is not None:
+                kirpim_ref = olcek_kirpim.kirpim_referansi or ",".join(
+                    str(x) for x in olcek_kirpim.kutu
+                )
             satirlar.append({
                 "form_id": form_id,
                 "sablon_surumu": sablon_surumu,
@@ -157,7 +179,7 @@ def form_oku(
                 "duzelten_kullanici": None,
                 "duzeltme_zamani_utc": None,
                 "kaynak_goruntu": kaynak_ref,
-                "kirpim_referansi": None,
+                "kirpim_referansi": kirpim_ref,
             })
         elif kod in el_harita:
             a = el_harita[kod]
