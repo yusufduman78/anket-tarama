@@ -331,19 +331,24 @@ class IncelemeDeposu:
                     yeni_deger = temiz
                 yeni_karar = "incelemede duzeltildi"
             else:  # islem == "onayla"
-                onay_deger = son_deger
-                if onay_deger is None:
-                    onay_deger = (
-                        hedef.get("norm_deger")
-                        if hedef.get("norm_deger") not in (None, "")
-                        else hedef.get("ham_deger")
-                    )
+                onerilen_raw = (
+                    hedef.get("norm_deger")
+                    if hedef.get("norm_deger") not in (None, "")
+                    else hedef.get("ham_deger")
+                )
+                onerilen_deger = None if onerilen_raw in (None, "") else str(onerilen_raw).strip()
+                mevcut_durum = hedef.get("durum")
+                varsayilan_onay_durumu = (
+                    ("tek seçim" if hedef["bolum"] == "olcek" else "okunabilir")
+                    if mevcut_durum == "belirsiz"
+                    else mevcut_durum
+                )
+
+                onay_deger = son_deger if son_deger is not None else onerilen_raw
                 if durum:
                     yeni_durum = durum
-                elif hedef.get("durum") == "belirsiz":
-                    yeni_durum = "tek seçim" if hedef["bolum"] == "olcek" else "okunabilir"
                 else:
-                    yeni_durum = hedef.get("durum")
+                    yeni_durum = varsayilan_onay_durumu
 
                 if yeni_durum in {"boş", "okunaksız", "görüntü eksik"}:
                     if son_deger is not None and str(son_deger).strip() != "":
@@ -360,7 +365,14 @@ class IncelemeDeposu:
                     if onay_deger in (None, "") or str(onay_deger).strip() == "":
                         raise ValueError("Onaylanacak önerilen değer yok; lütfen değer girin veya durum seçin")
                     yeni_deger = str(onay_deger).strip()
-                yeni_karar = "incelemede onaylandi"
+
+                deger_degisti = yeni_deger != onerilen_deger
+                durum_degisti = bool(durum) and (yeni_durum != varsayilan_onay_durumu)
+                yeni_karar = (
+                    "incelemede duzeltildi"
+                    if (deger_degisti or durum_degisti)
+                    else "incelemede onaylandi"
+                )
 
             hedef["inceleme_karari"] = yeni_karar
             hedef["durum"] = yeni_durum

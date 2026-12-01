@@ -293,9 +293,13 @@
         if (!yaziyor && tus === "s") atla();
         return;
       }
+      if (!k) return;
       if (e.key === "Enter" && !e.shiftKey && tag !== "INPUT") {
         e.preventDefault();
-        gonder("onayla");
+        const girdi = document.getElementById("deger-girdi");
+        const girilen = girdi ? girdi.value.trim() : "";
+        const oneri = String(k.norm_deger || k.ham_deger || "").trim();
+        gonder(girilen !== oneri ? "duzelt" : "onayla");
         return;
       }
       if (yaziyor) return;

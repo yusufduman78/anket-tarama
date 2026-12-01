@@ -302,6 +302,82 @@ class IncelemeTestleri(unittest.TestCase):
             self.assertEqual(bos["durum"], "boş")
             self.assertIsNone(bos["son_deger"])
 
+    def test_enter_onay_ve_duzeltme_ayrimi(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cikti_dir, kirpim_dir = self._ornek_uretim(Path(tmp))
+            depo = IncelemeDeposu(cikti_dir, goruntu_kokleri=[kirpim_dir])
+            sunucu = sunucu_olustur(depo, host="127.0.0.1", port=0)
+            port = sunucu.server_address[1]
+            t = threading.Thread(target=sunucu.serve_forever, daemon=True)
+            t.start()
+            try:
+                base = f"http://127.0.0.1:{port}"
+
+                # 1) Öneriyle aynı değerle onay -> incelemede onaylandi
+                d1, y1 = self._http_karar_post(
+                    base,
+                    {
+                        "form_id": "F-001",
+                        "alan_kodu": "UST_BOLUM",
+                        "islem": "onayla",
+                        "operator": "op_http",
+                        "son_deger": "Bilişim",
+                    },
+                )
+                self.assertEqual(d1, 200)
+                self.assertEqual(y1["kayit"]["son_deger"], "Bilişim")
+                self.assertEqual(y1["kayit"]["inceleme_karari"], "incelemede onaylandi")
+
+                # 2) onayla çağrısında değer değiştirilmişse sunucu incelemede duzeltildi kaydeder
+                d2, y2 = self._http_karar_post(
+                    base,
+                    {
+                        "form_id": "F-001",
+                        "alan_kodu": "UST_PROGRAM",
+                        "islem": "onayla",
+                        "operator": "op_http",
+                        "son_deger": "Matematik",
+                    },
+                )
+                self.assertEqual(d2, 200)
+                self.assertEqual(y2["kayit"]["son_deger"], "Matematik")
+                self.assertEqual(y2["kayit"]["inceleme_karari"], "incelemede duzeltildi")
+
+                # 3) Düzenleyicide değiştirip Enter'a basınca gönderilen duzelt çağrısı
+                d3, y3 = self._http_karar_post(
+                    base,
+                    {
+                        "form_id": "F-001",
+                        "alan_kodu": "UST_UYRUK",
+                        "islem": "duzelt",
+                        "operator": "op_http",
+                        "son_deger": "Diğer",
+                    },
+                )
+                self.assertEqual(d3, 200)
+                self.assertEqual(y3["kayit"]["son_deger"], "Diğer")
+                self.assertEqual(y3["kayit"]["inceleme_karari"], "incelemede duzeltildi")
+
+                # 4) onayla çağrısında durum değiştirilirse incelemede duzeltildi kaydeder
+                d4, y4 = self._http_karar_post(
+                    base,
+                    {
+                        "form_id": "F-001",
+                        "alan_kodu": "UST_CINSIYET",
+                        "islem": "onayla",
+                        "operator": "op_http",
+                        "son_deger": None,
+                        "durum": "boş",
+                    },
+                )
+                self.assertEqual(d4, 200)
+                self.assertEqual(y4["kayit"]["durum"], "boş")
+                self.assertIsNone(y4["kayit"]["son_deger"])
+                self.assertEqual(y4["kayit"]["inceleme_karari"], "incelemede duzeltildi")
+            finally:
+                sunucu.shutdown()
+                sunucu.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()
