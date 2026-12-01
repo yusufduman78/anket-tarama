@@ -507,36 +507,88 @@ def sutun_siniri_olcumu(klasor: str, beklenen: dict, sablon, gecici: str) -> dic
                            not hatali and sutunsuz == beklenen_inceleme and otomatik == beklenen_otomatik,
                            f"sutun_siniri_bulunamadi {len(sutunsuz)}/{len(beklenen_inceleme)}, "
                            f"otomatik kabul {otomatik}/{beklenen_otomatik}, hatalı: {hatali or 'yok'}"))
+    # 2. sayfanın ölçek tablosundaki bütün yatay çizgiler silinir; sayfa açık uçlu tablodan yine 2. sayfa
+    # tanınır ama hiç ölçek satırı bulunmaz. Hizalama 1. sayfanın satırlarını 2. sayfanın sorularına
+    # yaymamalı: yanlış otomatik kabul olmamalı, 2. sayfanın soruları otomatik kabul edilmemeli.
+    yollar = []
+    for i, g in enumerate(sayfalar):
+        g = g.copy()
+        if i == 1:
+            yatay = okuyucu._cizgi_maskesi(g, "yatay")
+            y_alt = okuyucu.sayfa_yapisi(1, sayfalar[1], sablon.geometri).satirlar[-1][1] + 5
+            bolge = np.zeros_like(yatay)
+            bolge[:y_alt, sablon.geometri.sol - 5:sablon.geometri.secenek[-1] + 6] = True
+            g[cv2.dilate((yatay & bolge).astype(np.uint8), np.ones((5, 5), np.uint8)) > 0] = 255
+        yollar.append(os.path.join(gecici, f"satirsiz-{i}.png"))
+        cv2.imwrite(yollar[-1], g)
+    c = _oku(yollar, sablon, "doğrulanmış")
+    alanlar = c.get("alanlar", [])
+    otomatik, hatali = _okuma_ozeti(c, ref)
+    sayfa2_kabul = [a["alan_kodu"] for a in alanlar if a["inceleme_karari"] == KABUL
+                    and int(a["alan_kodu"][-2:]) > sablon.sayfa1_soru]
+    kontroller.append(("2. sayfada ölçek satırı yok: satırlar başka sayfanın sorularına bağlanmadı",
+                       not hatali and not sayfa2_kabul,
+                       f"otomatik kabul {otomatik}, hatalı: {hatali or 'yok'}, 2. sayfa sorusu kabul: "
+                       f"{sayfa2_kabul or 'yok'}; notlar {c.get('notlar')}"))
     return {"girdi": "seçenek sütunları bulunamayan sayfa", "cikti": {"notlar": []},
             "degerlendirme": {"kontroller": kontroller, "otomatik_kabul": "-", "otomatik_kabul_hatasi": 0,
                               "inceleme": "-"}}
 
 
 def kalem_izi_olcumu(klasor: str, beklenen: dict, sablon, gecici: str) -> dict:
-    """Hücre ortasındaki ince yatay kalem izi tablo çizgisi sayılıp silinmemeli (PR #48 incelemesi, P1).
+    """Hücre içindeki ince yatay kalem izi "boş" otomatik kabul edilmemeli (PR #48 incelemesi).
 
-    temiz.pdf 1. sayfasında boş OLCEK_03'ün 1. şıkkına y=637'de gri 100, 3 piksel kalınlıkta üç kısa
-    yatay parça çizilir (x 460–484, 491–516, 523–548). Noktalı çizgi yolu bu parçaları birleştirip
-    çizgi sayabilir; doluluk hesabı yalnız bulunan tablo kenarlarının yakınındaki çizgileri çıkardığı
-    için iz işaret olarak kalmalı. Hizalamasız ve hizalamalı okumada OLCEK_03 "boş" otomatik kabul
-    edilmemeli."""
+    temiz.pdf 1. sayfasında boş OLCEK_03'e (satır y 594–674) gri 100, 3 piksel kalınlıkta üç kısa
+    yatay parça çizilir:
+    - 1. şıkta (x 460–484, 491–516, 523–548), hücre ortasında (y=637): noktalı çizgi yolu parçaları
+      çizgi sayabilir; doluluk yalnız tablo kenarına yakın çizgileri çıkardığı için iz 1. şık okunmalı.
+    - 1. şıkta, satırın üst çizgisinden 9, 12 ve 15 piksel içeride: kenar bandı ve hücre payı nedeniyle
+      iz ölçülmeyebilir; basılı çizgiden ayrılamıyorsa satır incelemeye gitmeli.
+    - İki komşu şıkta (1. ve 2.) aynı yükseklikte, kenardan 5 ve 9 piksel; ayrıca incelemedeki örnek:
+      1. şıkta y=603 (x 470–489, 494–512, 518–540), 2. şıkta y=604 (x 623–642, 647–665, 671–691). İzler
+      birbirini basılı çizgi gibi göstermemeli (karar 0002, PR #48 incelemesi).
+    - Dört şıkta aynı yükseklikte, kenardan 9 piksel (çizgiden ayrık): komşu karşılaştırması yetmez;
+      hizalamalı okumada boş şablonla karşılaştırma yakalamalı. Hizalamasız okumada şablon dayanağı yok,
+      ölçülmez. Çizgiye değen (kenardan ~5 px) ve üç ya da daha çok hücreye düşen iz kapsam dışı.
+    Satır "boş" ya da 1. şık dışında bir değerle otomatik kabul edilmemeli."""
     sayfalar = okuyucu.pdf_sayfalari(os.path.join(klasor, "temiz.pdf"))
-    sayfa1 = sayfalar[0].copy()
-    for x0, x1 in ((460, 484), (491, 516), (523, 548)):
-        cv2.line(sayfa1, (x0, 637), (x1, 637), 100, 3)
-    yollar = [os.path.join(gecici, "kalem-izi-1.png"), os.path.join(gecici, "kalem-izi-2.png")]
-    cv2.imwrite(yollar[0], sayfa1)
-    cv2.imwrite(yollar[1], sayfalar[1])
+    sutunlar = okuyucu.sayfa_yapisi(0, sayfalar[0], sablon.geometri).sutunlar
+    yol2 = os.path.join(gecici, "kalem-izi-2.png")
+    cv2.imwrite(yol2, sayfalar[1])
+    hizalayici = hizalama.Hizalayici(sablon)
+
+    def parcalar(sutun_sayisi, y):
+        if sutun_sayisi == 0:  # PR #48 incelemesindeki örnek: iki şıkta 9 ve 10 px, farklı uzunluklar
+            return ([((x0, 603), (x1, 603)) for x0, x1 in ((470, 489), (494, 512), (518, 540))]
+                    + [((x0, 604), (x1, 604)) for x0, x1 in ((623, 642), (647, 665), (671, 691))])
+        if sutun_sayisi == 1:
+            return [((460, y), (484, y)), ((491, y), (516, y)), ((523, y), (548, y))]
+        return [((x0 + 25 + k * 32, y), (x0 + 49 + k * 32, y)) for x0, _ in sutunlar[:sutun_sayisi] for k in range(3)]
+
+    durumlar = [("1. şık, hücre ortası", 1, 637, True), ("1. şık, üst kenardan 9 px", 1, 603, True),
+                ("1. şık, üst kenardan 12 px", 1, 606, True), ("1. şık, üst kenardan 15 px", 1, 609, True),
+                ("1. ve 2. şık, üst kenardan 5 px", 2, 599, True), ("1. ve 2. şık, üst kenardan 9 px", 2, 603, True),
+                ("1. ve 2. şık, 9 ve 10 px, farklı uzunluk (inceleme örneği)", 0, 603, True),
+                ("1–4. şık, üst kenardan 9 px", 4, 603, False)]
     kontroller = []
-    for ad, hizalayici in (("hizalamasız", None), ("hizalamalı", hizalama.Hizalayici(sablon))):
-        c = okuyucu.oku(yollar, sablon, "doğrulanmış", hizalayici)
-        alan = next((a for a in c.get("alanlar", []) if a["alan_kodu"] == "OLCEK_03"), {})
-        bos_kabul = alan.get("inceleme_karari") == KABUL and alan.get("durum") == "boş"
-        kontroller.append((f"{ad}: OLCEK_03 1. şıktaki kısa yatay kalem izi boş sayılmadı",
-                           bool(alan) and not bos_kabul,
-                           f"{alan.get('durum')} {alan.get('deger')}, {alan.get('inceleme_karari')}, "
-                           f"doluluk {alan.get('doluluk')}"))
-    return {"girdi": "hücre içindeki ince yatay kalem izi", "cikti": {"notlar": []},
+    for konum, sayi, y, hizalamasiz_da in durumlar:
+        sayfa1 = sayfalar[0].copy()
+        for p0, p1 in parcalar(sayi, y):
+            cv2.line(sayfa1, p0, p1, 100, 3)
+        yol1 = os.path.join(gecici, f"kalem-izi-{sayi}-{y}-1.png")
+        cv2.imwrite(yol1, sayfa1)
+        for ad, h in (("hizalamasız", None), ("hizalamalı", hizalayici)):
+            if h is None and not hizalamasiz_da:
+                continue
+            c = okuyucu.oku([yol1, yol2], sablon, "doğrulanmış", h)
+            alan = next((a for a in c.get("alanlar", []) if a["alan_kodu"] == "OLCEK_03"), {})
+            bos_kabul = alan.get("inceleme_karari") == KABUL and alan.get("durum") == "boş"
+            yanlis_secenek = alan.get("inceleme_karari") == KABUL and alan.get("deger") not in (None, "1")
+            kontroller.append((f"{konum}, {ad}: OLCEK_03 kalem izi boş sayılmadı",
+                               bool(alan) and not bos_kabul and not yanlis_secenek,
+                               f"{alan.get('durum')} {alan.get('deger')}, {alan.get('inceleme_karari')}, "
+                               f"doluluk {alan.get('doluluk')}"))
+    return {"girdi": "hücre içindeki ve kenara yakın ince kalem izi", "cikti": {"notlar": []},
             "degerlendirme": {"kontroller": kontroller, "otomatik_kabul": "-", "otomatik_kabul_hatasi": 0,
                               "inceleme": "-"}}
 
@@ -695,7 +747,8 @@ def main(argv=None) -> int:
             json.dump([{"girdi": s["girdi"], "cikti": s["cikti"],
                         "kontroller": s["degerlendirme"]["kontroller"]} for s in sonuclar],
                       f, ensure_ascii=False, indent=2)
-    sys.stdout.reconfigure(encoding="utf-8")
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     print(rapor(sonuclar))
     basarisiz = sum(1 for s in sonuclar for _, ok, _ in s["degerlendirme"]["kontroller"] if not ok)
     return 1 if basarisiz else 0

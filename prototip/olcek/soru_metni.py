@@ -12,7 +12,7 @@ Karar (her satır için):
 - doğrulanamadı: metin hiçbir soruya yeterince benzemiyor; yalnızca o satır incelemeye gider.
 
 OCR için Tesseract (Türkçe dil dosyasıyla) gerekir. Konum TESSERACT ve TESSDATA_PREFIX ortam
-değişkenleriyle verilebilir; verilmezse yaygın Windows kurulum yolları denenir.
+değişkenleriyle verilebilir; verilmezse yaygın Windows, macOS ve Linux kurulum yolları denenir.
 """
 from __future__ import annotations
 
@@ -49,15 +49,34 @@ def benzerlik(a: str, b: str) -> float:
     return difflib.SequenceMatcher(None, normalize(a), normalize(b)).ratio()
 
 
+TESSERACT_ADAYLARI = (
+    r"C:\Program Files\Tesseract-OCR\tesseract.exe",
+    "/opt/homebrew/bin/tesseract",
+    "/usr/local/bin/tesseract",
+    "/opt/local/bin/tesseract",
+    "/usr/bin/tesseract",
+)
+
+TESSDATA_ADAYLARI = tuple(
+    p for p in (
+        os.path.join(os.environ["LOCALAPPDATA"], "tessdata") if os.environ.get("LOCALAPPDATA") else None,
+        r"C:\Program Files\Tesseract-OCR\tessdata",
+        "/opt/homebrew/share/tessdata",
+        "/usr/local/share/tessdata",
+        "/opt/local/share/tessdata",
+        "/usr/share/tesseract-ocr/5/tessdata",
+        "/usr/share/tesseract-ocr/4.00/tessdata",
+        "/usr/share/tessdata",
+    )
+    if p
+)
+
+
 def _tesseract() -> str:
-    for aday in (os.environ.get("TESSERACT"), shutil.which("tesseract"),
-                 r"C:\Program Files\Tesseract-OCR\tesseract.exe"):
+    for aday in (os.environ.get("TESSERACT"), shutil.which("tesseract"), *TESSERACT_ADAYLARI):
         if aday and os.path.exists(aday):
             return aday
     raise FileNotFoundError("Tesseract bulunamadı (TESSERACT ortam değişkeniyle yolunu verin)")
-
-
-TESSDATA_ADAYLARI = (os.path.expandvars(r"%LOCALAPPDATA%\tessdata"), r"C:\Program Files\Tesseract-OCR\tessdata")
 
 
 class TurkceVeriYok(FileNotFoundError):

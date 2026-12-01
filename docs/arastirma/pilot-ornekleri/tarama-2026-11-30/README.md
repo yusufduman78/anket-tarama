@@ -22,12 +22,13 @@ Mevcut fiziksel baskının (15 + 11 ölçek sorusu) ilk taranmış örnekleri. E
 | `bos-form.pdf` | Boş form. İki sayfa da besleyiciye ters girdi; görüntüler 180° döndürülmüş. |
 | `form-01.pdf` | Boş nüsha (işaret ve yazı yok). |
 | `form-02.pdf` … `form-06.pdf` | Ekip üyelerinin kurgu bilgilerle elle doldurduğu nüshalar. Çoğunlukla tik; `form-03`'te daire, X, kısa çizgi ve karalama gibi farklı işaretler var. Açık uçlu alanlarda el yazısı var. |
+| [beklenen.json](beklenen.json) | `form-01.pdf` … `form-06.pdf` için 6 × 35 = 210 alanlık görsel doğrulanmış cevap anahtarı (etiketler, el yazısı metinleri, işaret türleri ve `10` zor inceleme satırı). |
 
 `form-01` … `form-06`, aynı besleyici koşusunda 12 sayfalık tek bir tarama olarak alındı ve 2'şer sayfalık dosyalara bölündü. Bölmeden önce sayfaların sırası (1. sayfa, 2. sayfa, …) önizlemeyle kontrol edildi; görüntüler yeniden sıkıştırılmadı.
 
 ## Bilinmesi gerekenler
 
-- **Cevap anahtarı yok.** Hangi nüshanın kime ve hangi senaryoya ait olduğu, görülen işaretler ve dolduranın niyeti henüz kaydedilmedi. Ölçüm için [elle doldurma planındaki](../elle-doldurma-plani.md) biçimde ayrı bir referans kaydı eklenmeli.
+- **Cevap anahtarı eklendi ([beklenen.json](beklenen.json)).** `form-01.pdf` … `form-06.pdf` için 210 alanın tamamı proje sahibi tarafından görsel olarak doğrulanıp referans kayda dönüştürüldü (`10` inceleme adayı: `form-03`'te `OLCEK_01, 02, 07, 08, 12, 13, 14, 15`; `form-06`'da `OLCEK_07, 09`). Dolduran ekip üyelerinden ek niyet düzeltmesi gelirse dosya üzerinden güncellenebilir.
 - **Kurgu içerik, gerçek adlar.** Bazı açık uçlu alanlarda ekip üyelerinin adları ve kurgu ifadeler var; ekip isteğiyle olduğu gibi eklendi. Üst bilgi alanlarındaki değerler (bölüm, program, uyruk, cinsiyet) kurgu. Bu dosyalar gerçek katılımcı verisi içermez; gerçek formlar bu klasöre ve depoya eklenmez.
 - **Soluk tablo çizgileri.** Basılı tablo çizgileri çok açık ve yer yer kesik. `okuyucu.sablon_yukle` bu taramalardan şablon geometrisini çıkaramıyor ("0 uzun dikey çizgi"). Çizgi tespitinin bu baskıya göre ayarlanması #48 kapsamında izleniyor.
 - **Yön.** `bos-form.pdf` ters, `form-01` … `form-06` düz taranmış. Okuyucu ve şablon hazırlama ters sayfayı denemeli.

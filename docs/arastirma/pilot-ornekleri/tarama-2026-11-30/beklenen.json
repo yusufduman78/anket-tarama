@@ -1,0 +1,1111 @@
+{
+  "sablon_surumu": "mevcut-2026-11",
+  "kaynak": "Samsung MultiXpress SCX-6545 300 dpi fiziksel taramalar (PR #56)",
+  "isaret_ve_metin_kaynagi": "ekip içi elle doldurulmuş kurgu nüshalar",
+  "dogrulayan": "yusufduman78 (görsel doğrulama, 30 Kasım 2026)",
+  "referans_formlar": {
+    "TARAMA-01": {
+      "UST_BOLUM": {
+        "durum": "boş",
+        "deger": null
+      },
+      "UST_PROGRAM": {
+        "durum": "boş",
+        "deger": null
+      },
+      "UST_UYRUK": {
+        "durum": "boş",
+        "deger": null
+      },
+      "UST_CINSIYET": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_01": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_02": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_03": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_04": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_05": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_06": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_07": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_08": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_09": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_10": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_11": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_12": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_13": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_14": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_15": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_16": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_17": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_18": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_19": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_20": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_21": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_22": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_23": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_24": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_25": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_26": {
+        "durum": "boş",
+        "deger": null
+      },
+      "ACIK_01": {
+        "durum": "boş",
+        "deger": null
+      },
+      "ACIK_02": {
+        "durum": "boş",
+        "deger": null
+      },
+      "ACIK_03": {
+        "durum": "boş",
+        "deger": null
+      },
+      "ACIK_04": {
+        "durum": "boş",
+        "deger": null
+      },
+      "ACIK_05": {
+        "durum": "boş",
+        "deger": null
+      }
+    },
+    "TARAMA-02": {
+      "UST_BOLUM": {
+        "durum": "okunabilir",
+        "deger": "Bilgisayar Mühendisliği"
+      },
+      "UST_PROGRAM": {
+        "durum": "okunabilir",
+        "deger": "Mühendislik"
+      },
+      "UST_UYRUK": {
+        "durum": "okunabilir",
+        "deger": "Türkiye"
+      },
+      "UST_CINSIYET": {
+        "durum": "okunabilir",
+        "deger": "Erkek"
+      },
+      "OLCEK_01": {
+        "durum": "tek seçim",
+        "deger": "2",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_02": {
+        "durum": "tek seçim",
+        "deger": "2",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_03": {
+        "durum": "tek seçim",
+        "deger": "1",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_04": {
+        "durum": "tek seçim",
+        "deger": "3",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_05": {
+        "durum": "tek seçim",
+        "deger": "4",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_06": {
+        "durum": "tek seçim",
+        "deger": "5",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_07": {
+        "durum": "tek seçim",
+        "deger": "4",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_08": {
+        "durum": "tek seçim",
+        "deger": "5",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_09": {
+        "durum": "tek seçim",
+        "deger": "5",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_10": {
+        "durum": "tek seçim",
+        "deger": "3",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_11": {
+        "durum": "tek seçim",
+        "deger": "2",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_12": {
+        "durum": "tek seçim",
+        "deger": "2",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_13": {
+        "durum": "tek seçim",
+        "deger": "1",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_14": {
+        "durum": "tek seçim",
+        "deger": "3",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_15": {
+        "durum": "tek seçim",
+        "deger": "2",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_16": {
+        "durum": "tek seçim",
+        "deger": "2",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_17": {
+        "durum": "tek seçim",
+        "deger": "3",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_18": {
+        "durum": "tek seçim",
+        "deger": "3",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_19": {
+        "durum": "tek seçim",
+        "deger": "1",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_20": {
+        "durum": "tek seçim",
+        "deger": "1",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_21": {
+        "durum": "tek seçim",
+        "deger": "4",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_22": {
+        "durum": "tek seçim",
+        "deger": "5",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_23": {
+        "durum": "tek seçim",
+        "deger": "5",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_24": {
+        "durum": "tek seçim",
+        "deger": "4",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_25": {
+        "durum": "tek seçim",
+        "deger": "3",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_26": {
+        "durum": "tek seçim",
+        "deger": "2",
+        "isaret_turu": "tik"
+      },
+      "ACIK_01": {
+        "durum": "okunabilir",
+        "deger": "Abant Su idaresi"
+      },
+      "ACIK_02": {
+        "durum": "okunabilir",
+        "deger": "Cool lime enstitüsü"
+      },
+      "ACIK_03": {
+        "durum": "okunabilir",
+        "deger": "Çift monitör kullanımı"
+      },
+      "ACIK_04": {
+        "durum": "okunabilir",
+        "deger": "Sebilin zeminde olması"
+      },
+      "ACIK_05": {
+        "durum": "okunabilir",
+        "deger": "Su sebilinin her katta olması"
+      }
+    },
+    "TARAMA-03": {
+      "UST_BOLUM": {
+        "durum": "okunabilir",
+        "deger": "Kimya Mühendisliği"
+      },
+      "UST_PROGRAM": {
+        "durum": "okunabilir",
+        "deger": "Mühendislik Fakültesi"
+      },
+      "UST_UYRUK": {
+        "durum": "okunabilir",
+        "deger": "Alevi"
+      },
+      "UST_CINSIYET": {
+        "durum": "okunabilir",
+        "deger": "NonBinary"
+      },
+      "OLCEK_01": {
+        "durum": "belirsiz",
+        "deger": null,
+        "isaret_turu": "sinirda_x",
+        "not": "1|2 sınır çizgisi üzerinde X"
+      },
+      "OLCEK_02": {
+        "durum": "belirsiz",
+        "deger": null,
+        "isaret_turu": "satir_boyu_karalama",
+        "not": "1..5 sütunları boyunca dalgalı yatay çizgi"
+      },
+      "OLCEK_03": {
+        "durum": "tek seçim",
+        "deger": "2",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_04": {
+        "durum": "tek seçim",
+        "deger": "2",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_05": {
+        "durum": "tek seçim",
+        "deger": "3",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_06": {
+        "durum": "tek seçim",
+        "deger": "1",
+        "isaret_turu": "daire"
+      },
+      "OLCEK_07": {
+        "durum": "belirsiz",
+        "deger": null,
+        "isaret_turu": "hucre_ici_yazi",
+        "not": "1. sütun içinde lülülü el yazısı"
+      },
+      "OLCEK_08": {
+        "durum": "belirsiz",
+        "deger": null,
+        "isaret_turu": "hucre_ici_yazi",
+        "not": "2. sütun içinde dukturr el yazısı"
+      },
+      "OLCEK_09": {
+        "durum": "tek seçim",
+        "deger": "4",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_10": {
+        "durum": "tek seçim",
+        "deger": "5",
+        "isaret_turu": "x"
+      },
+      "OLCEK_11": {
+        "durum": "tek seçim",
+        "deger": "5",
+        "isaret_turu": "x"
+      },
+      "OLCEK_12": {
+        "durum": "belirsiz",
+        "deger": null,
+        "isaret_turu": "satirlar_arasi_tasma_x",
+        "not": "12-13-14. satırların 5. sütununa taşan dev X üst kolları"
+      },
+      "OLCEK_13": {
+        "durum": "belirsiz",
+        "deger": null,
+        "isaret_turu": "satirlar_arasi_tasma_x",
+        "not": "12-13-14. satırların 5. sütununa taşan dev X merkezi"
+      },
+      "OLCEK_14": {
+        "durum": "çoklu",
+        "deger": "2;4;5",
+        "isaret_turu": "coklu_x_ve_karalama",
+        "not": "2. sütunda X, 4. sütunda karalama, 5. sütunda üst satırdan sarkan X bacağı"
+      },
+      "OLCEK_15": {
+        "durum": "belirsiz",
+        "deger": null,
+        "isaret_turu": "tasma_karalama",
+        "not": "14. satırdan sarkan karalama 3. ve 4. sütunları kaplıyor"
+      },
+      "OLCEK_16": {
+        "durum": "tek seçim",
+        "deger": "1",
+        "isaret_turu": "kalin_tik"
+      },
+      "OLCEK_17": {
+        "durum": "tek seçim",
+        "deger": "1",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_18": {
+        "durum": "tek seçim",
+        "deger": "1",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_19": {
+        "durum": "tek seçim",
+        "deger": "1",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_20": {
+        "durum": "tek seçim",
+        "deger": "1",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_21": {
+        "durum": "tek seçim",
+        "deger": "2",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_22": {
+        "durum": "tek seçim",
+        "deger": "3",
+        "isaret_turu": "spiral_daire"
+      },
+      "OLCEK_23": {
+        "durum": "tek seçim",
+        "deger": "3",
+        "isaret_turu": "yay_cizgi"
+      },
+      "OLCEK_24": {
+        "durum": "tek seçim",
+        "deger": "3",
+        "isaret_turu": "karalanmis_spiral"
+      },
+      "OLCEK_25": {
+        "durum": "tek seçim",
+        "deger": "3",
+        "isaret_turu": "kucuk_yay"
+      },
+      "OLCEK_26": {
+        "durum": "tek seçim",
+        "deger": "3",
+        "isaret_turu": "kucuk_dolu_nokta"
+      },
+      "ACIK_01": {
+        "durum": "okunabilir",
+        "deger": "Savaş Satış"
+      },
+      "ACIK_02": {
+        "durum": "okunabilir",
+        "deger": "Cihangir Ceyhan"
+      },
+      "ACIK_03": {
+        "durum": "okunabilir",
+        "deger": "Evet"
+      },
+      "ACIK_04": {
+        "durum": "okunabilir",
+        "deger": "Hayır, Kesinlikle"
+      },
+      "ACIK_05": {
+        "durum": "okunabilir",
+        "deger": "Wowzie"
+      }
+    },
+    "TARAMA-04": {
+      "UST_BOLUM": {
+        "durum": "okunabilir",
+        "deger": "Adli Bilişim"
+      },
+      "UST_PROGRAM": {
+        "durum": "okunabilir",
+        "deger": "Bilişim"
+      },
+      "UST_UYRUK": {
+        "durum": "okunabilir",
+        "deger": "Nijerya"
+      },
+      "UST_CINSIYET": {
+        "durum": "okunabilir",
+        "deger": "Non Binary"
+      },
+      "OLCEK_01": {
+        "durum": "tek seçim",
+        "deger": "1",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_02": {
+        "durum": "tek seçim",
+        "deger": "2",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_03": {
+        "durum": "tek seçim",
+        "deger": "1",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_04": {
+        "durum": "tek seçim",
+        "deger": "2",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_05": {
+        "durum": "tek seçim",
+        "deger": "3",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_06": {
+        "durum": "tek seçim",
+        "deger": "4",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_07": {
+        "durum": "tek seçim",
+        "deger": "5",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_08": {
+        "durum": "tek seçim",
+        "deger": "4",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_09": {
+        "durum": "tek seçim",
+        "deger": "3",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_10": {
+        "durum": "tek seçim",
+        "deger": "2",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_11": {
+        "durum": "tek seçim",
+        "deger": "3",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_12": {
+        "durum": "tek seçim",
+        "deger": "1",
+        "isaret_turu": "soluk_tik"
+      },
+      "OLCEK_13": {
+        "durum": "tek seçim",
+        "deger": "2",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_14": {
+        "durum": "tek seçim",
+        "deger": "3",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_15": {
+        "durum": "tek seçim",
+        "deger": "3",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_16": {
+        "durum": "tek seçim",
+        "deger": "1",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_17": {
+        "durum": "tek seçim",
+        "deger": "2",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_18": {
+        "durum": "tek seçim",
+        "deger": "3",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_19": {
+        "durum": "tek seçim",
+        "deger": "4",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_20": {
+        "durum": "tek seçim",
+        "deger": "3",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_21": {
+        "durum": "tek seçim",
+        "deger": "3",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_22": {
+        "durum": "tek seçim",
+        "deger": "4",
+        "isaret_turu": "soluk_tik"
+      },
+      "OLCEK_23": {
+        "durum": "tek seçim",
+        "deger": "3",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_24": {
+        "durum": "tek seçim",
+        "deger": "3",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_25": {
+        "durum": "tek seçim",
+        "deger": "3",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_26": {
+        "durum": "tek seçim",
+        "deger": "4",
+        "isaret_turu": "tik"
+      },
+      "ACIK_01": {
+        "durum": "okunabilir",
+        "deger": "Ahmet mehmet ali kerem neco\nbaran enes emir"
+      },
+      "ACIK_02": {
+        "durum": "okunabilir",
+        "deger": "Kim ne nerede"
+      },
+      "ACIK_03": {
+        "durum": "okunabilir",
+        "deger": "Neden Niye Ne için"
+      },
+      "ACIK_04": {
+        "durum": "okunabilir",
+        "deger": "Tamam iyi güzel"
+      },
+      "ACIK_05": {
+        "durum": "okunabilir",
+        "deger": "Olmaz kötü çirkin"
+      }
+    },
+    "TARAMA-05": {
+      "UST_BOLUM": {
+        "durum": "okunabilir",
+        "deger": "Bilgisayar Mühendisliği"
+      },
+      "UST_PROGRAM": {
+        "durum": "okunabilir",
+        "deger": "Lisans"
+      },
+      "UST_UYRUK": {
+        "durum": "okunabilir",
+        "deger": "Türkiye"
+      },
+      "UST_CINSIYET": {
+        "durum": "okunabilir",
+        "deger": "Erkek"
+      },
+      "OLCEK_01": {
+        "durum": "tek seçim",
+        "deger": "1",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_02": {
+        "durum": "tek seçim",
+        "deger": "2",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_03": {
+        "durum": "tek seçim",
+        "deger": "3",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_04": {
+        "durum": "tek seçim",
+        "deger": "2",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_05": {
+        "durum": "tek seçim",
+        "deger": "4",
+        "isaret_turu": "soluk_tik"
+      },
+      "OLCEK_06": {
+        "durum": "tek seçim",
+        "deger": "2",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_07": {
+        "durum": "tek seçim",
+        "deger": "2",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_08": {
+        "durum": "tek seçim",
+        "deger": "3",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_09": {
+        "durum": "tek seçim",
+        "deger": "5",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_10": {
+        "durum": "tek seçim",
+        "deger": "2",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_11": {
+        "durum": "tek seçim",
+        "deger": "1",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_12": {
+        "durum": "tek seçim",
+        "deger": "4",
+        "isaret_turu": "soluk_tik"
+      },
+      "OLCEK_13": {
+        "durum": "tek seçim",
+        "deger": "2",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_14": {
+        "durum": "tek seçim",
+        "deger": "5",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_15": {
+        "durum": "tek seçim",
+        "deger": "2",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_16": {
+        "durum": "tek seçim",
+        "deger": "2",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_17": {
+        "durum": "tek seçim",
+        "deger": "3",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_18": {
+        "durum": "tek seçim",
+        "deger": "4",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_19": {
+        "durum": "tek seçim",
+        "deger": "2",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_20": {
+        "durum": "tek seçim",
+        "deger": "3",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_21": {
+        "durum": "tek seçim",
+        "deger": "1",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_22": {
+        "durum": "tek seçim",
+        "deger": "5",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_23": {
+        "durum": "tek seçim",
+        "deger": "5",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_24": {
+        "durum": "tek seçim",
+        "deger": "5",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_25": {
+        "durum": "tek seçim",
+        "deger": "3",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_26": {
+        "durum": "tek seçim",
+        "deger": "3",
+        "isaret_turu": "tik"
+      },
+      "ACIK_01": {
+        "durum": "okunabilir",
+        "deger": "Database Application"
+      },
+      "ACIK_02": {
+        "durum": "okunabilir",
+        "deger": "Yok."
+      },
+      "ACIK_03": {
+        "durum": "okunabilir",
+        "deger": "Kaloriferler güzel yanıyor."
+      },
+      "ACIK_04": {
+        "durum": "okunabilir",
+        "deger": "Arkadaşlarımın tavırları."
+      },
+      "ACIK_05": {
+        "durum": "okunabilir",
+        "deger": "Arkadaşlarımı."
+      }
+    },
+    "TARAMA-06": {
+      "UST_BOLUM": {
+        "durum": "okunabilir",
+        "deger": "Bilgisayar Mühendisi"
+      },
+      "UST_PROGRAM": {
+        "durum": "okunabilir",
+        "deger": "Mühendislik"
+      },
+      "UST_UYRUK": {
+        "durum": "okunabilir",
+        "deger": "Türk"
+      },
+      "UST_CINSIYET": {
+        "durum": "okunabilir",
+        "deger": "Erkek"
+      },
+      "OLCEK_01": {
+        "durum": "tek seçim",
+        "deger": "2",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_02": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_03": {
+        "durum": "tek seçim",
+        "deger": "1",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_04": {
+        "durum": "tek seçim",
+        "deger": "2",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_05": {
+        "durum": "tek seçim",
+        "deger": "2",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_06": {
+        "durum": "tek seçim",
+        "deger": "2",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_07": {
+        "durum": "çoklu",
+        "deger": "3;5",
+        "isaret_turu": "cift_tik"
+      },
+      "OLCEK_08": {
+        "durum": "tek seçim",
+        "deger": "1",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_09": {
+        "durum": "belirsiz",
+        "deger": null,
+        "isaret_turu": "tasma_tik",
+        "niyet": "2",
+        "not": "2. sütundan 3. sütuna taşan tik"
+      },
+      "OLCEK_10": {
+        "durum": "tek seçim",
+        "deger": "1",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_11": {
+        "durum": "tek seçim",
+        "deger": "3",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_12": {
+        "durum": "tek seçim",
+        "deger": "3",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_13": {
+        "durum": "tek seçim",
+        "deger": "4",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_14": {
+        "durum": "tek seçim",
+        "deger": "5",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_15": {
+        "durum": "tek seçim",
+        "deger": "3",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_16": {
+        "durum": "tek seçim",
+        "deger": "1",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_17": {
+        "durum": "tek seçim",
+        "deger": "4",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_18": {
+        "durum": "tek seçim",
+        "deger": "4",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_19": {
+        "durum": "tek seçim",
+        "deger": "3",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_20": {
+        "durum": "tek seçim",
+        "deger": "2",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_21": {
+        "durum": "tek seçim",
+        "deger": "1",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_22": {
+        "durum": "tek seçim",
+        "deger": "1",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_23": {
+        "durum": "tek seçim",
+        "deger": "4",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_24": {
+        "durum": "tek seçim",
+        "deger": "4",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_25": {
+        "durum": "tek seçim",
+        "deger": "5",
+        "isaret_turu": "tik"
+      },
+      "OLCEK_26": {
+        "durum": "tek seçim",
+        "deger": "5",
+        "isaret_turu": "tik"
+      },
+      "ACIK_01": {
+        "durum": "okunabilir",
+        "deger": "Adli Bilişim"
+      },
+      "ACIK_02": {
+        "durum": "okunabilir",
+        "deger": "Su, Kaldırım"
+      },
+      "ACIK_03": {
+        "durum": "okunabilir",
+        "deger": "internet hızını"
+      },
+      "ACIK_04": {
+        "durum": "okunabilir",
+        "deger": "Internet hızını"
+      },
+      "ACIK_05": {
+        "durum": "okunabilir",
+        "deger": "Baran Asar"
+      }
+    }
+  },
+  "senaryolar": [
+    {
+      "girdi": "form-01.pdf",
+      "girdi_baglami": {
+        "sayfa_gruplamasi": "doğrulanmış"
+      },
+      "referans_sayfa_sirasi": [
+        "TARAMA-01/1",
+        "TARAMA-01/2"
+      ],
+      "beklenen": {
+        "birlesik_form_sayisi": 1,
+        "referans": "TARAMA-01",
+        "incelemeye_gidecek_alanlar": [],
+        "yanlis_soru_eslesmesi_sayisi": 0,
+        "not": "Boş kontrol nüshası (35/35 alan boş)"
+      }
+    },
+    {
+      "girdi": "form-02.pdf",
+      "girdi_baglami": {
+        "sayfa_gruplamasi": "doğrulanmış"
+      },
+      "referans_sayfa_sirasi": [
+        "TARAMA-02/1",
+        "TARAMA-02/2"
+      ],
+      "beklenen": {
+        "birlesik_form_sayisi": 1,
+        "referans": "TARAMA-02",
+        "incelemeye_gidecek_alanlar": [],
+        "yanlis_soru_eslesmesi_sayisi": 0
+      }
+    },
+    {
+      "girdi": "form-03.pdf",
+      "girdi_baglami": {
+        "sayfa_gruplamasi": "doğrulanmış"
+      },
+      "referans_sayfa_sirasi": [
+        "TARAMA-03/1",
+        "TARAMA-03/2"
+      ],
+      "beklenen": {
+        "birlesik_form_sayisi": 1,
+        "referans": "TARAMA-03",
+        "incelemeye_gidecek_alanlar": [
+          "OLCEK_01",
+          "OLCEK_02",
+          "OLCEK_07",
+          "OLCEK_08",
+          "OLCEK_12",
+          "OLCEK_13",
+          "OLCEK_14",
+          "OLCEK_15"
+        ],
+        "yanlis_soru_eslesmesi_sayisi": 0,
+        "not": "Sınırda X, dalgalı çizgi, hücre içi yazı, satırlar arası dev X, karalama ile daire/spiral/nokta işaret çeşitliliği içerir"
+      }
+    },
+    {
+      "girdi": "form-04.pdf",
+      "girdi_baglami": {
+        "sayfa_gruplamasi": "doğrulanmış"
+      },
+      "referans_sayfa_sirasi": [
+        "TARAMA-04/1",
+        "TARAMA-04/2"
+      ],
+      "beklenen": {
+        "birlesik_form_sayisi": 1,
+        "referans": "TARAMA-04",
+        "incelemeye_gidecek_alanlar": [],
+        "yanlis_soru_eslesmesi_sayisi": 0
+      }
+    },
+    {
+      "girdi": "form-05.pdf",
+      "girdi_baglami": {
+        "sayfa_gruplamasi": "doğrulanmış"
+      },
+      "referans_sayfa_sirasi": [
+        "TARAMA-05/1",
+        "TARAMA-05/2"
+      ],
+      "beklenen": {
+        "birlesik_form_sayisi": 1,
+        "referans": "TARAMA-05",
+        "incelemeye_gidecek_alanlar": [],
+        "yanlis_soru_eslesmesi_sayisi": 0
+      }
+    },
+    {
+      "girdi": "form-06.pdf",
+      "girdi_baglami": {
+        "sayfa_gruplamasi": "doğrulanmış"
+      },
+      "referans_sayfa_sirasi": [
+        "TARAMA-06/1",
+        "TARAMA-06/2"
+      ],
+      "beklenen": {
+        "birlesik_form_sayisi": 1,
+        "referans": "TARAMA-06",
+        "incelemeye_gidecek_alanlar": [
+          "OLCEK_07",
+          "OLCEK_09"
+        ],
+        "yanlis_soru_eslesmesi_sayisi": 0
+      }
+    }
+  ]
+}

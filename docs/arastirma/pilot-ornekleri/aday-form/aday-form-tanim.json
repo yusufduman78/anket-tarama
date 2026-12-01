@@ -1,0 +1,56 @@
+{
+  "sablon_surumu": "aday-v1",
+  "sablon_kodu": 1,
+  "baslik": "ÖĞRENCİ MEMNUNİYET VE KATILIM ANKETİ",
+  "yonerge": "Görüşünüzle eşleştirmek üzere aşağıdaki ölçeği kullanın. Her soru için düşüncenizi en iyi yansıtan seçeneğin kutusunu net biçimde işaretleyiniz (her satırda tek bir kutu).",
+  "acik_uclu_gizlilik_notu": "Lütfen bu alanlara ad, soyad veya öğrenci numarası yazmayınız.",
+  "ust_alanlar": [
+    {"alan_kodu": "UST_BOLUM", "etiket": "Bölümü"},
+    {"alan_kodu": "UST_PROGRAM", "etiket": "Programı"},
+    {"alan_kodu": "UST_UYRUK", "etiket": "Uyruk"},
+    {"alan_kodu": "UST_CINSIYET", "etiket": "Cinsiyet"}
+  ],
+  "olcek_basligi": "Önem Ölçeği",
+  "olcek_secenekleri": [
+    "Kesinlikle katılıyorum",
+    "Katılıyorum",
+    "Fikrim yok",
+    "Katılmıyorum",
+    "Kesinlikle katılmıyorum"
+  ],
+  "olcek_sorulari": [
+    {"alan_kodu": "OLCEK_01", "metin": "Kendimi Enstitünün bir parçası olarak görüyorum."},
+    {"alan_kodu": "OLCEK_02", "metin": "Kendimi Enstitümde değerli hissediyorum"},
+    {"alan_kodu": "OLCEK_03", "metin": "Enstitüme değer katmak için yeterli çabayı gösterdiğime inanıyorum."},
+    {"alan_kodu": "OLCEK_04", "metin": "Enstitüm saygın bir konumdadır."},
+    {"alan_kodu": "OLCEK_05", "metin": "Enstitüm iyi yönetilmektedir."},
+    {"alan_kodu": "OLCEK_06", "metin": "Öğrencilere yönelik kurumsal aidiyet duygusunu güçlendirecek etkinlikler yeterlidir."},
+    {"alan_kodu": "OLCEK_07", "metin": "Enstitüde kalite çalışmaları etkin biçimde yürütülmektedir."},
+    {"alan_kodu": "OLCEK_08", "metin": "Öğrenciler karar alma süreçlerine dahil edilmektedir."},
+    {"alan_kodu": "OLCEK_09", "metin": "Öğrenciler ile Enstitü yönetimi arasında iyi bir iş birliği vardır."},
+    {"alan_kodu": "OLCEK_10", "metin": "Enstitü öğrencileri arasında iyi bir işbirliği vardır."},
+    {"alan_kodu": "OLCEK_11", "metin": "Öğrenciler ile Enstitü personeli arasında iyi bir iş birliği vardır."},
+    {"alan_kodu": "OLCEK_12", "metin": "Akademik danışmanlık hizmetleri yeterlidir."},
+    {"alan_kodu": "OLCEK_13", "metin": "Eğitim ve öğretim hizmetleri yeterlidir."},
+    {"alan_kodu": "OLCEK_14", "metin": "Uzaktan eğitim programlarında verilen teknik/destek hizmetleri yeterlidir."},
+    {"alan_kodu": "OLCEK_15", "metin": "İdari hizmetler yeterlidir."},
+    {"alan_kodu": "OLCEK_16", "metin": "Bilgi işlem hizmetleri yeterlidir (internet. yazılım. donım vb.)."},
+    {"alan_kodu": "OLCEK_17", "metin": "Temizlik hizmetleri yeterlidir."},
+    {"alan_kodu": "OLCEK_18", "metin": "Uzaktan Öğretim Sistemi yeterlidir."},
+    {"alan_kodu": "OLCEK_19", "metin": "Kamuoyunu bilgilendirme hizmetleri (internet sayfası. sosyal medya vb.) yeterlidir."},
+    {"alan_kodu": "OLCEK_20", "metin": "Enstitü öğrenci sorunları karşı duyarlıdır."},
+    {"alan_kodu": "OLCEK_21", "metin": "Dezavantajlı gruplar ve özel gereksinimli bireylere yönelik hizmetler yeterlidir."},
+    {"alan_kodu": "OLCEK_22", "metin": "Üniversitem araştırmacı öğrenciyi teşvik eder."},
+    {"alan_kodu": "OLCEK_23", "metin": "Üniversitem girişimci ve yenilikçi öğrenciyi teşvik eder."},
+    {"alan_kodu": "OLCEK_24", "metin": "Enstitüde aldığım eğitim beklentilerimi karşılamaktadır."},
+    {"alan_kodu": "OLCEK_25", "metin": "Kayıtlı olduğum lisansüstü programdan memnunum"},
+    {"alan_kodu": "OLCEK_26", "metin": "Enstitümden memnunum"}
+  ],
+  "acik_uclu_sorular": [
+    {"alan_kodu": "ACIK_01", "metin": "Enstitüde öğrenim gördüğünüz programda hangi dersin açılmasını istersiniz?"},
+    {"alan_kodu": "ACIK_02", "metin": "Bilişim Enstitüsü altında açılmasını istediğiniz bir program var mı?"},
+    {"alan_kodu": "ACIK_03", "metin": "Bilişim Enstitüsü ile ilgili en çok neyi beğeniyorsunuz?"},
+    {"alan_kodu": "ACIK_04", "metin": "Bilişim Enstitüsü ile ilgili en çok neyi beğenmiyorsunuz?"},
+    {"alan_kodu": "ACIK_05", "metin": "Bilişim Enstitüsünde en çok neyi değiştirmek istersiniz?"}
+  ]
+}
