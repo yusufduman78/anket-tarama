@@ -14,7 +14,7 @@ Fotoğraf ve taramalar için oku() bir hizalama.Hizalayici ile çağrılır; her
 şablon boyutuna hizalanır. Hizalayıcı verilmezse görüntülerin şablonla aynı çözünürlükte
 ve düz olduğu varsayılır (sentetik PDF'ler).
 
-Bu sürüm soru metnini okumaz (OCR yok). Basılı soru metni doğrulaması sonraki adımda eklenecek.
+Basılı soru metni doğrulaması için oku() bir soru_metni.MetinDogrulayici ile çağrılır.
 """
 from __future__ import annotations
 
@@ -725,7 +725,8 @@ def kayit(kod, durum, deger, karar, gerekce=None, **ek):
     return k
 
 
-def oku(girdi, sablon: Sablon, sayfa_gruplamasi: str | None = None, hizalayici=None) -> dict:
+def oku(girdi, sablon: Sablon, sayfa_gruplamasi: str | None = None, hizalayici=None,
+        metin_dogrulayici=None) -> dict:
     """Bir girdideki ölçek yanıtlarını oku. Dönen sözlük form ve alan kayıtlarını içerir.
 
     girdi: PDF yolu, görüntü yolu ya da aynı nüshanın sayfalarına ait görüntü yolları listesi.
@@ -734,6 +735,8 @@ def oku(girdi, sablon: Sablon, sayfa_gruplamasi: str | None = None, hizalayici=N
     sayfaların aynı forma ait olduğu varsayılmaz.
     hizalayici: Verilirse (hizalama.Hizalayici) her sayfa önce şablona hizalanır. Fotoğraf ve
     taramalar için gerekir. Bir sayfa hizalanamazsa form okunmaz ve incelemeye gider.
+    metin_dogrulayici: Verilirse (soru_metni.MetinDogrulayici) her satırın basılı soru metni
+    OCR ile okunup atanan soruyla karşılaştırılır. Doğrulanamayan satır otomatik kabul edilmez.
     """
     goruntuler = girdi_goruntuleri(girdi)
     sonuc = {"girdi": girdi, "sayfa_sayisi": len(goruntuler), "notlar": [], "alanlar": []}
@@ -822,6 +825,7 @@ def oku(girdi, sablon: Sablon, sayfa_gruplamasi: str | None = None, hizalayici=N
     # satırları otomatik kabul edilmez: boş sütun listesiyle hiçbir işaret görülmez ve satır
     # yanlışlıkla "boş" sayılırdı (PR #48 incelemesi).
     sayfa_sutunlari = {s.indeks: s.sutunlar for s in yapilar}  # eksikse sayfa_yapisi notu zaten yazılı
+    sutunsuz_sayfalar = {i for i, sutunlar in sayfa_sutunlari.items() if len(sutunlar) != SECENEK_SAYISI}
     satirsiz = [s.indeks for s in yapilar if not s.satirlar]
     if satirsiz:
         # Tanınan bir sayfada hiç ölçek satırı bulunamadı. Hizalama öteki sayfanın satırlarını bu
@@ -841,11 +845,42 @@ def oku(girdi, sablon: Sablon, sayfa_gruplamasi: str | None = None, hizalayici=N
                                               "insan incelemesi gerekli", "eksik_sayfa"))
         return sonuc
 
-    for satir, (ilk, adet, fark) in zip(satirlar, hizalama):
+    # Soru metni doğrulaması: her satırın basılı metni hizalamanın atadığı soruyla karşılaştırılır.
+    # Bir sayfada metin kesin olarak başka bir soruyu gösteriyorsa (çelişki) hizalama o sayfada
+    # kaymış olabilir; sayfanın bütün satırları incelemeye gider.
+    dogrulamalar: list = [None] * len(satirlar)
+    celiskili: set[int] = set()
+    if metin_dogrulayici is not None:
+        hucre_metni = {}
+        for s in yapilar:
+            if s.indeks not in sutunsuz_sayfalar:
+                gri = goruntuler[s.indeks]
+                # OCR kırpımında tüm tablo çizgileri temizlenir. İşaret ölçümünde ise
+                # kalem izini korumak için yalnız hücre kenarlarına yakın çizgiler çıkarılır.
+                metinler = metin_dogrulayici.satir_metinleri(gri, s.sutunlar[0][0] - 4, s.satirlar,
+                                                             tablo_cizgileri(gri), sablon.geometri.sol)
+                hucre_metni.update({(s.indeks, y0, y1): m for (y0, y1), m in zip(s.satirlar, metinler)})
+        for n, (satir, (ilk, adet, _)) in enumerate(zip(satirlar, hizalama)):
+            # Eksik bir soru parçasından üretilen OCR sonucu diğer sayfaya taşınmamalı.
+            if any(p[0] in sutunsuz_sayfalar for p in satir.parcalar):
+                continue
+            # Bölünen satırda iki sayfadaki parçaların metni sırayla birleştirilir.
+            metin = " ".join(hucre_metni.get(p, "") for p in satir.parcalar)
+            d = metin_dogrulayici.karar(metin, [alan_kodu(i) for i in range(ilk, ilk + adet)])
+            dogrulamalar[n] = d
+            if d.karar == "çelişki":
+                celiskili |= {p[0] for p in satir.parcalar}
+                sonuc["notlar"].append(f"sayfa {satir.parcalar[0][0] + 1}: {alan_kodu(ilk)} satırındaki metin "
+                                       f"{d.en_iyi} sorusuna ait ({d.en_iyi_benzerlik:.2f})")
+        kararlar = [d.karar for d in dogrulamalar if d is not None]
+        sonuc["soru_metni"] = {karar: kararlar.count(karar)
+                               for karar in ("doğrulandı", "çelişki", "doğrulanamadı")}
+
+    for n, (satir, (ilk, adet, fark)) in enumerate(zip(satirlar, hizalama)):
         kodlar = [alan_kodu(i) for i in range(ilk, ilk + adet)]
         kapsanan.update(range(ilk, ilk + adet))
         sayfalari = {p[0] for p in satir.parcalar}
-        if any(len(sayfa_sutunlari.get(i, [])) != SECENEK_SAYISI for i in sayfalari):
+        if sayfalari & sutunsuz_sayfalar:
             for kod in kodlar:
                 sonuc["alanlar"].append(kayit(kod, "belirsiz", None, "insan incelemesi gerekli",
                                               "sutun_siniri_bulunamadi"))
@@ -859,15 +894,22 @@ def oku(girdi, sablon: Sablon, sayfa_gruplamasi: str | None = None, hizalayici=N
                 sonuc["alanlar"].append(kayit(kod, "belirsiz", None, "insan incelemesi gerekli",
                                               "sutun_siniri_bulunamadi", doluluk=oranlar))
             continue
+        ek = {"doluluk": oranlar}
+        if dogrulamalar[n] is not None:
+            ek["soru_metni"] = dogrulamalar[n].ozet()
         if sayfalari & bukuk:
             for kod in kodlar:
                 sonuc["alanlar"].append(kayit(kod, "belirsiz", None, "insan incelemesi gerekli",
-                                              "sayfa_bukuk", doluluk=oranlar))
+                                              "sayfa_bukuk", **ek))
             continue
         if adet > 1 or fark > HIZALAMA_TOLERANS:
             for kod in kodlar:
                 sonuc["alanlar"].append(kayit(kod, "belirsiz", None, "insan incelemesi gerekli",
-                                              "satir_siniri_dogrulanamadi", doluluk=oranlar))
+                                              "satir_siniri_dogrulanamadi", **ek))
+            continue
+        if sayfalari & celiskili or (dogrulamalar[n] is not None and dogrulamalar[n].karar != "doğrulandı"):
+            gerekce = "soru_metni_celiskisi" if sayfalari & celiskili else "soru_metni_dogrulanamadi"
+            sonuc["alanlar"].append(kayit(kodlar[0], "belirsiz", None, "insan incelemesi gerekli", gerekce, **ek))
             continue
         isaretli = [i + 1 for i, o in enumerate(oranlar) if o >= ISARET_ESIK]
         belirsiz = [i + 1 for i, o in enumerate(oranlar) if BELIRSIZ_ESIK <= o < ISARET_ESIK]
@@ -888,15 +930,14 @@ def oku(girdi, sablon: Sablon, sayfa_gruplamasi: str | None = None, hizalayici=N
         kod = kodlar[0]
         if belirsiz or izli:
             sonuc["alanlar"].append(kayit(kod, "belirsiz", None, "insan incelemesi gerekli",
-                                          "belirsiz_isaret", doluluk=oranlar, iz=izler))
+                                          "belirsiz_isaret", iz=izler, **ek))
         elif len(isaretli) > 1:
             sonuc["alanlar"].append(kayit(kod, "çoklu", ";".join(map(str, isaretli)),
-                                          "insan incelemesi gerekli", "coklu_isaret", doluluk=oranlar))
+                                          "insan incelemesi gerekli", "coklu_isaret", **ek))
         elif len(isaretli) == 1:
-            sonuc["alanlar"].append(kayit(kod, "tek seçim", str(isaretli[0]), "otomatik kabul",
-                                          doluluk=oranlar))
+            sonuc["alanlar"].append(kayit(kod, "tek seçim", str(isaretli[0]), "otomatik kabul", **ek))
         else:
-            sonuc["alanlar"].append(kayit(kod, "boş", None, "otomatik kabul", doluluk=oranlar))
+            sonuc["alanlar"].append(kayit(kod, "boş", None, "otomatik kabul", **ek))
 
     for i in range(SORU_SAYISI):
         if i not in kapsanan:

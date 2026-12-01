@@ -1,0 +1,32 @@
+{
+  "kaynak": "Boş formun basılı soru metni. temiz.pdf soru sütununun Tesseract (tur) çıktısı, görüntüyle karşılaştırılıp elle düzeltildi. Yazım baskıdaki gibi korunmuştur (ör. 16. soruda 'donım').",
+  "sablon_surumu": "mevcut-2026-11",
+  "sorular": {
+    "OLCEK_01": "Kendimi Enstitünün bir parçası olarak görüyorum.",
+    "OLCEK_02": "Kendimi Enstitümde değerli hissediyorum",
+    "OLCEK_03": "Enstitüme değer katmak için yeterli çabayı gösterdiğime inanıyorum.",
+    "OLCEK_04": "Enstitüm saygın bir konumdadır.",
+    "OLCEK_05": "Enstitüm iyi yönetilmektedir.",
+    "OLCEK_06": "Öğrencilere yönelik kurumsal aidiyet duygusunu güçlendirecek etkinlikler yeterlidir.",
+    "OLCEK_07": "Enstitüde kalite çalışmaları etkin biçimde yürütülmektedir.",
+    "OLCEK_08": "Öğrenciler karar alma süreçlerine dahil edilmektedir.",
+    "OLCEK_09": "Öğrenciler ile Enstitü yönetimi arasında iyi bir iş birliği vardır.",
+    "OLCEK_10": "Enstitü öğrencileri arasında iyi bir işbirliği vardır.",
+    "OLCEK_11": "Öğrenciler ile Enstitü personeli arasında iyi bir iş birliği vardır.",
+    "OLCEK_12": "Akademik danışmanlık hizmetleri yeterlidir.",
+    "OLCEK_13": "Eğitim ve öğretim hizmetleri yeterlidir.",
+    "OLCEK_14": "Uzaktan eğitim programlarında verilen teknik/destek hizmetleri yeterlidir.",
+    "OLCEK_15": "İdari hizmetler yeterlidir.",
+    "OLCEK_16": "Bilgi işlem hizmetleri yeterlidir (internet. yazılım. donım vb.).",
+    "OLCEK_17": "Temizlik hizmetleri yeterlidir.",
+    "OLCEK_18": "Uzaktan Öğretim Sistemi yeterlidir.",
+    "OLCEK_19": "Kamuoyunu bilgilendirme hizmetleri (internet sayfası. sosyal medya vb.) yeterlidir.",
+    "OLCEK_20": "Enstitü öğrenci sorunları karşı duyarlıdır.",
+    "OLCEK_21": "Dezavantajlı gruplar ve özel gereksinimli bireylere yönelik hizmetler yeterlidir.",
+    "OLCEK_22": "Üniversitem araştırmacı öğrenciyi teşvik eder.",
+    "OLCEK_23": "Üniversitem girişimci ve yenilikçi öğrenciyi teşvik eder.",
+    "OLCEK_24": "Enstitüde aldığım eğitim beklentilerimi karşılamaktadır.",
+    "OLCEK_25": "Kayıtlı olduğum lisansüstü programdan memnunum",
+    "OLCEK_26": "Enstitümden memnunum"
+  }
+}
