@@ -14,6 +14,7 @@ from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 import uvicorn
 
 from .oturum import DEPO_KOKU, OturumYoneticisi
@@ -79,6 +80,7 @@ def uygulama_olustur(
         version="0.1.0",
         description="Yerel (`127.0.0.1`) ve çevrimdışı anket tarama, insan incelemesi ve Katman A/B dışa aktarım API'si (#75).",
     )
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "::1"])
     yonetici = OturumYoneticisi(oturum_koku)
     dist_dizini = Path(web_dist) if web_dist is not None else VARSAYILAN_WEB_DIST
 
@@ -105,7 +107,7 @@ def uygulama_olustur(
     async def oturum_oku(
         pdf: UploadFile = File(...),
         form_id: str = Form("FORM-0001"),
-        sayfa_gruplamasi: str | None = Form("doğrulanmış"),
+        sayfa_gruplamasi: str | None = Form(None),
         yerlesik_sablon: str | None = Form("aday-v1"),
         geometri: UploadFile | None = File(None),
         sablon_pdf: UploadFile | None = File(None),
@@ -123,7 +125,17 @@ def uygulama_olustur(
                 geometri_bayt=geom_bayt,
                 sablon_pdf_bayt=sablon_bayt,
             )
-        except (ValueError, UnicodeDecodeError) as exc:
+        except (ValueError, UnicodeDecodeError, KeyError, TypeError, RuntimeError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @app.delete("/api/oturumlar/{oturum_id}")
+    def oturum_sil(oturum_id: str):
+        try:
+            yonetici.oturum_sil(oturum_id)
+            return {"silindi": oturum_id}
+        except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except FileNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc

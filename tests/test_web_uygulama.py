@@ -9,6 +9,7 @@ import unittest
 
 from fastapi.testclient import TestClient
 
+from uygulama.api.oturum import DEPO_KOKU, varsayilan_oturum_koku
 from uygulama.api.sunucu import uygulama_olustur, yerel_host_dogrula
 
 ADAY_KLASOR = Path("docs") / "arastirma" / "pilot-ornekleri" / "aday-form"
@@ -24,10 +25,14 @@ class WebUygulamaTestleri(unittest.TestCase):
         with self.assertRaises(ValueError):
             yerel_host_dogrula("0.0.0.0")
 
+    def test_varsayilan_oturum_koku_depo_disinda(self):
+        kok = varsayilan_oturum_koku().resolve()
+        self.assertFalse(kok.is_relative_to(DEPO_KOKU.resolve()))
+
     def test_saglik_ve_yerlesik_sablonlar(self):
         with tempfile.TemporaryDirectory() as tmp:
             app = uygulama_olustur(oturum_koku=Path(tmp) / "oturumlar", web_dist=Path(tmp) / "bos_dist")
-            client = TestClient(app)
+            client = TestClient(app, base_url="http://127.0.0.1")
 
             saglik = client.get("/api/saglik")
             self.assertEqual(saglik.status_code, 200)
@@ -43,10 +48,66 @@ class WebUygulamaTestleri(unittest.TestCase):
             self.assertIn("aday-v1", sablon_idleri)
             self.assertIn("turler-ornek-v1", sablon_idleri)
 
+            # DNS rebinding koruması: yabancı Host başlığı reddedilmeli
+            yabanci = client.get("/api/saglik", headers={"Host": "evil.example"})
+            self.assertEqual(yabanci.status_code, 400)
+
+    def test_varsayilan_sayfa_gruplamasi_gruplamasiz_ve_oturum_silme(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            oturum_koku = Path(tmp) / "oturumlar"
+            app = uygulama_olustur(oturum_koku=oturum_koku, web_dist=Path(tmp) / "bos_dist")
+            client = TestClient(app, base_url="http://127.0.0.1")
+
+            oku = client.post(
+                "/api/oturumlar/oku",
+                data={"form_id": "GRUPLAMASIZ-1", "yerlesik_sablon": "aday-v1"},
+                files={"pdf": ("aday-form-zor.pdf", ADAY_ZOR_PDF.read_bytes(), "application/pdf")},
+            )
+            self.assertEqual(oku.status_code, 200, oku.text)
+            veri = oku.json()
+            self.assertIsNone(veri["oturum"]["sayfa_gruplamasi"])
+            self.assertEqual(veri["oturum"]["birlesik_form_sayisi"], 0)
+            self.assertEqual(veri["oturum"]["inceleme_gerekcesi"], "belirsiz_eslesme")
+
+            oturum_id = veri["oturum"]["oturum_id"]
+            self.assertTrue((oturum_koku / oturum_id).is_dir())
+
+            sil = client.delete(f"/api/oturumlar/{oturum_id}")
+            self.assertEqual(sil.status_code, 200)
+            self.assertEqual(sil.json(), {"silindi": oturum_id})
+            self.assertFalse((oturum_koku / oturum_id).exists())
+            self.assertEqual(client.get(f"/api/oturumlar/{oturum_id}/ozet").status_code, 404)
+
+    def test_bozuk_pdf_ve_eksik_geometri_artik_dosya_birakmadan_400_doner(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            oturum_koku = Path(tmp) / "oturumlar"
+            app = uygulama_olustur(oturum_koku=oturum_koku, web_dist=Path(tmp) / "bos_dist")
+            client = TestClient(app, base_url="http://127.0.0.1")
+
+            bozuk_pdf = client.post(
+                "/api/oturumlar/oku",
+                data={"form_id": "BOZUK-PDF", "yerlesik_sablon": "aday-v1"},
+                files={"pdf": ("bozuk.pdf", b"bozuk-pdf", "application/pdf")},
+            )
+            self.assertEqual(bozuk_pdf.status_code, 400)
+            self.assertEqual(list(oturum_koku.iterdir()), [])
+
+            eksik_geom = client.post(
+                "/api/oturumlar/oku",
+                data={"form_id": "EKSIK-GEOM"},
+                files={
+                    "pdf": ("aday-form-zor.pdf", ADAY_ZOR_PDF.read_bytes(), "application/pdf"),
+                    "geometri": ("geometri.json", b"{}", "application/json"),
+                    "sablon_pdf": ("bos.pdf", ADAY_BOS_PDF.read_bytes(), "application/pdf"),
+                },
+            )
+            self.assertEqual(eksik_geom.status_code, 400)
+            self.assertEqual(list(oturum_koku.iterdir()), [])
+
     def test_tarama_yukle_incele_sonuc_ve_csv_indir_uctan_uca(self):
         with tempfile.TemporaryDirectory() as tmp:
             app = uygulama_olustur(oturum_koku=Path(tmp) / "oturumlar", web_dist=Path(tmp) / "bos_dist")
-            client = TestClient(app)
+            client = TestClient(app, base_url="http://127.0.0.1")
 
             with open(ADAY_ZOR_PDF, "rb") as f:
                 oku = client.post(
@@ -113,7 +174,7 @@ class WebUygulamaTestleri(unittest.TestCase):
     def test_ozel_geometri_ve_sablon_pdf_yukleme(self):
         with tempfile.TemporaryDirectory() as tmp:
             app = uygulama_olustur(oturum_koku=Path(tmp) / "oturumlar", web_dist=Path(tmp) / "bos_dist")
-            client = TestClient(app)
+            client = TestClient(app, base_url="http://127.0.0.1")
 
             oku = client.post(
                 "/api/oturumlar/oku",

@@ -1,4 +1,4 @@
-import { FileUp, FolderOpen, Layers, Loader2, ShieldCheck } from "lucide-react";
+import { FileUp, FolderOpen, Layers, Loader2, ShieldCheck, Trash2 } from "lucide-react";
 import { FormEvent, useState } from "react";
 import { type OturumMeta, type SablonBilgisi, taramaOku } from "../api";
 
@@ -8,6 +8,7 @@ interface Props {
   aktifOturumId: string | null;
   onOturumSec: (oturumId: string) => void;
   onYeniOturum: (oturum: OturumMeta) => void;
+  onOturumSil: (oturumId: string) => Promise<void> | void;
 }
 
 export function YuklemeEkrani({
@@ -16,11 +17,12 @@ export function YuklemeEkrani({
   aktifOturumId,
   onOturumSec,
   onYeniOturum,
+  onOturumSil,
 }: Props) {
   const [sablonModu, setSablonModu] = useState<"yerlesik" | "ozel">("yerlesik");
   const [yerlesikSablon, setYerlesikSablon] = useState<string>(sablonlar[0]?.id ?? "aday-v1");
   const [formId, setFormId] = useState<string>("ANK-YEREL-0001");
-  const [gruplama, setGruplama] = useState<string>("doğrulanmış");
+  const [gruplama, setGruplama] = useState<string>("");
   const [pdfDosya, setPdfDosya] = useState<File | null>(null);
   const [geometriDosya, setGeometriDosya] = useState<File | null>(null);
   const [sablonPdfDosya, setSablonPdfDosya] = useState<File | null>(null);
@@ -109,8 +111,8 @@ export function YuklemeEkrani({
                 onChange={(e) => setGruplama(e.target.value)}
                 className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-2 focus:outline-teal-600/20"
               >
-                <option value="doğrulanmış">Doğrulanmış (tek form / aynı tarama destesi)</option>
-                <option value="">Gruplamasız (çok sayfalı form güvenlik incelemesine gider)</option>
+                <option value="">Gruplamasız (varsayılan — çok sayfalı form güvenlik incelemesine gider)</option>
+                <option value="doğrulanmış">Doğrulanmış (bu PDF&apos;teki sayfaların tek kişiye ait olduğunu onaylıyorum)</option>
               </select>
             </div>
           </div>
@@ -244,15 +246,18 @@ export function YuklemeEkrani({
             {oturumlar.map((o) => {
               const secili = o.oturum_id === aktifOturumId;
               return (
-                <li key={o.oturum_id}>
+                <li
+                  key={o.oturum_id}
+                  className={`flex items-start gap-2 rounded-xl border p-3.5 transition ${
+                    secili
+                      ? "border-teal-600 bg-teal-50/70 ring-2 ring-teal-600/15"
+                      : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
+                  }`}
+                >
                   <button
                     type="button"
                     onClick={() => onOturumSec(o.oturum_id)}
-                    className={`w-full rounded-xl border p-3.5 text-left transition ${
-                      secili
-                        ? "border-teal-600 bg-teal-50/70 ring-2 ring-teal-600/15"
-                        : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
-                    }`}
+                    className="min-w-0 flex-1 text-left"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-semibold text-slate-900">{o.form_id}</span>
@@ -277,6 +282,15 @@ export function YuklemeEkrani({
                         </span>
                       </div>
                     )}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Oturumu sil: ${o.form_id}`}
+                    title="Oturumu yerel diskten sil"
+                    onClick={() => onOturumSil(o.oturum_id)}
+                    className="shrink-0 rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-700"
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </li>
               );

@@ -4,7 +4,7 @@ Bu modül, Anket Tarama projesinin **#75 (1/2)** yerel web uygulaması çekirde�
 
 - **Backend (`uygulama/api/`):** Yalnızca `127.0.0.1` üzerinde çalışan `FastAPI + Uvicorn` sunucusu. Mevcut `prototip/sozlesme/`, `prototip/birlesik/` (`sozlesme_form_oku`, `disa_aktar`) ve `prototip/inceleme/` (`IncelemeDeposu`) modüllerini doğrudan çağırır.
 - **Frontend (`uygulama/web/`):** Çevrimdışı çalışan (`http/https` haricî CDN yok) `React + TypeScript + Vite + Tailwind CSS` arayüzü.
-- **Gizlilik (#19):** Sunucu yalnızca loopback (`127.0.0.1`, `localhost`, `::1`) arayüzünü kabul eder; tarama oturumları yerel `.yerel_oturumlar/` klasöründe tutulur ve kurum dışına gönderilmez.
+- **Gizlilik (#19):** Sunucu yalnızca loopback (`127.0.0.1`, `localhost`, `::1`) arayüzünü ve `TrustedHostMiddleware` üzerinden yalnızca bu `Host` başlıklarını kabul eder. Tarama oturumları bulut eşitlemesinden (OneDrive/iCloud) kaçınmak için depo dışında yerel uygulama verisi klasöründe (Windows: `%LOCALAPPDATA%\anket-tarama\oturumlar`, macOS: `~/Library/Application Support/anket-tarama/oturumlar`; `--oturum-klasoru` ile değiştirilebilir) tutulur ve kurum dışına gönderilmez.
 
 ## Gereksinimler
 
@@ -76,7 +76,7 @@ cd uygulama/web && npm run dev
 
 - **`GET /api/saglik`:** Sunucu durumu ve kayıtlı eklentiler (`sablon-studyosu`, `okuma-onizleme`).
 - **`GET /api/sablonlar`:** Depodaki yerleşik `geometri.json` + boş şablon PDF çiftleri (`aday-v1`, `turler-ornek-v1`).
-- **`POST /api/oturumlar/oku`:** PDF + sözleşme yükleyip `sozlesme_form_oku` ve `disa_aktar` çalıştırır.
+- **`POST /api/oturumlar/oku` & `DELETE /api/oturumlar/{id}`:** PDF + sözleşme yükleyip `sozlesme_form_oku` ve `disa_aktar` çalıştırır (varsayılan `sayfa_gruplamasi=None`); yerel oturumu diskten siler.
 - **`GET /api/oturumlar/{id}/kuyruk` & `POST /api/oturumlar/{id}/karar`:** İnceleme kuyruğu ve `IncelemeDeposu.karar_kaydet`.
 - **`GET /api/oturumlar/{id}/sonuclar` & `GET /api/oturumlar/{id}/indir/{dosya}`:** `Katman B` tablosu ve `katman_a.csv`, `katman_b.csv`, `katman_a.jsonl`, `inceleme_kuyrugu.csv` indirme.
 - **Frontend Sekme Kaydı:** `uygulama/web/src/eklentiler.ts` (`ANA_SEKMELER`) ve `App.tsx` içindeki sekme panelleri #76 bileşenlerini doğrudan bağlamak için hazırdır.

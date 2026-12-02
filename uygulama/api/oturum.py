@@ -4,10 +4,15 @@ from __future__ import annotations
 import csv
 from datetime import datetime, timezone
 import json
+import os
 from pathlib import Path
 import re
+import shutil
+import sys
 import threading
 import uuid
+
+import pymupdf
 
 from prototip.birlesik.akisi import disa_aktar, sozlesme_form_oku
 from prototip.inceleme.depo import IncelemeDeposu
@@ -15,13 +20,23 @@ from prototip.sozlesme import okuyucu as sozlesme_okuyucu
 
 DEPO_KOKU = Path(__file__).resolve().parents[2]
 ADAY_FORM_KLASORU = DEPO_KOKU / "docs" / "arastirma" / "pilot-ornekleri" / "aday-form"
-VARSAYILAN_OTURUM_KOKU = DEPO_KOKU / ".yerel_oturumlar"
 INDIRILEBILIR_DOSYALAR = {
     "katman_a.csv": "text/csv; charset=utf-8",
     "katman_a.jsonl": "application/x-ndjson; charset=utf-8",
     "katman_b.csv": "text/csv; charset=utf-8",
     "inceleme_kuyrugu.csv": "text/csv; charset=utf-8",
 }
+
+
+def varsayilan_oturum_koku() -> Path:
+    """Bulut eşitlemesi dışında işletim sistemine uygun yerel oturum klasörü (#19)."""
+    if sys.platform == "win32":
+        taban = Path(os.environ.get("LOCALAPPDATA") or (Path.home() / "AppData" / "Local"))
+    elif sys.platform == "darwin":
+        taban = Path.home() / "Library" / "Application Support"
+    else:
+        taban = Path(os.environ.get("XDG_DATA_HOME") or (Path.home() / ".local" / "share"))
+    return taban / "anket-tarama" / "oturumlar"
 
 YERLESIK_SABLON_TANIMLARI = (
     {
@@ -57,7 +72,7 @@ class OturumYoneticisi:
     """Her tarama oturumunu disk üzerinde izole tutar ve mevcut `prototip/` kodlarını çağırır."""
 
     def __init__(self, kok_dizin: str | Path | None = None):
-        self.kok_dizin = Path(kok_dizin) if kok_dizin is not None else VARSAYILAN_OTURUM_KOKU
+        self.kok_dizin = Path(kok_dizin) if kok_dizin is not None else varsayilan_oturum_koku()
         self.kok_dizin.mkdir(parents=True, exist_ok=True)
         self._kilit = threading.Lock()
         self._depolar: dict[str, IncelemeDeposu] = {}
@@ -134,12 +149,19 @@ class OturumYoneticisi:
             self._depolar[temiz] = depo
             return depo
 
+    def oturum_sil(self, oturum_id: str) -> None:
+        oturum_dir = self._oturum_dizini(oturum_id)
+        temiz = oturum_dir.name
+        with self._kilit:
+            self._depolar.pop(temiz, None)
+        shutil.rmtree(oturum_dir)
+
     def oturum_olustur_ve_oku(
         self,
         pdf_adi: str,
         pdf_bayt: bytes,
         form_id: str = "FORM-0001",
-        sayfa_gruplamasi: str | None = "doğrulanmış",
+        sayfa_gruplamasi: str | None = None,
         yerlesik_sablon: str | None = "aday-v1",
         geometri_bayt: bytes | None = None,
         sablon_pdf_bayt: bytes | None = None,
@@ -148,6 +170,18 @@ class OturumYoneticisi:
         if not pdf_bayt:
             raise ValueError("Taranmış PDF dosyası boş olamaz.")
 
+        guvenli_pdf_adi = _guvenli_dosya_adi(pdf_adi, "tarama.pdf")
+        if guvenli_pdf_adi.lower().endswith(".pdf"):
+            with pymupdf.open(stream=pdf_bayt, filetype="pdf") as pdf_doc:
+                if len(pdf_doc) == 0:
+                    raise ValueError("Taranmış PDF dosyasında sayfa bulunamadı.")
+        if sablon_pdf_bayt is not None:
+            if not sablon_pdf_bayt:
+                raise ValueError("Boş şablon PDF dosyası boş olamaz.")
+            with pymupdf.open(stream=sablon_pdf_bayt, filetype="pdf") as sablon_doc:
+                if len(sablon_doc) == 0:
+                    raise ValueError("Boş şablon PDF dosyasında sayfa bulunamadı.")
+
         zaman = datetime.now(timezone.utc)
         oturum_id = f"{zaman.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:6]}"
         oturum_dir = self.kok_dizin / oturum_id
@@ -155,68 +189,72 @@ class OturumYoneticisi:
         sablon_dir = oturum_dir / "sablon"
         cikti_dir = oturum_dir / "cikti"
         kirpim_dir = oturum_dir / "kirpimlar"
-        for d in (girdi_dir, sablon_dir, cikti_dir, kirpim_dir):
-            d.mkdir(parents=True, exist_ok=True)
 
-        guvenli_pdf_adi = _guvenli_dosya_adi(pdf_adi, "tarama.pdf")
-        girdi_pdf_yol = girdi_dir / guvenli_pdf_adi
-        girdi_pdf_yol.write_bytes(pdf_bayt)
+        try:
+            for d in (girdi_dir, sablon_dir, cikti_dir, kirpim_dir):
+                d.mkdir(parents=True, exist_ok=True)
 
-        geom_yol = sablon_dir / "geometri.json"
-        bos_pdf_yol = sablon_dir / "bos.pdf"
+            girdi_pdf_yol = girdi_dir / guvenli_pdf_adi
+            girdi_pdf_yol.write_bytes(pdf_bayt)
 
-        if geometri_bayt is not None or sablon_pdf_bayt is not None:
-            if not geometri_bayt or not sablon_pdf_bayt:
-                raise ValueError("Özel şablon için hem `geometri.json` hem boş `sablon.pdf` yüklenmelidir.")
-            # Geçerli JSON olduğunu doğrula
-            json.loads(geometri_bayt.decode("utf-8"))
-            geom_yol.write_bytes(geometri_bayt)
-            bos_pdf_yol.write_bytes(sablon_pdf_bayt)
-            sablon_etiket = "ozel"
-        else:
-            secilen = yerlesik_sablon or "aday-v1"
-            tanim = self._yerlesik_sablon_bul(secilen)
-            geom_yol.write_bytes(Path(tanim["geometri"]).read_bytes())
-            bos_pdf_yol.write_bytes(Path(tanim["sablon_pdf"]).read_bytes())
-            sablon_etiket = tanim["id"]
+            geom_yol = sablon_dir / "geometri.json"
+            bos_pdf_yol = sablon_dir / "bos.pdf"
 
-        temiz_form_id = (form_id or "").strip() or "FORM-0001"
-        temiz_gruplama = sayfa_gruplamasi.strip() if isinstance(sayfa_gruplamasi, str) else sayfa_gruplamasi
-        if temiz_gruplama == "":
-            temiz_gruplama = None
+            if geometri_bayt is not None or sablon_pdf_bayt is not None:
+                if not geometri_bayt or not sablon_pdf_bayt:
+                    raise ValueError("Özel şablon için hem `geometri.json` hem boş `sablon.pdf` yüklenmelidir.")
+                # Geçerli JSON olduğunu doğrula
+                json.loads(geometri_bayt.decode("utf-8"))
+                geom_yol.write_bytes(geometri_bayt)
+                bos_pdf_yol.write_bytes(sablon_pdf_bayt)
+                sablon_etiket = "ozel"
+            else:
+                secilen = yerlesik_sablon or "aday-v1"
+                tanim = self._yerlesik_sablon_bul(secilen)
+                geom_yol.write_bytes(Path(tanim["geometri"]).read_bytes())
+                bos_pdf_yol.write_bytes(Path(tanim["sablon_pdf"]).read_bytes())
+                sablon_etiket = tanim["id"]
 
-        sozlesme = sozlesme_okuyucu.sozlesme_yukle(geom_yol, bos_pdf_yol)
-        form_sonucu = sozlesme_form_oku(
-            girdi_pdf_yol,
-            sozlesme,
-            form_id=temiz_form_id,
-            sayfa_gruplamasi=temiz_gruplama,
-            kirpim_klasoru=kirpim_dir,
-        )
-        disa_aktar([form_sonucu], str(cikti_dir))
+            temiz_form_id = (form_id or "").strip() or "FORM-0001"
+            temiz_gruplama = sayfa_gruplamasi.strip() if isinstance(sayfa_gruplamasi, str) else sayfa_gruplamasi
+            if temiz_gruplama == "":
+                temiz_gruplama = None
 
-        meta = {
-            "oturum_id": oturum_id,
-            "olusturma_zamani_utc": zaman.isoformat(),
-            "form_id": temiz_form_id,
-            "sablon_id": sablon_etiket,
-            "sablon_surumu": form_sonucu.get("sablon_surumu"),
-            "girdi_dosyasi": guvenli_pdf_adi,
-            "sayfa_gruplamasi": temiz_gruplama,
-            "birlesik_form_sayisi": form_sonucu.get("birlesik_form_sayisi", 0),
-            "inceleme_gerekcesi": form_sonucu.get("inceleme_gerekcesi"),
-            "sayfa_sira_hatasi": bool(form_sonucu.get("sayfa_sira_hatasi")),
-            "eksik_sayfalar": form_sonucu.get("eksik_sayfalar", []),
-            "notlar": form_sonucu.get("notlar", []),
-            "geometri_goreli_yolu": "sablon/geometri.json",
-        }
-        (oturum_dir / "oturum.json").write_text(
-            json.dumps(meta, ensure_ascii=False, indent=2),
-            encoding="utf-8",
-        )
+            sozlesme = sozlesme_okuyucu.sozlesme_yukle(geom_yol, bos_pdf_yol)
+            form_sonucu = sozlesme_form_oku(
+                girdi_pdf_yol,
+                sozlesme,
+                form_id=temiz_form_id,
+                sayfa_gruplamasi=temiz_gruplama,
+                kirpim_klasoru=kirpim_dir,
+            )
+            disa_aktar([form_sonucu], str(cikti_dir))
 
-        depo = self.depo_getir(oturum_id)
-        return {"oturum": meta, "ozet": depo.ozet()}
+            meta = {
+                "oturum_id": oturum_id,
+                "olusturma_zamani_utc": zaman.isoformat(),
+                "form_id": temiz_form_id,
+                "sablon_id": sablon_etiket,
+                "sablon_surumu": form_sonucu.get("sablon_surumu"),
+                "girdi_dosyasi": guvenli_pdf_adi,
+                "sayfa_gruplamasi": temiz_gruplama,
+                "birlesik_form_sayisi": form_sonucu.get("birlesik_form_sayisi", 0),
+                "inceleme_gerekcesi": form_sonucu.get("inceleme_gerekcesi"),
+                "sayfa_sira_hatasi": bool(form_sonucu.get("sayfa_sira_hatasi")),
+                "eksik_sayfalar": form_sonucu.get("eksik_sayfalar", []),
+                "notlar": form_sonucu.get("notlar", []),
+                "geometri_goreli_yolu": "sablon/geometri.json",
+            }
+            (oturum_dir / "oturum.json").write_text(
+                json.dumps(meta, ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+
+            depo = self.depo_getir(oturum_id)
+            return {"oturum": meta, "ozet": depo.ozet()}
+        except Exception:
+            shutil.rmtree(oturum_dir, ignore_errors=True)
+            raise
 
     def kirpim_yolu_coz(self, oturum_id: str, yol: str) -> Path:
         """Yalnızca oturumun `kirpimlar/` klasörü içindeki mevcut PNG yolunu çöz."""

@@ -5,6 +5,7 @@ import {
   type IncelemeOzeti,
   type OturumMeta,
   oturumlariGetir,
+  oturumSil,
   type SablonBilgisi,
   sablonlariGetir,
   saglikGetir,
@@ -61,6 +62,26 @@ export default function App() {
       );
     },
     [aktifOturumId],
+  );
+
+  const handleOturumSil = useCallback(
+    async (oturumId: string) => {
+      try {
+        await oturumSil(oturumId);
+        setOturumlar((onceki) => {
+          const kalan = onceki.filter((o) => o.oturum_id !== oturumId);
+          setAktifOturumId((mevcut) =>
+            mevcut === oturumId ? (kalan[0]?.oturum_id ?? null) : mevcut,
+          );
+          return kalan;
+        });
+      } catch (err) {
+        setBaglantiHatasi(
+          err instanceof Error ? `Oturum silinemedi: ${err.message}` : "Oturum silinemedi.",
+        );
+      }
+    },
+    [],
   );
 
   const aktifOturum = oturumlar.find((o) => o.oturum_id === aktifOturumId) ?? null;
@@ -154,6 +175,7 @@ export default function App() {
               aktifOturumId={aktifOturumId}
               onOturumSec={handleOturumSec}
               onYeniOturum={handleYeniOturum}
+              onOturumSil={handleOturumSil}
             />
           </div>
         )}

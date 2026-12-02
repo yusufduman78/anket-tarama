@@ -158,3 +158,10 @@ export function sonuclariGetir(oturumId: string): Promise<SonuclarYaniti> {
 export function indirmeUrl(oturumId: string, dosya: string): string {
   return `/api/oturumlar/${encodeURIComponent(oturumId)}/indir/${encodeURIComponent(dosya)}`;
 }
+
+export function oturumSil(oturumId: string): Promise<{ silindi: string }> {
+  return jsonIstek<{ silindi: string }>(
+    `/api/oturumlar/${encodeURIComponent(oturumId)}`,
+    { method: "DELETE" },
+  );
+}
