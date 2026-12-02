@@ -20,6 +20,8 @@ from typing import Protocol
 import cv2
 import numpy as np
 
+from .kirpici import on_isle_el_yazisi
+
 YEREL_SUNUCULAR = {"localhost", "127.0.0.1", "::1"}
 VLM_MAX_KENAR = 1024  # 4 GB VRAM güvenliği için kırpım üst çözünürlük sınırı (#3)
 
@@ -34,6 +36,35 @@ ACIK_UCLU_KOMUT = (
     "Basılı kutu çerçevesini yok say. Yalnızca kutunun içindeki metni hiçbir düzeltme, özetleme, "
     "yorum veya tırnak eklemeden satır düzenini koruyarak birebir yaz. "
     "Kutuda hiç yazı yoksa tamamen boş döndür."
+)
+# Yalnızca kısa bilgi kutularında kullanılan bağlam komutları (#81); açık uçluda saf metin komutu korunur.
+ALAN_BAGLAMI = {
+    "UST_BOLUM": (
+        "Bu kutu anketin 'Bölümü' alanıdır (örneğin bir fakülte veya üniversite bölümü adı). "
+        "Yalnızca yazılan metni Türkçe harflere (ç, ğ, ı, İ, ö, ş, ü) dikkat ederek aynen yaz. "
+        "Kutuda yazı yoksa boş döndür; önek/yorum ekleme."
+    ),
+    "UST_PROGRAM": (
+        "Bu kutu anketin 'Programı' alanıdır (örneğin öğrenim programı, anabilim dalı veya eğitim düzeyi). "
+        "Yalnızca yazılan metni Türkçe harflere (ç, ğ, ı, İ, ö, ş, ü) dikkat ederek aynen yaz. "
+        "Kutuda yazı yoksa boş döndür; önek/yorum ekleme."
+    ),
+    "UST_UYRUK": (
+        "Bu kutu anketin 'Uyruk' alanıdır (örneğin ülke veya uyruk adı). "
+        "Yalnızca yazılan metni Türkçe harflere (ç, ğ, ı, İ, ö, ş, ü) dikkat ederek aynen yaz. "
+        "Kutuda yazı yoksa boş döndür; önek/yorum ekleme."
+    ),
+    "UST_CINSIYET": (
+        "Bu kutu anketin 'Cinsiyet' alanıdır. "
+        "Yalnızca yazılan metni Türkçe harflere (ç, ğ, ı, İ, ö, ş, ü) dikkat ederek aynen yaz. "
+        "Kutuda yazı yoksa boş döndür; önek/yorum ekleme."
+    ),
+}
+_YANKI_PARCALARI = (
+    "basılı kutu çerçevesini yok say",
+    "kutuda hiç yazı yoksa tamamen boş döndür",
+    "yalnızca el yazısı veya basılı yanıt metnini",
+    "yalnızca kutunun içindeki metni",
 )
 
 _META_BOS_IFADELER = {
@@ -63,7 +94,11 @@ _META_BOS_IFADELER = {
     "null",
     "n/a",
     "-",
+    "<figure/>",
+    "<figure>",
+    "</figure>",
 }
+_FIGURE_DESEN = re.compile(r"</?figure\s*/?>", re.IGNORECASE)
 _ONEK_DESEN = re.compile(
     r"^\s*(?:metin|yanıt|yanit|yazı|yazi|çıktı|cikti|transkript|cevap|text)\s*[:：\-]\s*",
     re.IGNORECASE,
@@ -71,8 +106,12 @@ _ONEK_DESEN = re.compile(
 
 
 def vlm_metin_temizle(metin: str) -> str:
-    """VLM yanıtındaki markdown/önek/tırnak gürültüsünü temizle; gerçek 'Yok.' yanıtını koru."""
+    """VLM yanıtındaki markdown/önek/tırnak/yönerge yankısı gürültüsünü temizle; gerçek 'Yok.' yanıtını koru."""
     temiz = (metin or "").strip()
+    if not temiz:
+        return ""
+
+    temiz = _FIGURE_DESEN.sub("", temiz).strip()
     if not temiz:
         return ""
 
@@ -96,6 +135,8 @@ def vlm_metin_temizle(metin: str) -> str:
     if kucuk in _META_BOS_IFADELER or temiz.lower() in _META_BOS_IFADELER:
         # "Yok." ve "Yok" gerçek katılımcı yanıtıdır; burada kesinlikle elenmez.
         return ""
+    if any(p in kucuk for p in _YANKI_PARCALARI):
+        return ""
     return temiz
 
 
@@ -106,6 +147,7 @@ class MotorSonucu:
     sure_sn: float = 0.0
     gerekce: str | None = None
     notlar: list[str] = field(default_factory=list)
+    oneri: str | None = None
 
 
 class MetinMotoru(Protocol):
@@ -139,14 +181,18 @@ def _boyut_sinirla(goruntu: np.ndarray, max_kenar: int = VLM_MAX_KENAR) -> np.nd
 
 
 class OllamaMotoru:
-    """Yerel Ollama VLM adaptörü (ör. `qwen3.5:4b`, `qwen2.5vl:3b`, `qwen3-vl:2b`)."""
+    """Yerel Ollama VLM adaptörü (ör. `qwen3.5:4b`, `hf.co/moganai/MoganOCR-TR-1.5-GGUF:Q8_0`)."""
 
     def __init__(
         self,
-        model: str = "qwen2.5vl:3b",
+        model: str = "qwen3.5:4b",
         url: str = "http://127.0.0.1:11434",
         zaman_asimi: float = 90.0,
         think: bool = False,
+        on_isle: bool = True,
+        alan_baglami: bool = True,
+        son_duzeltme: bool = False,
+        duzeltme_model: str | None = None,
     ) -> None:
         parsed = urllib.parse.urlparse(url)
         if parsed.hostname not in YEREL_SUNUCULAR:
@@ -157,6 +203,10 @@ class OllamaMotoru:
         self.url = url.rstrip("/")
         self.zaman_asimi = zaman_asimi
         self.think = think
+        self.on_isle = on_isle
+        self.alan_baglami = alan_baglami
+        self.son_duzeltme = son_duzeltme
+        self.duzeltme_model = duzeltme_model or model
         self.ad = f"ollama:{model}"
 
     def _istek_gonder(self, govde: dict) -> dict:
@@ -177,14 +227,54 @@ class OllamaMotoru:
                 return self._istek_gonder(sade_govde)
             raise
 
+    def _kisa_alan_duzelt(self, alan_kodu: str, ham_metin: str) -> str | None:
+        """2. katman muhafazakâr Türkçe kısa alan düzeltmesi (`ham_deger` korunur)."""
+        baglam = {
+            "UST_BOLUM": "üniversite bölümü adı",
+            "UST_PROGRAM": "eğitim programı / fakülte adı",
+            "UST_UYRUK": "uyruk / ülke adı",
+            "UST_CINSIYET": "cinsiyet",
+        }.get(alan_kodu, "kısa anket alanı")
+        komut = (
+            f"Aşağıdaki metin el yazısı tanıma çıktısıdır (alan: {baglam}). "
+            "Yalnızca bariz OCR harf/yazım hatalarını Türkçe imlaya göre düzelt; "
+            "yabancı ifadeleri ve anlamı değiştirme, emin değilsen aynen bırak. "
+            "Yalnızca düzeltilmiş metni yaz, yorum veya tırnak ekleme.\n\n"
+            f"Ham metin: {ham_metin}\n"
+            "Düzeltilmiş metin:"
+        )
+        govde = {
+            "model": self.duzeltme_model,
+            "prompt": komut,
+            "stream": False,
+            "think": self.think,
+            "keep_alive": "5m",
+            "options": {"temperature": 0.0, "num_predict": 96},
+        }
+        try:
+            veri = self._istek_gonder(govde)
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError):
+            return None
+        temiz = vlm_metin_temizle(veri.get("response") or "")
+        return temiz or None
+
     def oku_kirpim(self, goruntu: np.ndarray, alan_kodu: str, bolum: str) -> MotorSonucu:
         t0 = time.perf_counter()
-        kucuk = _boyut_sinirla(goruntu, VLM_MAX_KENAR)
+        hazir = (
+            on_isle_el_yazisi(goruntu, ust_bilgi=(bolum == "ust_bilgi"), max_kenar=VLM_MAX_KENAR)
+            if self.on_isle
+            else goruntu
+        )
+        kucuk = _boyut_sinirla(hazir, VLM_MAX_KENAR)
         ok, buf = cv2.imencode(".png", kucuk)
         if not ok:
             return MotorSonucu(metin="", sure_sn=time.perf_counter() - t0, gerekce="goruntu_kodlama_hatasi")
 
-        komut = KISA_ALAN_KOMUT if bolum == "ust_bilgi" else ACIK_UCLU_KOMUT
+        if self.alan_baglami and bolum == "ust_bilgi" and alan_kodu in ALAN_BAGLAMI:
+            komut = ALAN_BAGLAMI[alan_kodu]
+        else:
+            komut = KISA_ALAN_KOMUT if bolum == "ust_bilgi" else ACIK_UCLU_KOMUT
+
         govde = {
             "model": self.model,
             "prompt": komut,
@@ -206,7 +296,34 @@ class OllamaMotoru:
             )
 
         metin = vlm_metin_temizle(veri.get("response") or "")
-        return MotorSonucu(metin=metin, guven=None, sure_sn=time.perf_counter() - t0)
+        done_reason = veri.get("done_reason")
+        if done_reason == "length":
+            return MotorSonucu(
+                metin=metin,
+                guven=None,
+                sure_sn=time.perf_counter() - t0,
+                gerekce="yanit_kesildi",
+                notlar=[f"{alan_kodu}: Ollama yanıtı belirteç sınırında (length) kesildi"],
+            )
+
+        oneri = None
+        if self.son_duzeltme and bolum == "ust_bilgi" and metin:
+            oneri = self._kisa_alan_duzelt(alan_kodu, metin)
+
+        return MotorSonucu(metin=metin, guven=None, sure_sn=time.perf_counter() - t0, oneri=oneri)
+
+
+class HibritMetinMotoru:
+    """Kısa alanlar ve açık uçlu yanıtlar için ayrı yerel motorlar kullanan hibrit adaptör (#81)."""
+
+    def __init__(self, kisa_motor: MetinMotoru, acik_motor: MetinMotoru) -> None:
+        self.kisa_motor = kisa_motor
+        self.acik_motor = acik_motor
+        self.ad = f"hibrit({kisa_motor.ad}+{acik_motor.ad})"
+
+    def oku_kirpim(self, goruntu: np.ndarray, alan_kodu: str, bolum: str) -> MotorSonucu:
+        hedef = self.kisa_motor if bolum == "ust_bilgi" else self.acik_motor
+        return hedef.oku_kirpim(goruntu, alan_kodu, bolum)
 
 
 class TesseractMotoru:

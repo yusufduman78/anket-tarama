@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import cv2
 import numpy as np
 
 from prototip.olcek.okuyucu import (
@@ -32,8 +33,9 @@ UST_DIKEY_PAY = 3       # dar üst bilgi satırlarında ş/ç/ğ/y uzantıların
 UST_ETIKET_ORANI = 0.11 # üst bilgi tablosunda en geniş basılı etiket ('Programı:') payı
 MUREKKEP_ESIK = 180     # bu gri değerin altı ham mürekkep/yazı pikseli sayılır
 SAB_FARK_ESIK = 38      # şablon farkında basılı çizgiler dışında mürekkep sayılan gri düşüşü
-BOS_PIKSEL_ESIK = 25    # 150 dpi'de bu sayıdan az koyu piksel varsa boş kabul edilir
-BOS_ORAN_ESIK = 0.0005  # çok geniş kutularda kısa kelimeleri kaçırmamak için düşük oran eşiği
+BOS_PIKSEL_ESIK = 25         # 150 dpi'de bu sayıdan az koyu piksel varsa boş kabul edilir
+SUPHELI_IZ_PIKSEL_ESIK = 8   # 150 dpi taban (300 dpi'de 32 px): gürültü üstü ama boş sayılan zayıf iz bandı
+BOS_ORAN_ESIK = 0.0005       # çok geniş kutularda kısa kelimeleri kaçırmamak için düşük oran eşiği
 
 
 @dataclass
@@ -49,6 +51,96 @@ class AlanKirpimi:
     bos_mu: bool
     soru_turu: str = ""
     soru_metni: str = ""
+    supheli_iz: bool = False
+
+
+def _supheli_iz_mi(koyu: int, bos_mu: bool, olcek: float = 1.0) -> bool:
+    """Boş eşiğinin altında kalsa da tarama gürültüsünü aşan zayıf/kısa izleri yakala (#81)."""
+    if not bos_mu:
+        return False
+    taban = max(12, int(round(SUPHELI_IZ_PIKSEL_ESIK * (olcek ** 2))))
+    return koyu >= taban
+
+
+def on_isle_el_yazisi(
+    goruntu: np.ndarray,
+    ust_bilgi: bool = True,
+    max_kenar: int = 1024,
+) -> np.ndarray:
+    """VLM öncesi sıkı mürekkep kırpması, gamma/kontrast güçlendirme, büyütme ve beyaz çerçeve (#81)."""
+    if goruntu.size == 0:
+        return goruntu
+    g = goruntu.copy()
+    h, w = g.shape[:2]
+
+    # Dış tablo çizgilerini kırpma kutusu hesabının dışında tut; çok ince/uzun kalıntı çizgileri ele.
+    if ust_bilgi:
+        y_ic0 = min(h - 1, max(6, int(round(h * 0.20))))
+        y_ic1 = max(y_ic0 + 1, min(h - 6, int(round(h * 0.82))))
+    else:
+        y_ic0 = min(10, h // 5)
+        y_ic1 = max(y_ic0 + 1, max(h - 10, h // 5 + 1))
+    x_ic0 = min(8, w // 10)
+    x_ic1 = max(x_ic0 + 1, max(w - 8, w // 10 + 1))
+
+    ic = g[y_ic0:y_ic1, x_ic0:x_ic1]
+    arka = float(np.percentile(ic, 85)) if ic.size else 255.0
+    fark = np.clip((arka if arka > 100 else 255.0) - ic.astype(np.float32), 0, 255)
+
+    mask = (fark >= SAB_FARK_ESIK).astype(np.uint8)
+    n_ham, ham_lbl, ham_stats, _ = cv2.connectedComponentsWithStats(mask)
+    temiz_mask = np.zeros_like(mask)
+    for idx in range(1, n_ham):
+        area_ham = int(ham_stats[idx, cv2.CC_STAT_AREA])
+        lw = int(ham_stats[idx, cv2.CC_STAT_WIDTH])
+        lh = int(ham_stats[idx, cv2.CC_STAT_HEIGHT])
+        if area_ham >= 4 and not (lh <= 3 and lw > w * 0.25):
+            temiz_mask[ham_lbl == idx] = 1
+
+    k = cv2.getStructuringElement(cv2.MORPH_RECT, (13, 5))
+    genis = cv2.dilate(temiz_mask, k, iterations=1)
+    n_lbl, lbl_genis, stats, _ = cv2.connectedComponentsWithStats(genis)
+
+    kutular = []
+    for idx in range(1, n_lbl):
+        ham_ic_alan = int(temiz_mask[lbl_genis == idx].sum())
+        lw = int(stats[idx, cv2.CC_STAT_WIDTH])
+        lh = int(stats[idx, cv2.CC_STAT_HEIGHT])
+        if ham_ic_alan >= 10 and not (lh <= 4 and lw > w * 0.35):
+            lx = int(stats[idx, cv2.CC_STAT_LEFT])
+            ly = int(stats[idx, cv2.CC_STAT_TOP])
+            kutular.append((lx, ly, lx + lw, ly + lh))
+
+    if kutular:
+        bx0 = min(b[0] for b in kutular) + x_ic0
+        bx1 = max(b[2] for b in kutular) + x_ic0
+        cx0 = max(0, bx0 - 16)
+        cx1 = min(w, bx1 + 22)
+        if ust_bilgi:
+            cy0, cy1 = 0, h
+        else:
+            by0 = min(b[1] for b in kutular) + y_ic0
+            by1 = max(b[3] for b in kutular) + y_ic0
+            cy0 = max(0, by0 - 14)
+            cy1 = min(h, by1 + 14)
+        kirpik = g[cy0:cy1, cx0:cx1]
+    else:
+        kirpik = g
+
+    p_bg = float(np.percentile(kirpik, 88)) if kirpik.size else 255.0
+    p_bg = max(160.0, p_bg)
+    norm_01 = np.clip(kirpik.astype(np.float32) / p_bg, 0.0, 1.0)
+    norm = np.clip(np.power(norm_01, 1.65) * 255.0, 0, 255).astype(np.uint8)
+
+    kh, kw = norm.shape[:2]
+    hedef_h = 112 if ust_bilgi else 170
+    olcek = max(1.0, min(3.0, hedef_h / max(1, kh)))
+    if olcek > 1.05:
+        yeni_w = min(max(64, max_kenar - 48), max(1, int(round(kw * olcek))))
+        yeni_h = max(1, int(round(kh * (yeni_w / max(1, kw)))))
+        norm = cv2.resize(norm, (yeni_w, yeni_h), interpolation=cv2.INTER_CUBIC)
+
+    return cv2.copyMakeBorder(norm, 18, 18, 22, 22, cv2.BORDER_CONSTANT, value=255)
 
 
 def _bos_kontrol(goruntu: np.ndarray) -> tuple[int, float, bool]:
@@ -165,6 +257,7 @@ def ust_alanlari_bul(
             bos_mu=bos_mu,
             soru_turu="kisa_yazi",
             soru_metni=kod,
+            supheli_iz=_supheli_iz_mi(koyu, bos_mu, olcek=1.0),
         ))
     return kirpimlar, notlar
 
@@ -225,6 +318,7 @@ def acik_uclu_alanlari_bul(gri: np.ndarray, sayfa_indeksi: int) -> tuple[list[Al
             bos_mu=bos_mu,
             soru_turu="acik_uclu",
             soru_metni=kod,
+            supheli_iz=_supheli_iz_mi(koyu, bos_mu, olcek=1.0),
         ))
     return kirpimlar, notlar
 
@@ -360,6 +454,7 @@ def kirp_hizali(pdf: str, sablon, hizalayici, dis_pay_px: int = 4) -> dict:
                 bos_mu=bos_mu,
                 soru_turu=ref.soru_turu,
                 soru_metni=ref.soru_metni,
+                supheli_iz=_supheli_iz_mi(koyu, bos_mu, olcek=1.0),
             ))
 
         sayfalar.append({
@@ -441,6 +536,7 @@ def kirp_sozlesme(girdi, sozlesme, dis_pay_mm: float = 2.0) -> dict:
                 bos_mu=bos_mu,
                 soru_turu=tur,
                 soru_metni=meta.get("soru_metni", ""),
+                supheli_iz=_supheli_iz_mi(koyu, bos_mu, olcek=2.0),
             ))
 
         sayfalar.append({

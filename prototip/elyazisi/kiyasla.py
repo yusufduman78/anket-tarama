@@ -19,23 +19,62 @@ from prototip.sozlesme import okuyucu as sozlesme_okuyucu
 
 from . import okuyucu
 from .kirpici import ACIK_ALAN_KODLARI, UST_ALAN_KODLARI
-from .motor import MetinMotoru, OllamaMotoru, SadeceKirpmaMotoru, TesseractMotoru
+from .motor import HibritMetinMotoru, MetinMotoru, OllamaMotoru, SadeceKirpmaMotoru, TesseractMotoru
 
 KOK = Path(__file__).resolve().parents[2]
 VARSAYILAN_PILOT = KOK / "docs" / "arastirma" / "pilot-ornekleri"
 METIN_KODLARI = tuple(UST_ALAN_KODLARI) + tuple(ACIK_ALAN_KODLARI)
 
 
-def motor_olustur(spec: str, ollama_url: str = "http://127.0.0.1:11434", dil: str = "tur") -> MetinMotoru:
+def motor_olustur(
+    spec: str,
+    ollama_url: str = "http://127.0.0.1:11434",
+    dil: str = "tur",
+    on_isle: bool = True,
+    alan_baglami: bool = True,
+    son_duzeltme: bool = False,
+    duzeltme_model: str | None = None,
+) -> MetinMotoru:
     if spec == "kirpma":
         return SadeceKirpmaMotoru()
     if spec == "tesseract":
         return TesseractMotoru(dil=dil)
+    if spec.startswith("hibrit:"):
+        govde = spec.split(":", 1)[1].strip()
+        if "+" not in govde:
+            raise ValueError("Hibrit motor tanımı 'hibrit:<kisa_motor>+<acik_motor>' biçiminde olmalı")
+        kisa_spec, acik_spec = [p.strip() for p in govde.split("+", 1)]
+        kisa_motor = motor_olustur(
+            kisa_spec,
+            ollama_url=ollama_url,
+            dil=dil,
+            on_isle=on_isle,
+            alan_baglami=alan_baglami,
+            son_duzeltme=son_duzeltme,
+            duzeltme_model=duzeltme_model,
+        )
+        acik_motor = motor_olustur(
+            acik_spec,
+            ollama_url=ollama_url,
+            dil=dil,
+            on_isle=on_isle,
+            alan_baglami=alan_baglami,
+            son_duzeltme=False,
+        )
+        return HibritMetinMotoru(kisa_motor, acik_motor)
     if spec.startswith("ollama:"):
         model = spec.split(":", 1)[1].strip()
         if not model:
             raise ValueError("Ollama model adı boş olamaz (ör. ollama:qwen3.5:4b)")
-        return OllamaMotoru(model=model, url=ollama_url, think=False)
+        return OllamaMotoru(
+            model=model,
+            url=ollama_url,
+            think=False,
+            on_isle=on_isle,
+            alan_baglami=alan_baglami,
+            son_duzeltme=son_duzeltme,
+            duzeltme_model=duzeltme_model,
+        )
     raise ValueError(f"Desteklenmeyen motor tanımı: {spec!r}")
 
 
@@ -55,6 +94,7 @@ def _form_metrikleri(cikti: dict, ref: dict, motor_aktif: bool) -> dict:
 
     kisa_tam = 0
     kisa_kucuk = 0
+    kisa_oneri = 0
     kisa_ref = [k for k in UST_ALAN_KODLARI if k in dolu_ref]
     cer_hata = grafem_top = wer_hata = kelime_top = 0
     sure_top = 0.0
@@ -69,12 +109,16 @@ def _form_metrikleri(cikti: dict, ref: dict, motor_aktif: bool) -> dict:
 
     if motor_aktif:
         for k in kisa_ref:
-            tahmin = okuyucu.metin_normalize(alanlar.get(k, {}).get("ham_deger"))
+            alan_kaydi = alanlar.get(k, {})
+            tahmin = okuyucu.metin_normalize(alan_kaydi.get("ham_deger"))
+            oneri = okuyucu.metin_normalize(alan_kaydi.get("norm_deger") or tahmin)
             beklenen = okuyucu.metin_normalize(ref[k]["deger"])
             tam = tahmin == beklenen
             kucuk = okuyucu.turkce_kucult(tahmin) == okuyucu.turkce_kucult(beklenen)
+            oneri_ok = okuyucu.turkce_kucult(oneri) == okuyucu.turkce_kucult(beklenen)
             kisa_tam += int(tam)
             kisa_kucuk += int(kucuk)
+            kisa_oneri += int(oneri_ok)
             if not kucuk:
                 ornekler.append({"alan": k, "beklenen": beklenen, "tahmin": tahmin})
 
@@ -108,6 +152,7 @@ def _form_metrikleri(cikti: dict, ref: dict, motor_aktif: bool) -> dict:
         "kisa_ref": len(kisa_ref),
         "kisa_tam": kisa_tam,
         "kisa_kucuk": kisa_kucuk,
+        "kisa_oneri": kisa_oneri,
         "cer_hata": cer_hata,
         "grafem": grafem_top,
         "wer_hata": wer_hata,
@@ -121,7 +166,7 @@ def _form_metrikleri(cikti: dict, ref: dict, motor_aktif: bool) -> dict:
 def _topla(satirlar: list[dict]) -> dict:
     keys = (
         "beklenen_kutu", "kirpilan", "bos_ref", "bos_dogru", "dolu_ref",
-        "yanlis_bos", "bos_halusinasyon", "kisa_ref", "kisa_tam", "kisa_kucuk",
+        "yanlis_bos", "bos_halusinasyon", "kisa_ref", "kisa_tam", "kisa_kucuk", "kisa_oneri",
         "cer_hata", "grafem", "wer_hata", "kelime", "cagrilan",
     )
     top = {k: sum(s[k] for s in satirlar) for k in keys}
@@ -140,6 +185,10 @@ def kiyasla(
     motor_specleri: list[str],
     ollama_url: str = "http://127.0.0.1:11434",
     kirpim_klasoru: Path | None = None,
+    on_isle: bool = True,
+    alan_baglami: bool = True,
+    son_duzeltme: bool = False,
+    duzeltme_model: str | None = None,
 ) -> list[dict]:
     sonuclar: list[dict] = []
 
@@ -175,7 +224,14 @@ def kiyasla(
 
     try:
         for spec in motor_specleri:
-            motor = motor_olustur(spec, ollama_url=ollama_url)
+            motor = motor_olustur(
+                spec,
+                ollama_url=ollama_url,
+                on_isle=on_isle,
+                alan_baglami=alan_baglami,
+                son_duzeltme=son_duzeltme,
+                duzeltme_model=duzeltme_model,
+            )
             motor_aktif = not isinstance(motor, SadeceKirpmaMotoru)
 
             if tarama_hazir is not None:
@@ -240,7 +296,13 @@ def rapor_markdown(sonuclar: list[dict]) -> str:
         o = r["ozet"]
         cer_s = f"{o['cer']:.3f}" if o["cer"] is not None else "-"
         wer_s = f"{o['wer']:.3f}" if o["wer"] is not None else "-"
-        kisa_s = f"{o['kisa_tam']}/{o['kisa_ref']} ({o['kisa_kucuk']}/{o['kisa_ref']})" if o["kisa_ref"] else "-"
+        if o["kisa_ref"]:
+            if o.get("kisa_oneri", 0) > o["kisa_kucuk"]:
+                kisa_s = f"{o['kisa_tam']}/{o['kisa_ref']} ({o['kisa_kucuk']}/{o['kisa_ref']}, öneri: {o['kisa_oneri']}/{o['kisa_ref']})"
+            else:
+                kisa_s = f"{o['kisa_tam']}/{o['kisa_ref']} ({o['kisa_kucuk']}/{o['kisa_ref']})"
+        else:
+            kisa_s = "-"
         satirlar.append(
             f"| {r['hedef']} | `{r['motor']}` | {o['kirpilan']}/{o['beklenen_kutu']} | "
             f"{o['bos_dogru']}/{o['bos_ref']} | {o['yanlis_bos']} | {o['bos_halusinasyon']} | "
@@ -264,6 +326,9 @@ def main(argv=None) -> int:
         help="karşılaştırılacak motor (ör. kirpma, tesseract, ollama:qwen3.5:4b)",
     )
     ap.add_argument("--ollama-url", default="http://127.0.0.1:11434")
+    ap.add_argument("--ham-kirpim", action="store_true", help="E1 sıkı kırpma/büyütme ve kısa alan bağlamını kapat (taban kıyas)")
+    ap.add_argument("--son-duzeltme", action="store_true", help="Kısa alanlara 2. katman muhafazakâr Türkçe öneri katmanı ekle")
+    ap.add_argument("--duzeltme-model", default=None, help="2. katman öneri için ayrı Ollama modeli")
     ap.add_argument("--kirpim-klasoru", type=Path, default=None)
     ap.add_argument("--json", type=Path, default=None, help="ayrıntılı JSON çıktı yolu")
     args = ap.parse_args(argv)
@@ -275,6 +340,10 @@ def main(argv=None) -> int:
         motorlar,
         ollama_url=args.ollama_url,
         kirpim_klasoru=args.kirpim_klasoru,
+        on_isle=not args.ham_kirpim,
+        alan_baglami=not args.ham_kirpim,
+        son_duzeltme=args.son_duzeltme,
+        duzeltme_model=args.duzeltme_model,
     )
     if args.json is not None:
         args.json.parent.mkdir(parents=True, exist_ok=True)
