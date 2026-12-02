@@ -1,8 +1,23 @@
-"""Türkçe el yazısı (üst kısa alanlar ve açık uçlu yanıtlar) okuma prototipi."""
+"""El yazısı (üst kısa alanlar + açık uçlu yanıtlar) okuyucu paketi."""
 
-from .kirpici import AlanKirpimi, kirp
-from .motor import MetinMotoru, MotorSonucu, OllamaMotoru, SadeceKirpmaMotoru, TesseractMotoru
-from .okuyucu import cer, metin_normalize, oku, wer
+from .kirpici import AlanKirpimi, kirp, kirp_hizali, kirp_sozlesme
+from .motor import (
+    MetinMotoru,
+    MotorSonucu,
+    OllamaMotoru,
+    SadeceKirpmaMotoru,
+    TesseractMotoru,
+    vlm_metin_temizle,
+)
+from .okuyucu import (
+    cer,
+    metin_normalize,
+    oku,
+    oku_sozlesme,
+    sozluk_eslestir,
+    turkce_kucult,
+    wer,
+)
 
 __all__ = [
     "AlanKirpimi",
@@ -13,7 +28,13 @@ __all__ = [
     "TesseractMotoru",
     "cer",
     "kirp",
+    "kirp_hizali",
+    "kirp_sozlesme",
     "metin_normalize",
     "oku",
+    "oku_sozlesme",
+    "sozluk_eslestir",
+    "turkce_kucult",
+    "vlm_metin_temizle",
     "wer",
 ]

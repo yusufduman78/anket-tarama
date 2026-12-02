@@ -1,12 +1,19 @@
 """El yazısı okuyucu (kırpıcı, motor arayüzü, #4 metin ölçütleri ve #15/#17/#19 kuralları) testleri."""
 from __future__ import annotations
 
+import io
+import json
 import os
+import subprocess
+import sys
 import tempfile
 import unicodedata
 import unittest
+import urllib.error
+from pathlib import Path
 from unittest import mock
 
+import cv2
 import numpy as np
 
 from prototip.elyazisi import (
@@ -15,15 +22,22 @@ from prototip.elyazisi import (
     SadeceKirpmaMotoru,
     cer,
     kirp,
+    kirp_sozlesme,
     metin_normalize,
     oku,
+    oku_sozlesme,
+    sozluk_eslestir,
+    vlm_metin_temizle,
     wer,
 )
 from prototip.elyazisi.kirpici import ACIK_ALAN_KODLARI, UST_ALAN_KODLARI, AlanKirpimi, _bos_kontrol
 from prototip.elyazisi.olc import senaryo_degerlendir
-from prototip.elyazisi.okuyucu import sozluk_eslestir
+from prototip.olcek import hizalama, sablon_hazirla
+from prototip.olcek import okuyucu as olcek_okuyucu
+from prototip.sozlesme import okuyucu as sozlesme_okuyucu
 
 PILOT_KLASOR = os.path.join("docs", "arastirma", "pilot-ornekleri")
+KOK = Path(__file__).resolve().parents[1]
 
 
 class _SahteMotor:
@@ -185,11 +199,6 @@ class ElYazisiTestleri(unittest.TestCase):
         self.assertEqual(alanlar["UST_BOLUM"]["norm_deger"], "Bilişim")
         self.assertEqual(alanlar["UST_BOLUM"]["inceleme_karari"], "otomatik kabul")
 
-        # Kısaltma eşleştirme -> ham_deger korunur, inceleme gerekçesi üretilir (#17/#18).
-        norm, _, gerekce = sozluk_eslestir("Bilg. Müh.", ["Bilgisayar Mühendisliği", "Bilişim"])
-        self.assertIn(gerekce, {"kisaltma_eslestirme", "sozluk_eslesmedi"})
-        self.assertIn(norm, {None, "Bilgisayar Mühendisliği"})
-
     def test_ollama_yerel_sunucu_guvenlik_kurali(self):
         # #19 gizlilik kuralı: localhost dışındaki adres reddedilmeli.
         with self.assertRaises(ValueError):
@@ -197,6 +206,140 @@ class ElYazisiTestleri(unittest.TestCase):
         yerel = OllamaMotoru(model="qwen2.5vl:3b", url="http://127.0.0.1:11434")
         self.assertEqual(yerel.ad, "ollama:qwen2.5vl:3b")
         self.assertEqual(SadeceKirpmaMotoru().ad, "kirpma")
+
+    def test_sozlesme_kirpma_ve_oku_sozlesme_aday_v1(self):
+        aday_dir = KOK / "docs" / "arastirma" / "pilot-ornekleri" / "aday-form"
+        sozlesme = sozlesme_okuyucu.sozlesme_yukle(
+            aday_dir / "aday-form-geometri.json",
+            aday_dir / "aday-form-bos.pdf",
+        )
+        bos_kirp = kirp_sozlesme(aday_dir / "aday-form-bos.pdf", sozlesme)
+        bos_alanlar = [k for s in bos_kirp["sayfalar"] for k in (s["kirpimlar"] or [])]
+        self.assertEqual(len(bos_alanlar), 9)
+        self.assertTrue(all(k.bos_mu for k in bos_alanlar))
+
+        motor_bos = _SahteMotor({"UST_BOLUM": "Uydurma"})
+        cikti_bos = oku_sozlesme(
+            aday_dir / "aday-form-bos.pdf",
+            sozlesme,
+            motor=motor_bos,
+            sayfa_gruplamasi="doğrulanmış",
+        )
+        self.assertEqual(motor_bos.cagrilanlar, [])
+        self.assertTrue(all(a["durum"] == "boş" and a["inceleme_karari"] == "otomatik kabul" for a in cikti_bos["alanlar"]))
+
+        harita = {"UST_BOLUM": "Bilişim", "ACIK_01": "Veri Görselleştirme"}
+        motor_sen = _SahteMotor(harita, guven=0.95)
+        cikti_sen = oku_sozlesme(
+            aday_dir / "aday-form-sentetik.pdf",
+            sozlesme,
+            motor=motor_sen,
+            sayfa_gruplamasi="doğrulanmış",
+        )
+        alanlar = {a["alan_kodu"]: a for a in cikti_sen["alanlar"]}
+        self.assertEqual(len(alanlar), 9)
+        self.assertEqual(alanlar["UST_BOLUM"]["deger"], "Bilişim")
+        self.assertEqual(alanlar["ACIK_01"]["deger"], "Veri Görselleştirme")
+        self.assertEqual(len(motor_sen.cagrilanlar), 9)
+
+    def test_gercek_tarama_hizali_kirpma_form01_ve_form02(self):
+        tdir = KOK / "docs" / "arastirma" / "pilot-ornekleri" / "tarama-2026-11-30"
+        duz, _, _ = sablon_hazirla.sablon_hazirla(olcek_okuyucu.pdf_sayfalari(str(tdir / "bos-form.pdf")))
+        with tempfile.TemporaryDirectory() as td:
+            sab_yollar = []
+            for idx, gri in enumerate(duz, start=1):
+                p = Path(td) / f"sablon_{idx}.png"
+                ok, buf = cv2.imencode(".png", gri)
+                self.assertTrue(ok)
+                p.write_bytes(buf.tobytes())
+                sab_yollar.append(str(p))
+            sab = olcek_okuyucu.sablon_yukle(sab_yollar)
+            hiz = hizalama.Hizalayici(sab)
+
+            c1 = oku(str(tdir / "form-01.pdf"), sayfa_gruplamasi="doğrulanmış", sablon=sab, hizalayici=hiz)
+            self.assertEqual(c1["birlesik_form_sayisi"], 1)
+            f1 = {a["alan_kodu"]: a for a in c1["alanlar"]}
+            self.assertEqual(len(f1), 9)
+            for kod in UST_ALAN_KODLARI:
+                self.assertEqual(f1[kod]["durum"], "boş")
+
+            c2 = oku(str(tdir / "form-02.pdf"), sayfa_gruplamasi="doğrulanmış", sablon=sab, hizalayici=hiz)
+            self.assertEqual(c2["birlesik_form_sayisi"], 1)
+            f2 = {a["alan_kodu"]: a for a in c2["alanlar"]}
+            self.assertEqual(len(f2), 9)
+            self.assertTrue(all(f2[k]["inceleme_gerekcesi"] == "motor_yapilandirilmadi" for k in f2))
+
+    def test_vlm_metin_temizle_ve_ollama_think_false(self):
+        self.assertEqual(vlm_metin_temizle("Metin: Bilişim"), "Bilişim")
+        self.assertEqual(vlm_metin_temizle("```\n\"Yanıt: Mühendislik\"\n```"), "Mühendislik")
+        self.assertEqual(vlm_metin_temizle("[boş]"), "")
+        self.assertEqual(vlm_metin_temizle("Görselde metin yok."), "")
+        # Gerçek katılımcı yanıtı olan 'Yok.' boş sayılmamalı
+        self.assertEqual(vlm_metin_temizle("Yok."), "Yok.")
+        self.assertEqual(vlm_metin_temizle("Yok"), "Yok")
+
+        gonderilen: list[dict] = []
+
+        class _SahteYanit:
+            def __init__(self, veri: dict):
+                self._veri = json.dumps(veri).encode("utf-8")
+
+            def read(self):
+                return self._veri
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        def _sahte_urlopen(req, timeout=0):
+            payload = json.loads(req.data.decode("utf-8"))
+            gonderilen.append(payload)
+            if len(gonderilen) == 1:
+                raise urllib.error.HTTPError(req.full_url, 400, "Bad Request", {}, io.BytesIO(b""))
+            return _SahteYanit({"response": "Yanıt: Bilişim"})
+
+        motor = OllamaMotoru(model="qwen3.5:4b", think=False)
+        kutu = np.full((40, 120), 255, dtype=np.uint8)
+        with mock.patch("prototip.elyazisi.motor.urllib.request.urlopen", side_effect=_sahte_urlopen):
+            sonuc = motor.oku_kirpim(kutu, "UST_BOLUM", "ust_bilgi")
+
+        self.assertIs(gonderilen[0]["think"], False)
+        self.assertNotIn("think", gonderilen[1])
+        self.assertEqual(sonuc.metin, "Bilişim")
+
+    def test_turkce_sozluk_eslestirme_ve_kisaltmalar(self):
+        adaylar = ["Bilişim", "Bilgisayar Mühendisliği", "Yüksek Lisans", "Türkiye"]
+
+        norm, oran, gerekce = sozluk_eslestir("BİLİŞİM", adaylar)
+        self.assertEqual(norm, "Bilişim")
+        self.assertEqual(oran, 1.0)
+        self.assertIsNone(gerekce)
+
+        norm_k, _, gerekce_k = sozluk_eslestir("Bilg. Müh.", adaylar)
+        self.assertEqual(norm_k, "Bilgisayar Mühendisliği")
+        self.assertEqual(gerekce_k, "kisaltma_eslestirme")
+
+        norm_yl, _, gerekce_yl = sozluk_eslestir("YL", adaylar)
+        self.assertEqual(norm_yl, "Yüksek Lisans")
+        self.assertEqual(gerekce_yl, "kisaltma_eslestirme")
+
+    def test_cli_cp1252_kiyasla_ve_olc(self):
+        env = os.environ.copy()
+        env["PYTHONIOENCODING"] = "cp1252"
+        for modul in ("prototip.elyazisi.olc", "prototip.elyazisi.kiyasla"):
+            with self.subTest(modul=modul):
+                proc = subprocess.run(
+                    [sys.executable, "-m", modul, "--help"],
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    env=env,
+                    cwd=str(KOK),
+                )
+                self.assertEqual(proc.returncode, 0, proc.stderr)
 
 
 if __name__ == "__main__":

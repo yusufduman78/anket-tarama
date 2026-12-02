@@ -190,6 +190,8 @@ def _motor_sec(args: argparse.Namespace) -> tuple[MetinMotoru, bool]:
 
 
 def main(argv=None) -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("klasor", help="pilot örnekleri klasörü (beklenen.json içerir)")
     ap.add_argument("--motor", choices=("kirpma", "tesseract", "ollama"), default="kirpma",
@@ -259,7 +261,6 @@ def main(argv=None) -> int:
                 f, ensure_ascii=False, indent=2,
             )
 
-    sys.stdout.reconfigure(encoding="utf-8")
     print(rapor(sonuclar, motor.ad))
     basarisiz = sum(1 for s in sonuclar for _, ok, _ in s["degerlendirme"]["kontroller"] if not ok)
     return 1 if basarisiz else 0
