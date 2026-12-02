@@ -154,6 +154,63 @@ sonuc = okuyucu.oku(["foto-1.jpg", "foto-2.jpg"], sablon, "doğrulanmış", hiza
 - **Soru metinleri** `temiz.pdf`'ten OCR ile çıkarılıp görüntüyle karşılaştırılarak elle düzeltildi. Kurumdan gelen Word kaynağıyla karşılaştırılmalı. Benzerlik eşikleri (0,85 ve 0,05) sentetik kümede seçildi.
 - **Kapsam:** Üst bilgi ve açık uçlu alanlar `olcek/` kapsamında değil, aşağıdaki `elyazisi/` modülünde ele alınır.
 
+## Sözleşme okuyucu (`sozlesme/`)
+
+[Karar 0003](../docs/kararlar/0003-soru-turu-kutuphanesi.md)'ün okuyucu tarafının ilk sürümü (#68, Aşama 1). Okuyucu formu yalnızca geometri sözleşmesinden ([`aday-form-geometri.json`](../docs/arastirma/pilot-ornekleri/aday-form/aday-form-geometri.json)) ve o sözleşmeyle üretilmiş boş baskıdan tanır. Tablo çizgisi aramaz. Şimdilik ölçek satırlarını (tek seçim) okur; mevcut form okuyucusu (`olcek/`) değişmeden kalır.
+
+```
+python -m prototip.sozlesme.olc docs/arastirma/pilot-ornekleri
+```
+
+Yaklaşık 5 saniye sürer. Bir kontrol başarısız olursa çıkış kodu 1 olur.
+
+### Nasıl çalışır
+
+1. **Sayfa:**
+   - 4 köşe karesi bulunur.
+   - Dört köşe beklenen dikdörtgeni oluşturmalı: kenar ölçekleri birbirinden en çok %3 ayrılabilir, sayfa ölçeği 0,90–1,10 arasında kalmalı. Böylece yanlış kare seçimi ya da kıvrık kâğıt yakalanır.
+   - Sayfa tek bir perspektif dönüşümüyle 300 dpi şablon boyutuna düzleştirilir.
+   - 16 bitlik optik kod, ışık dengelemesinden önceki düz görüntüden okunur. Şunların hepsi tutmalı: başlangıç ve bitiş bitleri, parite, şablon kodu ve sözleşmedeki sayfa kodu.
+   - Kod eşiği sayfanın kendi bitlerinden hesaplanır: dolu ve boş bit ortalamalarının ortası, en az 60 gri düzeyi karşıtlıkla. Gerçek baskıda kod kareleri yarım ton gri basılıyor; sabit eşik bu sayfaların hiçbirini tanımıyordu (#68).
+   - 180° ters tarama, ters köşe eşlemesinde kodun tutmasıyla anlaşılır ve düzeltilir.
+2. **Kutu başına yerel eşleme:** Her kutunun basılı çerçevesi şablonla ±1 mm içinde yeniden eşlenir. Eşlemede yalnız çerçeve çevresindeki şerit kullanılır; kutu içindeki büyük işaret eşlemeyi kendine çekmez. Gerçek besleyicili taramada sayfa boyunca kayma 7 piksele kadar çıktı. Bu eşleme olmadan kutu kenarı ölçüme sızıyor ve doğru satırlar gereksiz yere incelemeye gidiyordu. Çerçeve eşleşmezse ya da kayma arama sınırına dayanırsa satır `yerel_hizalama_belirsiz` ile incelemeye gider.
+3. **İşaret:** Kutunun 0,6 mm içinde, şablondan farklı koyu piksellerin oranı ölçülür. `aday-form/karsilastir.py`'deki #53/#59 eşikleri kullanılır: %3,5 ve üstü işaretli, %1,5–3,5 belirsiz.
+4. **İz denetimi:** İşaret sayılmayan bir kutuda küçük ama koyu bir iz (en az 0,04 mm², en koyu pikselde şablon farkı en az 150) varsa satır otomatik kabul edilmez, `kutuda_iz` ile incelemeye gider. Gerçek taramadaki kalem noktaları 9–24 piksel ve fark 240–244 çıktı. Toz ve lekeler ise 3–8 piksel ve çoğunlukla fark ≤ 100.
+5. **Karar:**
+   - Tek işaret: `tek seçim`, otomatik kabul.
+   - İşaret yok: `boş`, otomatik kabul.
+   - Birden çok işaret: `çoklu`, incelemeye.
+   - Belirsiz oran ya da iz: incelemeye.
+
+**Form düzeyi:** Hizalanamayan sayfa, okunamayan kod, tekrarlanan sayfa ya da gruplama bilgisi olmayan çok sayfalı girdi formu incelemeye gönderir. Eksik sayfanın satırları `eksik_sayfa` ile incelemeye gider. Çıktı kayıtları `olcek/` ile aynı biçimdedir: `alan_kodu`, `durum`, `deger`, `inceleme_karari`, `inceleme_gerekcesi`. Ek olarak şu alanlar yazılır:
+- `doluluk`: beş kutunun oranları;
+- `iz`: iz bulunan şıklar;
+- `kayma_px`: kutuların yerel kayması.
+
+Soru türleri `TUR_OKUYUCULARI` sözlüğünden seçilir. Sözleşmeye tür alanı gelene kadar (#67) ölçek satırları `olcek` sayılır.
+
+### Ölçümde neler kontrol ediliyor
+
+| Bölüm | Ne ölçülüyor |
+|---|---|
+| Doldurulmuş formlar | `aday-form-sentetik.pdf` (PILOT-A) ve `aday-form-zor.pdf` dört koşulda okunur: düz, #53 tarama taklidinin 300 dpi ve 200 dpi profilleri, alt kenarda %1,2 doğrusal olmayan dikey esneme. Yanlış otomatik kabul ve yerel hizalama kaynaklı inceleme olmamalı. Çoklu satırlar incelemeye gitmeli. |
+| Sayfa düzeni | Ters sıra, 180° ters tarama, yarım ton ve düz gri basılmış optik kod, eksik 2. sayfa, tekrarlanan sayfa, gruplama bilgisi olmayan girdi. |
+| Reddedilen sayfalar | Boş kâğıt, bozuk optik kod, köşeleri dikdörtgen olmayan sayfa okunmamalı. |
+| İz denetimi | Boş baskıya çizilen 0,3 mm'lik koyu noktalar (ortada, kenara yakın, işaretli satırda, sayfa 2'de) `kutuda_iz` ile, 0,5 mm'lik nokta herhangi bir gerekçeyle incelemeye gitmeli. 0,25 mm'lik açık gri toz boş ya da tek seçim kararını değiştirmemeli. Bu bölüm üç koşulda çalışır. |
+
+Testler: `python -m unittest tests.test_sozlesme`.
+
+### Sınırlar
+
+- **Gerçek tarama:** Yalnızca 3 formla (bir yazıcı, bir tarayıcı) denendi. Sonuçlar #68'de; taramalar depoya girmez. Bu sürümle 78 satırda:
+  - açık işaretlerde yanlış otomatik kabul yok;
+  - form-01 ve form-02'nin 52 satırının hepsi doğru otomatik kabul edildi;
+  - form-03'te 7 satır incelemeye gitti: silik iz 1, çoklu 3, kutuda iz 3.
+- **Hücre içi yazı:** Kutuya yazılan kelime (ör. "evet") işaret sayılıyor. 0002'deki "tek ve kompakt iz" denetimi bu okuyucuya henüz taşınmadı.
+- **Kutu dışına taşma:** Kutular arası koridordaki taşma (#59'daki B3 denetimi) henüz ölçülmüyor.
+- **Eşikler:** Sentetik kümede ve 3 gerçek taramada seçildi. Kör test (0002) ile yeniden değerlendirilmeli.
+- **Kapsam:** Üst bilgi ve açık uçlu alanlar okunmuyor. Diğer soru türleri #67'deki sözleşme genişlemesini bekliyor.
+
 ## El yazısı okuyucu (`elyazisi/`)
 
 [Türkçe el yazısı araştırması](../docs/arastirma/turkce-el-yazisi-tanima.md) (#3), [çıktı biçimi](../docs/arastirma/cikti-bicimi.md) (#17) ve [veri işleme ortamı](../docs/arastirma/veri-isleme-ortami.md) (#19) notlarına uygun olarak Sayfa 1'deki 4 üst kısa alanı (`UST_BOLUM`, `UST_PROGRAM`, `UST_UYRUK`, `UST_CINSIYET`) ve Sayfa 2'deki 5 açık uçlu yanıt alanını (`ACIK_01`–`ACIK_05`) kırpar ve yerel bir motorla okur.

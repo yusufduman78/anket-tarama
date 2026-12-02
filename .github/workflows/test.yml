@@ -53,6 +53,9 @@ jobs:
           ek = ['--ocrsuz'] if '--ocrsuz' in kaynak else [];
           sys.exit(subprocess.call([sys.executable, '-m', 'prototip.olcek.olc', 'docs/arastirma/pilot-ornekleri', '--fotografsiz', *ek]))"
 
+      - name: Sozlesme okuyucu kontrolu (aday-v1)
+        run: python -m prototip.sozlesme.olc docs/arastirma/pilot-ornekleri
+
       - name: El yazisi okuyucu kontrolu
         run: python -m prototip.elyazisi.olc docs/arastirma/pilot-ornekleri
 
