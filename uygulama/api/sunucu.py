@@ -1,0 +1,244 @@
+"""Yalnızca `127.0.0.1` üzerinde çalışan yerel FastAPI sunucusu (#75, #19).
+
+Çalıştırma:
+    python -m uygulama.api.sunucu
+"""
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+import sys
+from urllib.parse import quote
+
+from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+import uvicorn
+
+from .oturum import DEPO_KOKU, OturumYoneticisi
+
+YEREL_HOSTLAR = {"127.0.0.1", "localhost", "::1"}
+VARSAYILAN_WEB_DIST = DEPO_KOKU / "uygulama" / "web" / "dist"
+
+EKLENTI_SOZLESMESI = [
+    {
+        "id": "sablon-studyosu",
+        "baslik": "Şablon Stüdyosu",
+        "issue": 76,
+        "sorumlu": "BaranMata",
+        "durum": "hazirlaniyor",
+        "aciklama": "aday-v1 ve 7 soru türü ile canlı PDF + geometri.json oluşturma alanı.",
+    },
+    {
+        "id": "okuma-onizleme",
+        "baslik": "Okuma Önizleme",
+        "issue": 76,
+        "sorumlu": "BaranMata",
+        "durum": "hazirlaniyor",
+        "aciklama": "Hizalanmış form görüntüsü üzerinde renkli kutu ve ölçüm inceleme katmanı.",
+    },
+]
+
+
+class KararIstegi(BaseModel):
+    form_id: str
+    alan_kodu: str
+    islem: str
+    operator: str = "yerel_kullanici"
+    son_deger: str | None = None
+
+
+def yerel_host_dogrula(host: str) -> str:
+    """#19 gereği sunucunun yalnızca yerel loopback arayüzüne bağlanmasını zorunlu kılar."""
+    if host not in YEREL_HOSTLAR:
+        raise ValueError(
+            f"Güvenlik kuralı (#19): sunucu yalnızca yerel host üzerinde çalışabilir ({', '.join(sorted(YEREL_HOSTLAR))}); verilen: {host}"
+        )
+    return host
+
+
+def _kart_zenginlestir(oturum_id: str, kart: dict) -> dict:
+    zengin = dict(kart)
+    ref = kart.get("kirpim_referansi")
+    zengin["kirpim_url"] = (
+        f"/api/oturumlar/{oturum_id}/kirpim?yol={quote(str(ref), safe='')}"
+        if ref
+        else None
+    )
+    return zengin
+
+
+def uygulama_olustur(
+    oturum_koku: str | Path | None = None,
+    web_dist: str | Path | None = None,
+) -> FastAPI:
+    """FastAPI uygulama örneğini oluşturur."""
+    app = FastAPI(
+        title="Anket Tarama Yerel Uygulaması",
+        version="0.1.0",
+        description="Yerel (`127.0.0.1`) ve çevrimdışı anket tarama, insan incelemesi ve Katman A/B dışa aktarım API'si (#75).",
+    )
+    yonetici = OturumYoneticisi(oturum_koku)
+    dist_dizini = Path(web_dist) if web_dist is not None else VARSAYILAN_WEB_DIST
+
+    @app.get("/api/saglik")
+    def saglik():
+        return {
+            "durum": "hazir",
+            "yerel_ag": "127.0.0.1",
+            "cevrimdisi": True,
+            "moduller": ["prototip.sozlesme", "prototip.birlesik", "prototip.inceleme"],
+            "web_arayuz_hazir": (dist_dizini / "index.html").is_file(),
+            "eklentiler": EKLENTI_SOZLESMESI,
+        }
+
+    @app.get("/api/sablonlar")
+    def sablonlar():
+        return {"sablonlar": yonetici.yerlesik_sablonlar()}
+
+    @app.get("/api/oturumlar")
+    def oturumlar():
+        return {"oturumlar": yonetici.oturumlari_listele()}
+
+    @app.post("/api/oturumlar/oku")
+    async def oturum_oku(
+        pdf: UploadFile = File(...),
+        form_id: str = Form("FORM-0001"),
+        sayfa_gruplamasi: str | None = Form("doğrulanmış"),
+        yerlesik_sablon: str | None = Form("aday-v1"),
+        geometri: UploadFile | None = File(None),
+        sablon_pdf: UploadFile | None = File(None),
+    ):
+        pdf_bayt = await pdf.read()
+        geom_bayt = await geometri.read() if geometri is not None else None
+        sablon_bayt = await sablon_pdf.read() if sablon_pdf is not None else None
+        try:
+            return yonetici.oturum_olustur_ve_oku(
+                pdf_adi=pdf.filename or "tarama.pdf",
+                pdf_bayt=pdf_bayt,
+                form_id=form_id,
+                sayfa_gruplamasi=sayfa_gruplamasi,
+                yerlesik_sablon=yerlesik_sablon,
+                geometri_bayt=geom_bayt,
+                sablon_pdf_bayt=sablon_bayt,
+            )
+        except (ValueError, UnicodeDecodeError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @app.get("/api/oturumlar/{oturum_id}/ozet")
+    def oturum_ozet(oturum_id: str):
+        try:
+            meta = yonetici.oturum_getir(oturum_id)
+            depo = yonetici.depo_getir(oturum_id)
+            return {"oturum": meta, "ozet": depo.ozet()}
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @app.get("/api/oturumlar/{oturum_id}/kuyruk")
+    def oturum_kuyruk(oturum_id: str, oncelik: int | None = Query(None, ge=1, le=4)):
+        try:
+            depo = yonetici.depo_getir(oturum_id)
+            kartlar = [_kart_zenginlestir(oturum_id, k) for k in depo.kuyruk(oncelik=oncelik)]
+            return {"kuyruk": kartlar, "ozet": depo.ozet()}
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @app.post("/api/oturumlar/{oturum_id}/karar")
+    def oturum_karar(oturum_id: str, istek: KararIstegi):
+        try:
+            depo = yonetici.depo_getir(oturum_id)
+            satir = depo.karar_kaydet(
+                form_id=istek.form_id,
+                alan_kodu=istek.alan_kodu,
+                islem=istek.islem,
+                operator=istek.operator,
+                son_deger=istek.son_deger,
+            )
+            return {"satir": satir, "ozet": depo.ozet()}
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except (KeyError, FileNotFoundError) as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @app.get("/api/oturumlar/{oturum_id}/kirpim")
+    def oturum_kirpim(oturum_id: str, yol: str = Query(...)):
+        try:
+            hedef = yonetici.kirpim_yolu_coz(oturum_id, yol)
+            return FileResponse(str(hedef), media_type="image/png")
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @app.get("/api/oturumlar/{oturum_id}/sonuclar")
+    def oturum_sonuclar(oturum_id: str):
+        try:
+            return yonetici.sonuclari_getir(oturum_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @app.get("/api/oturumlar/{oturum_id}/indir/{dosya}")
+    def oturum_indir(oturum_id: str, dosya: str):
+        try:
+            yol, media_type = yonetici.indirilebilir_dosya_yolu(oturum_id, dosya)
+            return FileResponse(
+                str(yol),
+                media_type=media_type,
+                filename=dosya,
+                content_disposition_type="attachment",
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    assets_dizini = dist_dizini / "assets"
+    if assets_dizini.is_dir():
+        app.mount("/assets", StaticFiles(directory=str(assets_dizini)), name="assets")
+
+    if (dist_dizini / "index.html").is_file():
+        dist_cozulmus = dist_dizini.resolve()
+
+        @app.get("/{tam_yol:path}", include_in_schema=False)
+        def web_spa(tam_yol: str):
+            if tam_yol.startswith("api/") or tam_yol == "api":
+                raise HTTPException(status_code=404, detail="Uç nokta bulunamadı.")
+            if tam_yol:
+                aday = (dist_dizini / tam_yol).resolve()
+                if aday.is_relative_to(dist_cozulmus) and aday.is_file():
+                    return FileResponse(str(aday))
+            return FileResponse(str(dist_dizini / "index.html"))
+
+    return app
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--host", default="127.0.0.1", help="yalnızca yerel host (varsayılan: 127.0.0.1)")
+    ap.add_argument("--port", type=int, default=8000, help="yerel port (varsayılan: 8000)")
+    ap.add_argument("--oturum-klasoru", default=None, help="oturumların saklanacağı klasör")
+    args = ap.parse_args(argv)
+
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+
+    yerel_host_dogrula(args.host)
+    app = uygulama_olustur(oturum_koku=args.oturum_klasoru)
+    print(f"Yerel Anket Tarama sunucusu başlatılıyor: http://{args.host}:{args.port}")
+    uvicorn.run(app, host=args.host, port=args.port, log_level="info")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

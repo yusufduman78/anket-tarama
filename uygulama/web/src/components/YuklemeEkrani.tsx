@@ -1,0 +1,289 @@
+import { FileUp, FolderOpen, Layers, Loader2, ShieldCheck } from "lucide-react";
+import { FormEvent, useState } from "react";
+import { type OturumMeta, type SablonBilgisi, taramaOku } from "../api";
+
+interface Props {
+  sablonlar: SablonBilgisi[];
+  oturumlar: OturumMeta[];
+  aktifOturumId: string | null;
+  onOturumSec: (oturumId: string) => void;
+  onYeniOturum: (oturum: OturumMeta) => void;
+}
+
+export function YuklemeEkrani({
+  sablonlar,
+  oturumlar,
+  aktifOturumId,
+  onOturumSec,
+  onYeniOturum,
+}: Props) {
+  const [sablonModu, setSablonModu] = useState<"yerlesik" | "ozel">("yerlesik");
+  const [yerlesikSablon, setYerlesikSablon] = useState<string>(sablonlar[0]?.id ?? "aday-v1");
+  const [formId, setFormId] = useState<string>("ANK-YEREL-0001");
+  const [gruplama, setGruplama] = useState<string>("doğrulanmış");
+  const [pdfDosya, setPdfDosya] = useState<File | null>(null);
+  const [geometriDosya, setGeometriDosya] = useState<File | null>(null);
+  const [sablonPdfDosya, setSablonPdfDosya] = useState<File | null>(null);
+  const [yukleniyor, setYukleniyor] = useState<boolean>(false);
+  const [hata, setHata] = useState<string | null>(null);
+  const [bilgi, setBilgi] = useState<string | null>(null);
+
+  async function gonder(e: FormEvent) {
+    e.preventDefault();
+    if (!pdfDosya) {
+      setHata("Lütfen taranmış bir PDF veya sayfa görüntüsü seçin.");
+      return;
+    }
+    if (sablonModu === "ozel" && (!geometriDosya || !sablonPdfDosya)) {
+      setHata("Özel şablon modu için hem `geometri.json` hem boş `sablon.pdf` seçilmelidir.");
+      return;
+    }
+
+    setHata(null);
+    setBilgi(null);
+    setYukleniyor(true);
+    try {
+      const veri = new FormData();
+      veri.append("pdf", pdfDosya);
+      veri.append("form_id", formId.trim() || "ANK-YEREL-0001");
+      veri.append("sayfa_gruplamasi", gruplama);
+      if (sablonModu === "yerlesik") {
+        veri.append("yerlesik_sablon", yerlesikSablon);
+      } else {
+        veri.append("geometri", geometriDosya!);
+        veri.append("sablon_pdf", sablonPdfDosya!);
+      }
+      const sonuc = await taramaOku(veri);
+      const oturumTam: OturumMeta = { ...sonuc.oturum, ozet: sonuc.ozet };
+      setBilgi(
+        `Oturum oluşturuldu (${oturumTam.oturum_id}): ${sonuc.ozet.otomatik_kabul} otomatik kabul, ${sonuc.ozet.bekleyen} inceleme bekliyor.`,
+      );
+      onYeniOturum(oturumTam);
+    } catch (err) {
+      setHata(err instanceof Error ? err.message : "Tarama işlenemedi.");
+    } finally {
+      setYukleniyor(false);
+    }
+  }
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-12">
+      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-7">
+        <div className="mb-5 flex items-start justify-between gap-4">
+          <div>
+            <h2 className="text-lg font-semibold text-slate-900">Tarama Yükle ve Oku</h2>
+            <p className="mt-1 text-sm text-slate-600">
+              Taranmış PDF dosyası yalnızca yerel sunucuda (<code className="rounded bg-slate-100 px-1">127.0.0.1</code>)
+              sözleşme okuyucusu ile işlenir; dış ağa veri çıkmaz.
+            </p>
+          </div>
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
+            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+            Çevrimdışı
+          </span>
+        </div>
+
+        <form onSubmit={gonder} className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="form-id" className="block text-sm font-medium text-slate-700">
+                Form Kimliği (`form_id`)
+              </label>
+              <input
+                id="form-id"
+                type="text"
+                value={formId}
+                onChange={(e) => setFormId(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-2 focus:outline-teal-600/20"
+                placeholder="ANK-YEREL-0001"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="sayfa-gruplamasi" className="block text-sm font-medium text-slate-700">
+                Sayfa Gruplaması
+              </label>
+              <select
+                id="sayfa-gruplamasi"
+                value={gruplama}
+                onChange={(e) => setGruplama(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-2 focus:outline-teal-600/20"
+              >
+                <option value="doğrulanmış">Doğrulanmış (tek form / aynı tarama destesi)</option>
+                <option value="">Gruplamasız (çok sayfalı form güvenlik incelemesine gider)</option>
+              </select>
+            </div>
+          </div>
+
+          <fieldset className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+            <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-slate-600">
+              Geometri Sözleşmesi ve Boş Şablon
+            </legend>
+            <div className="mt-2 flex flex-wrap gap-3">
+              <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-800">
+                <input
+                  type="radio"
+                  name="sablonModu"
+                  checked={sablonModu === "yerlesik"}
+                  onChange={() => setSablonModu("yerlesik")}
+                  className="accent-teal-700"
+                />
+                Yerleşik Şablon Seç
+              </label>
+              <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-800">
+                <input
+                  type="radio"
+                  name="sablonModu"
+                  checked={sablonModu === "ozel"}
+                  onChange={() => setSablonModu("ozel")}
+                  className="accent-teal-700"
+                />
+                Özel `geometri.json` + Boş PDF Yükle
+              </label>
+            </div>
+
+            {sablonModu === "yerlesik" ? (
+              <div className="mt-3">
+                <label htmlFor="yerlesik-sablon" className="block text-sm font-medium text-slate-700">
+                  Kayıtlı Sözleşme
+                </label>
+                <select
+                  id="yerlesik-sablon"
+                  value={yerlesikSablon}
+                  onChange={(e) => setYerlesikSablon(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                >
+                  {sablonlar.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.ad} — {s.alan_sayisi} alan ({s.toplam_sayfa ?? "?"} sayfa)
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="geometri-json" className="block text-xs font-medium text-slate-700">
+                    Sözleşme JSON (`geometri.json`)
+                  </label>
+                  <input
+                    id="geometri-json"
+                    type="file"
+                    accept=".json,application/json"
+                    onChange={(e) => setGeometriDosya(e.target.files?.[0] ?? null)}
+                    className="mt-1 block w-full text-xs text-slate-700 file:mr-2 file:rounded-md file:border-0 file:bg-slate-200 file:px-2.5 file:py-1.5 file:font-medium file:text-slate-800 hover:file:bg-slate-300"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="sablon-pdf" className="block text-xs font-medium text-slate-700">
+                    Boş Şablon PDF (`bos.pdf`)
+                  </label>
+                  <input
+                    id="sablon-pdf"
+                    type="file"
+                    accept=".pdf,application/pdf"
+                    onChange={(e) => setSablonPdfDosya(e.target.files?.[0] ?? null)}
+                    className="mt-1 block w-full text-xs text-slate-700 file:mr-2 file:rounded-md file:border-0 file:bg-slate-200 file:px-2.5 file:py-1.5 file:font-medium file:text-slate-800 hover:file:bg-slate-300"
+                  />
+                </div>
+              </div>
+            )}
+          </fieldset>
+
+          <div>
+            <label htmlFor="tarama-pdf" className="block text-sm font-medium text-slate-700">
+              Doldurulmuş / Taranmış Form PDF
+            </label>
+            <input
+              id="tarama-pdf"
+              type="file"
+              accept=".pdf,application/pdf,.png,.jpg,.jpeg"
+              onChange={(e) => setPdfDosya(e.target.files?.[0] ?? null)}
+              className="mt-1 block w-full rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-700 file:mr-3 file:rounded-md file:border-0 file:bg-teal-700 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-teal-800"
+            />
+          </div>
+
+          {hata && (
+            <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800">
+              {hata}
+            </div>
+          )}
+          {bilgi && (
+            <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800">
+              {bilgi}
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={yukleniyor}
+            className="inline-flex items-center gap-2 rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {yukleniyor ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <FileUp className="h-4 w-4" aria-hidden="true" />
+            )}
+            {yukleniyor ? "Sözleşme Okuyucu Çalışıyor..." : "Oku ve İnceleme Kuyruğunu Hazırla"}
+          </button>
+        </form>
+      </section>
+
+      <aside className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-5">
+        <div className="mb-4 flex items-center gap-2">
+          <FolderOpen className="h-5 w-5 text-teal-700" aria-hidden="true" />
+          <h2 className="text-lg font-semibold text-slate-900">Yerel Oturumlar</h2>
+        </div>
+
+        {oturumlar.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center text-sm text-slate-500">
+            Henüz yerel oturum yok. Soldaki formdan sentetik veya tarama PDF yükleyerek başlayabilirsiniz.
+          </div>
+        ) : (
+          <ul className="space-y-2.5">
+            {oturumlar.map((o) => {
+              const secili = o.oturum_id === aktifOturumId;
+              return (
+                <li key={o.oturum_id}>
+                  <button
+                    type="button"
+                    onClick={() => onOturumSec(o.oturum_id)}
+                    className={`w-full rounded-xl border p-3.5 text-left transition ${
+                      secili
+                        ? "border-teal-600 bg-teal-50/70 ring-2 ring-teal-600/15"
+                        : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-slate-900">{o.form_id}</span>
+                      <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+                        <Layers className="h-3 w-3" aria-hidden="true" />
+                        {o.sablon_surumu ?? o.sablon_id}
+                      </span>
+                    </div>
+                    <div className="mt-1 truncate text-xs text-slate-500">
+                      {o.girdi_dosyasi} · {o.oturum_id}
+                    </div>
+                    {o.ozet && (
+                      <div className="mt-2 flex flex-wrap gap-2 text-xs">
+                        <span className="rounded bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700">
+                          Kabul:{" "}
+                          {o.ozet.otomatik_kabul +
+                            o.ozet.incelemede_onaylandi +
+                            o.ozet.incelemede_duzeltildi}
+                        </span>
+                        <span className="rounded bg-amber-50 px-2 py-0.5 font-medium text-amber-800">
+                          Bekleyen: {o.ozet.bekleyen}
+                        </span>
+                      </div>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </aside>
+    </div>
+  );
+}
