@@ -65,6 +65,37 @@ class WebGorselTesti(unittest.TestCase):
         self.assertEqual((veri["form_okundu"], veri["inceleme_gerekcesi"], veri["ozet"]["kabul"]),
                          (False, "belirsiz_eslesme", 0))
 
+    def test_onayla_yeniden_okuma_eski_oturumun_yerini_alir(self):
+        eski = self.oku("")
+        y = self.c.post(f"/api/oturumlar/{eski}/tek-kisi-olarak-oku")
+        self.assertEqual(y.status_code, 200, y.text)
+        yeni = y.json()["oturum"]
+        self.assertEqual((yeni["birlesik_form_sayisi"], yeni["form_id"], yeni["sablon_id"]), (1, "F1", "aday-v1"))
+        self.assertEqual([o["oturum_id"] for o in self.c.get("/api/oturumlar").json()["oturumlar"]], [yeni["oturum_id"]])
+        self.assertEqual(len(self.alanlar(yeni["oturum_id"])), 35)
+
+    def test_yeniden_okuma_yalniz_onay_eksikse(self):
+        okunmus = self.oku()
+        self.c.post(f"/api/oturumlar/{okunmus}/karar", json={"form_id": "F1", "alan_kodu": "OLCEK_02", "islem": "duzelt", "son_deger": "3"})
+        self.assertEqual(self.c.post(f"/api/oturumlar/{okunmus}/tek-kisi-olarak-oku").status_code, 400)
+        self.assertEqual(self.alanlar(okunmus)["OLCEK_02"]["deger"], "3")  # kararlar silinmedi
+        self.assertEqual(self.c.post("/api/oturumlar/yok/tek-kisi-olarak-oku").status_code, 404)
+
+    def test_farkli_kisilerin_destesi_onaylansa_da_okunmaz(self):
+        with pymupdf.open(ZOR) as a, pymupdf.open(ADAY / "aday-form-sentetik.pdf") as b:
+            a.insert_pdf(b)
+            deste = a.tobytes()
+        y = self.c.post(f"/api/oturumlar/{self.oku('', pdf=deste)}/tek-kisi-olarak-oku").json()["oturum"]
+        self.assertEqual((y["birlesik_form_sayisi"], y["inceleme_gerekcesi"]), (0, "tekrarlanan_sayfa"))
+
+    def test_ozel_sablonla_yeniden_okuma(self):
+        y = self.c.post("/api/oturumlar/oku", data={"form_id": "OZEL"}, files={
+            "pdf": ("f.pdf", ZOR.read_bytes(), "application/pdf"),
+            "geometri": ("g.json", (ADAY / "aday-form-geometri.json").read_bytes(), "application/json"),
+            "sablon_pdf": ("b.pdf", (ADAY / "aday-form-bos.pdf").read_bytes(), "application/pdf")}).json()["oturum"]
+        yeni = self.c.post(f"/api/oturumlar/{y['oturum_id']}/tek-kisi-olarak-oku").json()["oturum"]
+        self.assertEqual((yeni["sablon_id"], yeni["birlesik_form_sayisi"]), ("ozel", 1))
+
     def test_gecersiz_yollar_reddedilir(self):
         o = self.oku()
         for yol, kod in ((f"/api/oturumlar/{o}/onizleme/onizleme.json", 400), (f"/api/oturumlar/{o}/onizleme/sayfa-9.png", 404),

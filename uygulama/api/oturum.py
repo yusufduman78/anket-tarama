@@ -176,6 +176,29 @@ class OturumYoneticisi:
             self._depolar.pop(temiz, None)
         shutil.rmtree(oturum_dir)
 
+    def tek_kisi_olarak_yeniden_oku(self, oturum_id: str) -> dict:
+        """Kullanıcı sayfaların tek kişiye ait olduğunu onayladı: aynı PDF'i doğrulanmış gruplamayla oku.
+
+        Yalnız bu onay eksik olduğu için okunmamış oturumda çalışır; böyle bir oturumda alan kararı
+        olamayacağı için yeni okuma başarıyla bitince eskisi silinir.
+        """
+        oturum = self.oturum_getir(oturum_id)
+        if oturum.get("inceleme_gerekcesi") != "belirsiz_eslesme":
+            raise ValueError("Bu oturumda eksik olan sayfa onayı değil; yeniden okuma sonucu değiştirmez.")
+        dizin = self._oturum_dizini(oturum_id)
+        ozel = oturum["sablon_id"] == "ozel"
+        sonuc = self.oturum_olustur_ve_oku(
+            pdf_adi=oturum["girdi_dosyasi"],
+            pdf_bayt=(dizin / "girdi" / oturum["girdi_dosyasi"]).read_bytes(),
+            form_id=oturum["form_id"],
+            sayfa_gruplamasi="doğrulanmış",
+            yerlesik_sablon=None if ozel else oturum["sablon_id"],
+            geometri_bayt=(dizin / "sablon" / "geometri.json").read_bytes() if ozel else None,
+            sablon_pdf_bayt=(dizin / "sablon" / "bos.pdf").read_bytes() if ozel else None,
+        )
+        self.oturum_sil(oturum_id)
+        return sonuc
+
     def oturum_olustur_ve_oku(
         self,
         pdf_adi: str,

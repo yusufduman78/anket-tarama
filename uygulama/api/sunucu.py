@@ -137,6 +137,16 @@ def uygulama_olustur(
         except FileNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 
+    @app.post("/api/oturumlar/{oturum_id}/tek-kisi-olarak-oku")
+    def tek_kisi_olarak_oku(oturum_id: str):
+        try:
+            with PDF_KILIDI:
+                return yonetici.tek_kisi_olarak_yeniden_oku(oturum_id)
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except (ValueError, KeyError, RuntimeError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
     @app.delete("/api/oturumlar/{oturum_id}")
     def oturum_sil(oturum_id: str):
         try:

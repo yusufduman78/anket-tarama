@@ -61,6 +61,11 @@ export default function App() {
     [aktifOturumId],
   );
 
+  const handleYenidenOkundu = useCallback((eskiOturumId: string, yeni: OturumMeta) => {
+    setOturumlar((onceki) => [yeni, ...onceki.filter((o) => o.oturum_id !== eskiOturumId)]);
+    setAktifOturumId(yeni.oturum_id);
+  }, []);
+
   const handleSablonKaydedildi = useCallback(() => {
     sablonlariGetir()
       .then((sab) => setSablonlar(sab.sablonlar))
@@ -183,6 +188,8 @@ export default function App() {
               oturumId={aktifOturumId}
               onOzetGuncellendi={handleOzetGuncellendi}
               onSonuclaraGit={() => setAktifSekme("sonuclar")}
+              onYenidenOkundu={handleYenidenOkundu}
+              onSayfalaraBak={() => setAktifSekme("okuma-onizleme")}
             />
           </div>
         )}
@@ -201,7 +208,11 @@ export default function App() {
 
         {aktifSekme === "okuma-onizleme" && (
           <div role="tabpanel" aria-labelledby="tab-okuma-onizleme">
-            <OkumaOnizleme oturumId={aktifOturumId} onIncelemeyeGit={() => setAktifSekme("inceleme")} />
+            <OkumaOnizleme
+              oturumId={aktifOturumId}
+              onIncelemeyeGit={() => setAktifSekme("inceleme")}
+              onYenidenOkundu={handleYenidenOkundu}
+            />
           </div>
         )}
       </main>

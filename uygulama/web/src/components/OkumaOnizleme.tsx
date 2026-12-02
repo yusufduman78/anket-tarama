@@ -1,4 +1,4 @@
-import { AlertTriangle, ChevronLeft, ChevronRight, Loader2, Maximize, ZoomIn, ZoomOut } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, Maximize, ZoomIn, ZoomOut } from "lucide-react";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { TransformComponent, TransformWrapper } from "react-zoom-pan-pinch";
 import {
@@ -7,11 +7,15 @@ import {
   type OnizlemeSayfasi,
   type OnizlemeVerisi,
   onizlemeGetir,
+  type OturumMeta,
 } from "../api";
+import { gerekceMetni } from "../gerekceler";
+import { FormOkunmadi } from "./FormOkunmadi";
 
 interface Props {
   oturumId: string | null;
   onIncelemeyeGit: () => void;
+  onYenidenOkundu: (eskiOturumId: string, yeni: OturumMeta) => void;
 }
 
 // Renk tek başına anlam taşımasın diye inceleme kesikli, hata noktalı çizilir.
@@ -21,26 +25,9 @@ const SINIFLAR: Record<AlanSinifi, { ad: string; renk: string; cizgi?: string; r
   hata: { ad: "Hizalanamadı", renk: "#dc2626", cizgi: "3 4", rozet: "bg-rose-50 text-rose-800 border-rose-200" },
 };
 
-const GEREKCELER: Record<string, string> = {
-  belirsiz_isaret: "Bir kutudaki iz, işaret saymak için zayıf.",
-  kutuda_iz: "İşaretli sayılmayan bir kutuda küçük ama koyu bir iz var.",
-  coklu_isaret: "Birden çok kutu işaretli.",
-  tek_iz_degil: "Kutudaki iz tek parça değil; yazı ya da karalama olabilir.",
-  koridor_tasma: "İşaret kutunun dışına, kutuların arasına taşıyor.",
-  yerel_hizalama_belirsiz: "Kutunun basılı çerçevesi bulunamadı.",
-  otomatik_okuyucu_yok: "Bu soru türü henüz otomatik okunmuyor.",
-  eksik_sayfa: "Bu sayfa taramada yok.",
-  belirsiz_eslesme: "Sayfaların tek kişiye ait olduğu onaylanmadığı için form okunmadı.",
-  tekrarlanan_sayfa: "Aynı form sayfası iki kez taranmış.",
-  kose_bulunamadi: "Sayfanın köşe kareleri bulunamadı.",
-  kose_tutarsiz: "Köşe kareleri beklenen yerde değil; kâğıt kıvrılmış ya da kesilmiş olabilir.",
-  optik_kod_okunamadi: "Sayfa kodu okunamadı; form seçilen şablona ait olmayabilir.",
-};
-
-const gerekceMetni = (g: string | null) => (g ? (GEREKCELER[g] ?? g) : null);
 const yuzde = (o: number) => `%${(o * 100).toLocaleString("tr-TR", { maximumFractionDigits: 1 })}`;
 
-export function OkumaOnizleme({ oturumId, onIncelemeyeGit }: Props) {
+export function OkumaOnizleme({ oturumId, onIncelemeyeGit, onYenidenOkundu }: Props) {
   const [veri, setVeri] = useState<OnizlemeVerisi | null>(null);
   const [hata, setHata] = useState<string | null>(null);
   const [sayfaIdx, setSayfaIdx] = useState(0);
@@ -109,12 +96,7 @@ export function OkumaOnizleme({ oturumId, onIncelemeyeGit }: Props) {
   return (
     <div className="space-y-4">
       {!veri.form_okundu && (
-        <div role="alert" className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>
-            <strong>Form okunmadı.</strong> {gerekceMetni(veri.inceleme_gerekcesi)}
-          </span>
-        </div>
+        <FormOkunmadi oturumId={oturumId} gerekce={veri.inceleme_gerekcesi} onYenidenOkundu={onYenidenOkundu} />
       )}
       {veri.form_okundu && veri.eksik_sayfalar.length > 0 && (
         <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">

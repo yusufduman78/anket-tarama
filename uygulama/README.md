@@ -77,6 +77,7 @@ cd uygulama/web && npm run dev
 - **`GET /api/saglik`:** Sunucu durumu ve ekran listesi.
 - **`GET /api/sablonlar`:** Depodaki yerleşik `geometri.json` + boş şablon PDF çiftleri (`aday-v1`, `turler-ornek-v1`).
 - **`POST /api/oturumlar/oku` & `DELETE /api/oturumlar/{id}`:** PDF + sözleşme yükleyip `sozlesme_form_oku` ve `disa_aktar` çalıştırır (varsayılan `sayfa_gruplamasi=None`); yerel oturumu diskten siler.
+- **`POST /api/oturumlar/{id}/tek-kisi-olarak-oku`:** Yalnız sayfa onayı eksik olduğu için okunmamış oturumu, kullanıcının onayıyla yeniden okur; yeni oturum eskisinin yerini alır.
 - **`GET /api/oturumlar/{id}/kuyruk` & `POST /api/oturumlar/{id}/karar`:** İnceleme kuyruğu ve `IncelemeDeposu.karar_kaydet`.
 - **`GET /api/oturumlar/{id}/sonuclar` & `GET /api/oturumlar/{id}/indir/{dosya}`:** `Katman B` tablosu ve `katman_a.csv`, `katman_b.csv`, `katman_a.jsonl`, `inceleme_kuyrugu.csv` indirme.
 - **`GET /api/oturumlar/{id}/onizleme` & `/onizleme/sayfa-N.png`:** Okuma Önizleme verisi ve sayfa görüntüleri. İlk istekte üretilir, oturum klasöründe tutulur; operatörün güncel kararları her istekte üstüne işlenir.

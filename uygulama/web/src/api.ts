@@ -166,6 +166,11 @@ export function oturumSil(oturumId: string): Promise<{ silindi: string }> {
   );
 }
 
+/** Kullanıcı sayfaların tek kişiye ait olduğunu onayladığında; eski oturumun yerini yenisi alır. */
+export function tekKisiOlarakYenidenOku(oturumId: string): Promise<{ oturum: OturumMeta; ozet: IncelemeOzeti }> {
+  return jsonIstek(`/api/oturumlar/${encodeURIComponent(oturumId)}/tek-kisi-olarak-oku`, { method: "POST" });
+}
+
 // --- Okuma Önizleme ve Şablon Stüdyosu (#76) ---
 
 /** Sayfa genişliğinin ve yüksekliğinin oranı (0–1). */
