@@ -11,8 +11,9 @@ Okuyucu formu yalnızca sözleşmeden (`geometri.json`) ve o sözleşmeyle üret
    eşlenir. Tarayıcının sayfa boyunca değişen küçük ölçek farkı (gerçek taramada 0,5–0,6 mm)
    kutu kenarını ölçüme sızdırmaz. Çerçeve bulunamazsa satır incelemeye gider.
 3. İşaret: Kutunun iç kısmında şablon farkı ölçülür (doluluk oranı). Ayrıca kutuda küçük ama
-   koyu bir iz (kalem noktası, kısa dokunuş) aranır; işaret sayılmayan bir kutuda böyle bir iz
-   varsa satır otomatik "boş" ya da "tek seçim" sayılmaz, incelemeye gider.
+   koyu bir iz (kalem noktası, kısa dokunuş), seçili kutu içinde dağınık/çoklu parça (ör. "evet"
+   gibi kısa kelime) ve kutular arası koridorda taşma olup olmadığı denetlenir; şüpheli satır
+   otomatik "boş" ya da "tek seçim" sayılmaz, incelemeye gider.
 
 Kodla ilgili olmayan her belirsizlik (hizalanamayan sayfa, okunamayan kod, eksik ya da tekrarlanan
 sayfa, gruplanmamış çok sayfalı girdi) formu ya da ilgili satırları incelemeye gönderir.
@@ -53,6 +54,26 @@ IZ_FARK = 25                 # iz bileşenini oluşturan en düşük şablon far
 IZ_KOYU = 150                # bileşenin en koyu pikselinde en az bu kadar fark
 IZ_EN_AZ_MM2 = 0.04          # bileşenin en az alanı (300 dpi'de ~6 piksel)
 
+# Şablon baskı maskesi (çerçeve ve açık gri tablo çizgilerini koridor/çevre farkından gizlemek için)
+SABLON_MASKE_ESIK = 230             # aday-form-bos.pdf iç dikey çizgileri ~199 gri tonunda; < 230 maskelenmeli
+SABLON_MASKE_GENISLEME_PX = 11      # tarayıcı hafif kaymalarına karşı şablon çizgisi genişletmesi
+
+# Kutu içi tek/kompakt iz denetimi (0002 uyarlaması: kutuya yazılan kısa kelimeyi yakalar)
+KOMPAKT_KAPANIS_PX = 5              # küçük kalem kırıklarını birleştiren eliptik morfoloji çekirdeği
+KOMPAKT_IC_EN_AZ_MM2 = 0.04         # kutu içi bileşen en az alanı
+KOMPAKT_CEVRE_YATAY_MM = 4.5        # kutu çevresi genişlik ölçüm yarıçapı
+KOMPAKT_CEVRE_DIKEY_MM = 3.0        # kutu çevresi dikey pay (satır içi 1,0 mm payla sınırlı)
+KOMPAKT_CEVRE_EN_AZ_MM2 = 0.12      # çevre sınırlayıcı kutusu bileşen en az alanı
+KOMPAKT_KUTU_ICI_GENISLIK_MM = 5.5  # bu genişlik içinde birden çok parça varsa kelime/dağınık iz sayılır
+
+# Koridor taşması denetimi (#59 B3 uyarlaması: kutular arasına taşan ya da koridora konulan işaret)
+KORIDOR_DIKEY_PAY_MM = 1.8          # satır üst/alt tablo çizgilerinden içeride bırakılan pay
+KORIDOR_KENAR_PAY_MM = 1.5          # koridor bandının sol/sağ dış uç payı
+KORIDOR_SECILI_PAY_MM = 2.0         # seçili kutu çevresinde büyük normal X işaretine tanınan pay
+KORIDOR_CERCEVE_DIS_MM = 0.8        # seçili olmayan kutunun yerel çerçeve maskesi dış payı
+KORIDOR_BILESEN_EN_AZ_MM2 = 0.25    # tek koridor bileşeni en az alanı (gürültü/leke eleme)
+KORIDOR_ALAN_ESIK_MM2 = 0.70        # toplam koridor alanı bu değer ve üstüyse incelemeye gider
+
 INCELEME = "insan incelemesi gerekli"
 KABUL = "otomatik kabul"
 
@@ -63,6 +84,8 @@ class Sozlesme:
     sablonlar: dict[int, np.ndarray]  # sayfa no -> boş baskının DPI'deki gri görüntüsü
     px_mm: float = DPI / 25.4
     kaynak: str = ""
+    _sablon_dengeli: dict[int, np.ndarray] = field(default_factory=dict, repr=False)
+    _sablon_maske: dict[int, np.ndarray] = field(default_factory=dict, repr=False)
 
     @property
     def boyut(self) -> tuple[int, int]:
@@ -79,6 +102,15 @@ class Sozlesme:
         x0, y0 = self.mm_px(k["x_mm"] + pay_mm, k["y_mm"] + pay_mm)
         x1, y1 = self.mm_px(k["x_mm"] + k["w_mm"] - pay_mm, k["y_mm"] + k["h_mm"] - pay_mm)
         return int(round(x0)), int(round(y0)), int(round(x1)), int(round(y1))
+
+    def sablon_yardimcilari(self, sayfa: int, sablon: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Sayfanın ışık dengeli şablonunu ve genişletilmiş baskı maskesini önbellekle."""
+        if sayfa not in self._sablon_dengeli or self._sablon_dengeli[sayfa].shape != sablon.shape:
+            self._sablon_dengeli[sayfa] = isik_dengele(sablon)
+            bw = (sablon < SABLON_MASKE_ESIK).astype(np.uint8)
+            cekirdek = np.ones((SABLON_MASKE_GENISLEME_PX, SABLON_MASKE_GENISLEME_PX), np.uint8)
+            self._sablon_maske[sayfa] = cv2.dilate(bw, cekirdek) > 0
+        return self._sablon_dengeli[sayfa], self._sablon_maske[sayfa]
 
 
 def sozlesme_yukle(geometri_json: str | Path, bos_pdf: str | Path) -> Sozlesme:
@@ -292,6 +324,141 @@ def kutu_olc(duz: np.ndarray, sablon: np.ndarray, k: dict, s: Sozlesme) -> KutuO
     return KutuOlcumu(round(oran, 4), iz, (dx, dy), round(float(eslesme), 3))
 
 
+def _kutu_ici_tek_iz_degil(
+    duz: np.ndarray,
+    sablon: np.ndarray,
+    sab_dengeli: np.ndarray,
+    sab_maske: np.ndarray,
+    satir: dict,
+    kutu: dict,
+    kayma_px: tuple[int, int],
+    s: Sozlesme,
+) -> bool:
+    """Seçili kutuda birden çok ayrık parça olup kutu içine sığıyorsa (ör. 'evet') True döndür."""
+    H, W = duz.shape
+    dx, dy = kayma_px
+    x0, y0, x1, y1 = s.kutu_px(kutu, pay_mm=KUTU_IC_PAY_MM)
+    if y0 + dy < 0 or y1 + dy > H or x0 + dx < 0 or x1 + dx > W or y1 <= y0 or x1 <= x0:
+        return False
+    tarama = duz[y0 + dy:y1 + dy, x0 + dx:x1 + dx].astype(np.int16)
+    fark_ic = np.clip(sablon[y0:y1, x0:x1].astype(np.int16) - tarama, 0, 255).astype(np.uint8)
+    bw_ic = (fark_ic > FARK_ESIK).astype(np.uint8)
+    k_elips = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (KOMPAKT_KAPANIS_PX, KOMPAKT_KAPANIS_PX))
+    bw_ic_c = cv2.morphologyEx(bw_ic, cv2.MORPH_CLOSE, k_elips)
+    mm2_per_px = 1.0 / (s.px_mm ** 2)
+    n_ic, _, st_ic, _ = cv2.connectedComponentsWithStats(bw_ic_c, connectivity=8)
+    ic_n_close = sum(1 for i in range(1, n_ic) if st_ic[i, cv2.CC_STAT_AREA] * mm2_per_px >= KOMPAKT_IC_EN_AZ_MM2)
+    if ic_n_close <= 1:
+        return False
+
+    # Kutu çerçevesinin dışındaki gerçek kayık çarpı kollarının yanlışlıkla takılmaması için
+    # baskı maskeli kutu çevresindeki bileşen genişliğini ölç.
+    y0_mm = max(satir["satir_y0_mm"] + 1.0, kutu["y_mm"] - KOMPAKT_CEVRE_DIKEY_MM)
+    y1_mm = min(satir["satir_y0_mm"] + satir["satir_h_mm"] - 1.0, kutu["y_mm"] + kutu["h_mm"] + KOMPAKT_CEVRE_DIKEY_MM)
+    cx0, cy0 = s.mm_px(kutu["x_mm"] - KOMPAKT_CEVRE_YATAY_MM, y0_mm)
+    cx1, cy1 = s.mm_px(kutu["x_mm"] + kutu["w_mm"] + KOMPAKT_CEVRE_YATAY_MM, y1_mm)
+    ix0, iy0 = max(0, int(round(cx0))), max(0, int(round(cy0)))
+    ix1, iy1 = min(W, int(round(cx1))), min(H, int(round(cy1)))
+    tx0, tx1 = max(0, ix0 + dx), min(W, ix1 + dx)
+    ty0, ty1 = max(0, iy0 + dy), min(H, iy1 + dy)
+    sx0, sx1 = tx0 - dx, tx1 - dx
+    sy0, sy1 = ty0 - dy, ty1 - dy
+    if tx1 <= tx0 or ty1 <= ty0:
+        return False
+
+    roi_tar = duz[ty0:ty1, tx0:tx1].astype(np.int16)
+    roi_sab = sab_dengeli[sy0:sy1, sx0:sx1].astype(np.int16)
+    fark_cev = np.clip(roi_sab - roi_tar, 0, 255).astype(np.uint8)
+    fark_cev[sab_maske[sy0:sy1, sx0:sx1]] = 0
+    bw_cev = (fark_cev > FARK_ESIK).astype(np.uint8)
+    nc, _, stc, _ = cv2.connectedComponentsWithStats(bw_cev, connectivity=8)
+    gecen = [i for i in range(1, nc) if stc[i, cv2.CC_STAT_AREA] * mm2_per_px >= KOMPAKT_CEVRE_EN_AZ_MM2]
+    if not gecen:
+        bbox_w_mm = 0.0
+    else:
+        bxs0 = min(int(stc[i, cv2.CC_STAT_LEFT]) for i in gecen)
+        bxs1 = max(int(stc[i, cv2.CC_STAT_LEFT] + stc[i, cv2.CC_STAT_WIDTH]) for i in gecen)
+        bbox_w_mm = (bxs1 - bxs0) / s.px_mm
+    return bbox_w_mm <= KOMPAKT_KUTU_ICI_GENISLIK_MM
+
+
+def _koridor_alani_mm2(
+    duz: np.ndarray,
+    sab_dengeli: np.ndarray,
+    sab_maske: np.ndarray,
+    satir: dict,
+    olcumler: list[KutuOlcumu],
+    secili_idx: int | None,
+    s: Sozlesme,
+) -> float:
+    """Kutular arasındaki satır koridorunda şablon baskısı dışındaki mürekkep alanını (mm²) ölç."""
+    kutular = satir.get("kutular", [])
+    if not kutular:
+        return 0.0
+    H, W = duz.shape
+    dx_med = int(round(float(np.median([o.kayma_px[0] for o in olcumler]))))
+    dy_med = int(round(float(np.median([o.kayma_px[1] for o in olcumler]))))
+
+    if len(kutular) >= 2:
+        bosluklar = [kutular[i + 1]["x_mm"] - (kutular[i]["x_mm"] + kutular[i]["w_mm"]) for i in range(len(kutular) - 1)]
+        yatay_pay = max(2.0, min(bosluklar) / 2.0)
+    else:
+        yatay_pay = 6.5
+    x0_mm = min(k["x_mm"] for k in kutular) - yatay_pay
+    x1_mm = max(k["x_mm"] + k["w_mm"] for k in kutular) + yatay_pay
+    xb0_f, ry0_f = s.mm_px(x0_mm, satir["satir_y0_mm"] + KORIDOR_DIKEY_PAY_MM)
+    xb1_f, ry1_f = s.mm_px(x1_mm, satir["satir_y0_mm"] + satir["satir_h_mm"] - KORIDOR_DIKEY_PAY_MM)
+    bx0, by0 = max(0, int(round(xb0_f))), max(0, int(round(ry0_f)))
+    bx1, by1 = min(W, int(round(xb1_f))), min(H, int(round(ry1_f)))
+
+    t_bx0, t_bx1 = max(0, bx0 + dx_med), min(W, bx1 + dx_med)
+    t_by0, t_by1 = max(0, by0 + dy_med), min(H, by1 + dy_med)
+    s_bx0, s_bx1 = t_bx0 - dx_med, t_bx1 - dx_med
+    s_by0, s_by1 = t_by0 - dy_med, t_by1 - dy_med
+    if t_bx1 <= t_bx0 or t_by1 <= t_by0:
+        return 0.0
+
+    bant_tar = duz[t_by0:t_by1, t_bx0:t_bx1].astype(np.int16)
+    bant_sab = sab_dengeli[s_by0:s_by1, s_bx0:s_bx1].astype(np.int16)
+    bant = np.clip(bant_sab - bant_tar, 0, 255).astype(np.uint8)
+    bant[sab_maske[s_by0:s_by1, s_bx0:s_bx1]] = 0
+    kenar_px = int(round(KORIDOR_KENAR_PAY_MM * s.px_mm))
+    bant[:, :kenar_px] = 0
+    bant[:, max(0, bant.shape[1] - kenar_px):] = 0
+
+    bh, bw_im = bant.shape
+    for j, (kk, olc_j) in enumerate(zip(kutular, olcumler)):
+        dx_j, dy_j = olc_j.kayma_px
+        if j == secili_idx:
+            kx0, ky0, kx1, ky1 = s.kutu_px(kk, pay_mm=-KORIDOR_SECILI_PAY_MM)
+            bant[max(0, ky0 + dy_j - t_by0):min(bh, ky1 + dy_j - t_by0),
+                 max(0, kx0 + dx_j - t_bx0):min(bw_im, kx1 + dx_j - t_bx0)] = 0
+        else:
+            # Seçili olmayan kutunun yerel çerçeve kaymasını maskele; kutu iç boşluğu koridor dışı kalır.
+            kx0, ky0, kx1, ky1 = s.kutu_px(kk, pay_mm=-KORIDOR_CERCEVE_DIS_MM)
+            ix0_j, iy0_j, ix1_j, iy1_j = s.kutu_px(kk, pay_mm=KUTU_IC_PAY_MM)
+            cer_mask = np.zeros((bh, bw_im), dtype=bool)
+            rya, ryb = max(0, ky0 + dy_j - t_by0), min(bh, ky1 + dy_j - t_by0)
+            rxa, rxb = max(0, kx0 + dx_j - t_bx0), min(bw_im, kx1 + dx_j - t_bx0)
+            if ryb > rya and rxb > rxa:
+                cer_mask[rya:ryb, rxa:rxb] = True
+            iya, iyb = max(0, iy0_j + dy_j - t_by0), min(bh, iy1_j + dy_j - t_by0)
+            ixa, ixb = max(0, ix0_j + dx_j - t_bx0), min(bw_im, ix1_j + dx_j - t_bx0)
+            if iyb > iya and ixb > ixa:
+                cer_mask[iya:iyb, ixa:ixb] = False
+            bant[cer_mask] = 0
+
+    bw = (bant >= FARK_ESIK).astype(np.uint8)
+    mm2_per_px = 1.0 / (s.px_mm ** 2)
+    nb, _, stb, _ = cv2.connectedComponentsWithStats(bw, connectivity=8)
+    toplam = 0.0
+    for cid in range(1, nb):
+        alan_mm2 = float(stb[cid, cv2.CC_STAT_AREA]) * mm2_per_px
+        if alan_mm2 >= KORIDOR_BILESEN_EN_AZ_MM2:
+            toplam += alan_mm2
+    return round(toplam, 3)
+
+
 def kayit(kod, durum, deger, karar, gerekce=None, **ek) -> dict:
     k = {"alan_kodu": kod, "durum": durum, "deger": deger, "inceleme_karari": karar}
     if gerekce:
@@ -301,7 +468,7 @@ def kayit(kod, durum, deger, karar, gerekce=None, **ek) -> dict:
 
 
 def olcek_satiri_oku(duz: np.ndarray, sablon: np.ndarray, satir: dict, s: Sozlesme) -> dict:
-    """Tek seçimli ölçek satırı: tek işaret otomatik kabul; belirsiz, iz, çoklu incelemeye."""
+    """Tek seçimli ölçek satırı: tek işaret otomatik kabul; belirsiz, iz, çoklu, yazı ve koridor taşması incelemeye."""
     olcumler = [kutu_olc(duz, sablon, k, s) for k in satir["kutular"]]
     ek = {"doluluk": [o.oran for o in olcumler],
           "iz": [k["secenek"] for k, o in zip(satir["kutular"], olcumler) if o.iz and o.oran < ISARET_ESIK],
@@ -320,6 +487,15 @@ def olcek_satiri_oku(duz: np.ndarray, sablon: np.ndarray, satir: dict, s: Sozles
         return kayit(kod, "belirsiz", None, INCELEME, "kutuda_iz", **ek)
     if len(isaretli) > 1:
         return kayit(kod, "çoklu", ";".join(map(str, isaretli)), INCELEME, "coklu_isaret", **ek)
+    sab_dengeli, sab_maske = s.sablon_yardimcilari(satir["sayfa"], sablon)
+    secili_idx = next((i for i, o in enumerate(olcumler) if o.oran >= ISARET_ESIK), None)
+    ek["koridor_mm2"] = _koridor_alani_mm2(duz, sab_dengeli, sab_maske, satir, olcumler, secili_idx, s)
+    if secili_idx is not None and _kutu_ici_tek_iz_degil(
+        duz, sablon, sab_dengeli, sab_maske, satir, satir["kutular"][secili_idx], olcumler[secili_idx].kayma_px, s
+    ):
+        return kayit(kod, "belirsiz", None, INCELEME, "tek_iz_degil", **ek)
+    if ek["koridor_mm2"] >= KORIDOR_ALAN_ESIK_MM2:
+        return kayit(kod, "belirsiz", None, INCELEME, "koridor_tasma", **ek)
     if len(isaretli) == 1:
         return kayit(kod, "tek seçim", str(isaretli[0]), KABUL, **ek)
     return kayit(kod, "boş", None, KABUL, **ek)

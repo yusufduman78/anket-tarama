@@ -84,11 +84,67 @@ def _nokta(sayfa: pymupdf.Page, k: dict, cap_mm: float, renk: float, dx_mm: floa
     sayfa.draw_circle(pymupdf.Point(cx * MM, cy * MM), cap_mm / 2 * MM, color=None, fill=(renk,) * 3, width=0)
 
 
-def _carpi(sayfa: pymupdf.Page, k: dict) -> None:
-    cx, cy, h = k["x_mm"] + k["w_mm"] / 2, k["y_mm"] + k["h_mm"] / 2, k["w_mm"] * 0.36
+def _carpi(sayfa: pymupdf.Page, k: dict, yari_oran: float = 0.36) -> None:
+    cx, cy, h = k["x_mm"] + k["w_mm"] / 2, k["y_mm"] + k["h_mm"] / 2, k["w_mm"] * yari_oran
     renk, w = (0.08, 0.24, 0.56), 0.65 * MM
     sayfa.draw_line(pymupdf.Point((cx - h) * MM, (cy - h) * MM), pymupdf.Point((cx + h) * MM, (cy + h) * MM), color=renk, width=w)
     sayfa.draw_line(pymupdf.Point((cx + h) * MM, (cy - h) * MM), pymupdf.Point((cx - h) * MM, (cy + h) * MM), color=renk, width=w)
+
+
+def _kutu_yazisi(sayfa: pymupdf.Page, k: dict, satir1: str, satir2: str) -> None:
+    renk = (0.08, 0.24, 0.56)
+    sayfa.insert_text(pymupdf.Point((k["x_mm"] + 1.1) * MM, (k["y_mm"] + 2.15) * MM),
+                      satir1, fontname="helv", fontsize=4.5, color=renk)
+    sayfa.insert_text(pymupdf.Point((k["x_mm"] + 1.4) * MM, (k["y_mm"] + 4.05) * MM),
+                      satir2, fontname="helv", fontsize=4.5, color=renk)
+
+
+def _cizgi_tasma(sayfa: pymupdf.Page, k: dict, dx_mm: float) -> None:
+    cx, cy = k["x_mm"] + k["w_mm"] / 2, k["y_mm"] + k["h_mm"] / 2
+    renk, w = (0.08, 0.24, 0.56), 0.65 * MM
+    sayfa.draw_line(pymupdf.Point((cx - 1.2) * MM, (cy - 1.2) * MM), pymupdf.Point(cx * MM, (cy + 1.2) * MM), color=renk, width=w)
+    sayfa.draw_line(pymupdf.Point(cx * MM, (cy + 1.2) * MM), pymupdf.Point((cx + dx_mm) * MM, (cy - 0.8) * MM), color=renk, width=w)
+
+
+def emniyet_formu(bos_pdf: Path, s: o.Sozlesme) -> tuple[list[np.ndarray], dict]:
+    """Kutu içi yazı, koridora taşan/koridorda çizilen işaret ve büyük normal çarpı senaryoları üret."""
+    satirlar = {r["alan_kodu"]: r for r in s.geometri["olcek_satirlari"]}
+    beklenen = {}
+    with pymupdf.open(bos_pdf) as doc:
+        def sayfa(kod):
+            return doc[satirlar[kod]["sayfa"] - 1]
+
+        def kutu(kod, n):
+            return satirlar[kod]["kutular"][n - 1]
+
+        # Kutu içi kısa kelime ("evet"): doluluk eşiğini geçer ama birden çok parça var
+        _kutu_yazisi(sayfa("OLCEK_02"), kutu("OLCEK_02", 3), "ev", "et")
+        beklenen["OLCEK_02"] = ("tek_iz_degil", None)
+        _kutu_yazisi(sayfa("OLCEK_20"), kutu("OLCEK_20", 4), "ev", "et")
+        beklenen["OLCEK_20"] = ("tek_iz_degil", None)
+
+        # İşaret kutusundan kutular arası koridora taşan tik
+        _cizgi_tasma(sayfa("OLCEK_04"), kutu("OLCEK_04", 2), dx_mm=8.0)
+        beklenen["OLCEK_04"] = ("koridor_tasma", None)
+
+        # Kutular boş ama iki kutu arasına çizilmiş çarpı
+        k4, k5 = kutu("OLCEK_06", 4), kutu("OLCEK_06", 5)
+        ara_45 = {"x_mm": (k4["x_mm"] + k4["w_mm"] + k5["x_mm"] - k4["w_mm"]) / 2,
+                  "y_mm": k4["y_mm"], "w_mm": k4["w_mm"], "h_mm": k4["h_mm"]}
+        _carpi(sayfa("OLCEK_06"), ara_45)
+        beklenen["OLCEK_06"] = ("koridor_tasma", None)
+
+        k2, k3 = kutu("OLCEK_21", 2), kutu("OLCEK_21", 3)
+        ara_23 = {"x_mm": (k2["x_mm"] + k2["w_mm"] + k3["x_mm"] - k2["w_mm"]) / 2,
+                  "y_mm": k2["y_mm"], "w_mm": k2["h_mm"], "h_mm": k2["h_mm"]}
+        _carpi(sayfa("OLCEK_21"), ara_23)
+        beklenen["OLCEK_21"] = ("koridor_tasma", None)
+
+        # Çerçeveden hafifçe (~1,2 mm) taşan büyük ama normal X -> otomatik kabul kalmalı
+        _carpi(sayfa("OLCEK_08"), kutu("OLCEK_08", 2), yari_oran=0.74)
+        beklenen["OLCEK_08"] = (None, "tek seçim 2")
+        goruntuler = _sayfa_goruntuleri(doc)
+    return goruntuler, beklenen
 
 
 def iz_formu(bos_pdf: Path, s: o.Sozlesme) -> tuple[list[np.ndarray], dict]:
@@ -231,27 +287,28 @@ def calistir(klasor: Path) -> list[dict]:
     c = o.oku([kivrik], s)
     kontrol(b, "köşeleri dikdörtgen olmayan sayfa: okunmadı", c.get("inceleme_gerekcesi") == "kose_tutarsiz", str(c.get("notlar")))
 
-    # 4. İz denetimi: koyu nokta incelemeye, açık leke boş kalır
-    iz_sayfalar, iz_beklenen = iz_formu(aday / "aday-form-bos.pdf", s)
-    for kosul, goruntuler in {"düz": iz_sayfalar, "300 dpi": tarama_taklidi(iz_sayfalar, "300 dpi"),
-                              "200 dpi": tarama_taklidi(iz_sayfalar, "200 dpi")}.items():
-        b = bolum(f"iz denetimi: {kosul}")
-        c = o.oku(goruntuler, s, "doğrulanmış")
-        alanlar = {a["alan_kodu"]: a for a in c.get("alanlar", [])}
-        for kod, (gerekce, deger) in iz_beklenen.items():
-            a = alanlar.get(kod, {})
-            if gerekce == "inceleme":
-                kontrol(b, f"{kod}: incelemeye gitti", a.get("inceleme_karari") == o.INCELEME,
-                        f"{a.get('inceleme_gerekcesi')} {a.get('doluluk')}")
-            elif gerekce:
-                kontrol(b, f"{kod}: incelemeye gitti ({gerekce})", a.get("inceleme_gerekcesi") == gerekce,
-                        f"{a.get('inceleme_gerekcesi')} {a.get('doluluk')}")
-            else:
-                kontrol(b, f"{kod}: {deger} otomatik kabul", a.get("inceleme_karari") == o.KABUL and _deger_metni(a) == deger,
-                        f"{_deger_metni(a) if a else '-'} {a.get('inceleme_gerekcesi')} {a.get('doluluk')}")
-        oteki = [a for kod, a in alanlar.items() if kod not in iz_beklenen
-                 and not (a["inceleme_karari"] == o.KABUL and a["durum"] == "boş")]
-        kontrol(b, "öteki boş satırlar boş otomatik kabul", not oteki, ", ".join(a["alan_kodu"] for a in oteki))
+    # 4. İz denetimi ve emniyet denetimleri (kutu içi yazı, koridor taşması)
+    for ad_on, uretici in (("iz denetimi", iz_formu), ("emniyet denetimleri", emniyet_formu)):
+        sen_sayfalar, sen_beklenen = uretici(aday / "aday-form-bos.pdf", s)
+        for kosul, goruntuler in {"düz": sen_sayfalar, "300 dpi": tarama_taklidi(sen_sayfalar, "300 dpi"),
+                                  "200 dpi": tarama_taklidi(sen_sayfalar, "200 dpi")}.items():
+            b = bolum(f"{ad_on}: {kosul}")
+            c = o.oku(goruntuler, s, "doğrulanmış")
+            alanlar = {a["alan_kodu"]: a for a in c.get("alanlar", [])}
+            for kod, (gerekce, deger) in sen_beklenen.items():
+                a = alanlar.get(kod, {})
+                if gerekce == "inceleme":
+                    kontrol(b, f"{kod}: incelemeye gitti", a.get("inceleme_karari") == o.INCELEME,
+                            f"{a.get('inceleme_gerekcesi')} {a.get('doluluk')}")
+                elif gerekce:
+                    kontrol(b, f"{kod}: incelemeye gitti ({gerekce})", a.get("inceleme_gerekcesi") == gerekce,
+                            f"{a.get('inceleme_gerekcesi')} {a.get('doluluk')} kor={a.get('koridor_mm2')}")
+                else:
+                    kontrol(b, f"{kod}: {deger} otomatik kabul", a.get("inceleme_karari") == o.KABUL and _deger_metni(a) == deger,
+                            f"{_deger_metni(a) if a else '-'} {a.get('inceleme_gerekcesi')} {a.get('doluluk')} kor={a.get('koridor_mm2')}")
+            oteki = [a for kod, a in alanlar.items() if kod not in sen_beklenen
+                     and not (a["inceleme_karari"] == o.KABUL and a["durum"] == "boş")]
+            kontrol(b, "öteki boş satırlar boş otomatik kabul", not oteki, ", ".join(a["alan_kodu"] for a in oteki))
     return bolumler
 
 
