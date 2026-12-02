@@ -1,0 +1,65 @@
+name: Testler (Windows ve macOS)
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Python 3.12 (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - windows-latest
+          - macos-latest
+
+    steps:
+      - name: Depoyu indir
+        uses: actions/checkout@v4
+
+      - name: Python kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: requirements.txt
+
+      - name: Bagimliliklari yukle
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Birim testleri (unittest)
+        run: python -m unittest discover -s tests -v
+
+      - name: Olcek okuyucu kontrolu (PDF senaryolari)
+        run: >
+          python -c "from pathlib import Path; import subprocess, sys;
+          kaynak = Path('prototip/olcek/olc.py').read_text(encoding='utf-8');
+          ek = ['--ocrsuz'] if '--ocrsuz' in kaynak else [];
+          sys.exit(subprocess.call([sys.executable, '-m', 'prototip.olcek.olc', 'docs/arastirma/pilot-ornekleri', '--fotografsiz', *ek]))"
+
+      - name: El yazisi okuyucu kontrolu
+        run: python -m prototip.elyazisi.olc docs/arastirma/pilot-ornekleri
+
+      - name: Birlesik akis ve kirpim kontrolu
+        run: >
+          python -c "from pathlib import Path; import shutil, subprocess, sys, tempfile;
+          kok = Path(tempfile.mkdtemp());
+          kod = subprocess.call([sys.executable, '-m', 'prototip.birlesik.calistir', 'docs/arastirma/pilot-ornekleri', '--cikti', str(kok / 'cikti'), '--kirpim-klasoru', str(kok / 'kirpimlar')]);
+          shutil.rmtree(kok, ignore_errors=True);
+          sys.exit(kod)"
