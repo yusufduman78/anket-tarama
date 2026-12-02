@@ -63,6 +63,20 @@ class SozlesmeOkuyucuTesti(unittest.TestCase):
         self.assertEqual((alanlar["OLCEK_05"]["durum"], alanlar["OLCEK_05"]["inceleme_karari"]), ("boş", o.KABUL))
         self.assertEqual((alanlar["OLCEK_06"]["deger"], alanlar["OLCEK_06"]["inceleme_karari"]), ("2", o.KABUL))
 
+    def test_kutu_ici_yazi_ve_koridor_tasmasi_incelemeye_gider_buyuk_carpi_kabul_edilir(self):
+        sayfalar, _ = olc.emniyet_formu(ADAY / "aday-form-bos.pdf", self.s)
+        c = o.oku(olc.tarama_taklidi(sayfalar, "300 dpi"), self.s, "doğrulanmış")
+        alanlar = {a["alan_kodu"]: a for a in c["alanlar"]}
+        for kod in ("OLCEK_02", "OLCEK_20"):
+            self.assertEqual(alanlar[kod]["inceleme_gerekcesi"], "tek_iz_degil", kod)
+            self.assertEqual(alanlar[kod]["inceleme_karari"], o.INCELEME, kod)
+        for kod in ("OLCEK_04", "OLCEK_06", "OLCEK_21"):
+            self.assertEqual(alanlar[kod]["inceleme_gerekcesi"], "koridor_tasma", kod)
+            self.assertEqual(alanlar[kod]["inceleme_karari"], o.INCELEME, kod)
+        self.assertEqual((alanlar["OLCEK_08"]["durum"], alanlar["OLCEK_08"]["deger"], alanlar["OLCEK_08"]["inceleme_karari"]),
+                         ("tek seçim", "2", o.KABUL))
+        self.assertEqual((alanlar["OLCEK_01"]["durum"], alanlar["OLCEK_01"]["inceleme_karari"]), ("boş", o.KABUL))
+
     def test_gruplanmamis_cok_sayfali_girdi_birlestirilmez(self):
         c = o.oku(olc.tarama_taklidi(self.sentetik, "300 dpi"), self.s)
         self.assertEqual(c["inceleme_gerekcesi"], "belirsiz_eslesme")
