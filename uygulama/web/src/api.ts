@@ -165,3 +165,160 @@ export function oturumSil(oturumId: string): Promise<{ silindi: string }> {
     { method: "DELETE" },
   );
 }
+
+// --- Okuma Önizleme ve Şablon Stüdyosu (#76) ---
+
+/** Sayfa genişliğinin ve yüksekliğinin oranı (0–1). */
+export interface Konum {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export type AlanSinifi = "kabul" | "inceleme" | "hata";
+
+export interface OnizlemeKutusu {
+  secenek: string;
+  etiket: string;
+  konum: Konum;
+  doluluk: number | null;
+  durum: "isaretli" | "belirsiz" | "iz" | "bos" | null;
+  secili: boolean;
+}
+
+export interface OnizlemeAlani {
+  alan_kodu: string;
+  soru_turu: string;
+  soru_metni: string;
+  sinif: AlanSinifi;
+  durum: string | null;
+  deger: string | null;
+  inceleme_karari: string | null;
+  inceleme_gerekcesi: string | null;
+  operator_karari: boolean;
+  konum: Konum | null;
+  kutular: OnizlemeKutusu[];
+  koridor_mm2: number | null;
+  ham_deger: string | null;
+  norm_deger: string | null;
+}
+
+export interface OnizlemeSayfasi {
+  sira: number;
+  sayfa_no: number | null;
+  hizalandi: boolean;
+  ters_cevrildi: boolean;
+  gerekce: string | null;
+  goruntu_url: string;
+  genislik: number;
+  yukseklik: number;
+  alanlar: OnizlemeAlani[];
+}
+
+export interface OnizlemeVerisi {
+  form_okundu: boolean;
+  inceleme_gerekcesi: string | null;
+  eksik_sayfalar: number[];
+  gosterilemeyen_alanlar: string[];
+  ozet: Record<AlanSinifi, number>;
+  esikler: { isaret: number; belirsiz: number; koridor_mm2: number };
+  sayfalar: OnizlemeSayfasi[];
+}
+
+export function onizlemeGetir(oturumId: string, signal?: AbortSignal): Promise<OnizlemeVerisi> {
+  return jsonIstek<OnizlemeVerisi>(`/api/oturumlar/${encodeURIComponent(oturumId)}/onizleme`, { signal });
+}
+
+export interface Soru {
+  alan_kodu: string;
+  soru_turu?: string;
+  metin?: string;
+  etiket?: string;
+  secenekler?: string[];
+  hane_sayisi?: number;
+  hane_etiketleri?: string[];
+}
+
+export interface FormTanimi {
+  sablon_surumu: string;
+  sablon_kodu: number;
+  baslik: string;
+  yonerge: string;
+  ust_alanlar: Soru[];
+  olcek_basligi: string;
+  olcek_secenekleri: string[];
+  olcek_sorulari: Soru[];
+  acik_uclu_gizlilik_notu: string;
+  acik_uclu_sorular: Soru[];
+  ek_sorular_basligi: string;
+  ek_sorular: Soru[];
+}
+
+export interface SoruTuru {
+  tur: string;
+  ad: string;
+  grup: string;
+  otomatik_okunur: boolean;
+}
+
+export interface KayitliSablon {
+  sablon_surumu: string;
+  sablon_kodu: number;
+  toplam_sayfa: number;
+  yerlesik: boolean;
+}
+
+export interface StudyoBaslangici {
+  soru_turleri: SoruTuru[];
+  yerlesik_tanimlar: Partial<FormTanimi>[];
+  kayitli_sablonlar: KayitliSablon[];
+  bos_sablon_kodu: number;
+}
+
+export interface Sorun {
+  yol: string;
+  alan_kodu: string | null;
+  mesaj: string;
+}
+
+export interface StudyoOnizlemesi {
+  uretildi: boolean;
+  kaydedilebilir: boolean;
+  sorunlar: Sorun[];
+  toplam_sayfa: number;
+  sayfalar: {
+    sayfa_no: number;
+    goruntu_url: string;
+    genislik: number;
+    yukseklik: number;
+    alanlar: { alan_kodu: string; soru_turu: string; konum: Konum }[];
+  }[];
+}
+
+export function studyoGetir(): Promise<StudyoBaslangici> {
+  return jsonIstek<StudyoBaslangici>("/api/studyo");
+}
+
+const jsonPost = (govde: unknown, signal?: AbortSignal): RequestInit => ({
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(govde),
+  signal,
+});
+
+export function studyoOnizle(tanim: FormTanimi, signal?: AbortSignal): Promise<StudyoOnizlemesi> {
+  return jsonIstek<StudyoOnizlemesi>("/api/studyo/onizle", jsonPost(tanim, signal));
+}
+
+/** Kaydedilemeyen formda hata fırlatmaz, sorun listesini döndürür. */
+export async function studyoKaydet(tanim: FormTanimi): Promise<{ kayit?: KayitliSablon; sorunlar: Sorun[] }> {
+  const yanit = await fetch("/api/studyo/kaydet", jsonPost(tanim));
+  if (yanit.status === 422) return { sorunlar: ((await yanit.json()) as { sorunlar: Sorun[] }).sorunlar };
+  if (!yanit.ok) throw new Error(`HTTP ${yanit.status}`);
+  return { kayit: (await yanit.json()) as KayitliSablon, sorunlar: [] };
+}
+
+export function sablonDosyaUrl(surum: string, dosya: "sablon.pdf" | "geometri.json" | "tanim.json"): string {
+  return `/api/studyo/sablonlar/${encodeURIComponent(surum)}/${dosya}`;
+}

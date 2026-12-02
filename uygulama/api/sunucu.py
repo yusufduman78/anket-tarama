@@ -11,13 +11,15 @@ import sys
 from urllib.parse import quote
 
 from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 import uvicorn
 
-from .oturum import DEPO_KOKU, OturumYoneticisi
+from .gorsel import gorsel_yonlendirici
+from .oturum import DEPO_KOKU, PDF_KILIDI, OturumYoneticisi
 
 YEREL_HOSTLAR = {"127.0.0.1", "localhost", "::1"}
 VARSAYILAN_WEB_DIST = DEPO_KOKU / "uygulama" / "web" / "dist"
@@ -28,7 +30,7 @@ EKLENTI_SOZLESMESI = [
         "baslik": "Şablon Stüdyosu",
         "issue": 76,
         "sorumlu": "BaranMata",
-        "durum": "hazirlaniyor",
+        "durum": "hazir",
         "aciklama": "aday-v1 ve 7 soru türü ile canlı PDF + geometri.json oluşturma alanı.",
     },
     {
@@ -36,7 +38,7 @@ EKLENTI_SOZLESMESI = [
         "baslik": "Okuma Önizleme",
         "issue": 76,
         "sorumlu": "BaranMata",
-        "durum": "hazirlaniyor",
+        "durum": "hazir",
         "aciklama": "Hizalanmış form görüntüsü üzerinde renkli kutu ve ölçüm inceleme katmanı.",
     },
 ]
@@ -115,16 +117,21 @@ def uygulama_olustur(
         pdf_bayt = await pdf.read()
         geom_bayt = await geometri.read() if geometri is not None else None
         sablon_bayt = await sablon_pdf.read() if sablon_pdf is not None else None
+
+        def oku():
+            with PDF_KILIDI:
+                return yonetici.oturum_olustur_ve_oku(
+                    pdf_adi=pdf.filename or "tarama.pdf",
+                    pdf_bayt=pdf_bayt,
+                    form_id=form_id,
+                    sayfa_gruplamasi=sayfa_gruplamasi,
+                    yerlesik_sablon=yerlesik_sablon,
+                    geometri_bayt=geom_bayt,
+                    sablon_pdf_bayt=sablon_bayt,
+                )
+
         try:
-            return yonetici.oturum_olustur_ve_oku(
-                pdf_adi=pdf.filename or "tarama.pdf",
-                pdf_bayt=pdf_bayt,
-                form_id=form_id,
-                sayfa_gruplamasi=sayfa_gruplamasi,
-                yerlesik_sablon=yerlesik_sablon,
-                geometri_bayt=geom_bayt,
-                sablon_pdf_bayt=sablon_bayt,
-            )
+            return await run_in_threadpool(oku)
         except (ValueError, UnicodeDecodeError, KeyError, TypeError, RuntimeError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except FileNotFoundError as exc:
@@ -214,6 +221,8 @@ def uygulama_olustur(
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except FileNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    app.include_router(gorsel_yonlendirici(yonetici))
 
     assets_dizini = dist_dizini / "assets"
     if assets_dizini.is_dir():

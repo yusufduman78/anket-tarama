@@ -65,6 +65,11 @@ class StudyoTesti(unittest.TestCase):
             "sablon_surumu", "sablon_kodu", "olcek_sorulari/0/metin", "olcek_sorulari/1/alan_kodu", "ek_sorular/1",
             "ek_sorular/2/secenekler/1", "ek_sorular/3/soru_turu", "ek_sorular/4/alan_kodu"})
 
+    def test_bos_secenek_bir_kez_bildirilir(self):
+        tanim = self.yeni(self.turler)
+        tanim["ek_sorular"][2]["secenekler"][1] = ""
+        self.assertEqual([s["yol"] for s in st.tanimi_denetle(tanim)], ["ek_sorular/2/secenekler/1"])
+
     def test_basilmayan_tasan_ve_binen_yazilar_bulunur(self):
         tanim = self.yeni(self.aday)
         tanim["olcek_secenekleri"][0] = "Tamamen ve kesinlikle her koşulda katılıyorum"

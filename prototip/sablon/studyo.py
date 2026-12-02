@@ -223,14 +223,14 @@ def _soru_sorunlari(soru: dict, sabit_tur: str | None, anahtar: str, yol: str, a
     if dogrulayici is None:
         sorunlar.append(_sorun(f"{yol}/soru_turu", f"Bilinmeyen soru türü: {tur!r}", alan))
         return sorunlar
-    if metin_var:
+    for liste in ("secenekler", "hane_etiketleri"):
+        if isinstance(soru.get(liste), list):
+            sorunlar += _secenek_sorunlari(soru[liste], f"{yol}/{liste}", alan)
+    if not sorunlar:  # metin ya da seçenek hatası varken üretici aynı hatayı ikinci kez söyler
         try:
             dogrulayici(soru)
         except (TypeError, ValueError) as exc:
             sorunlar.append(_sorun(yol, str(exc), alan))
-    for liste in ("secenekler", "hane_etiketleri"):
-        if isinstance(soru.get(liste), list):
-            sorunlar += _secenek_sorunlari(soru[liste], f"{yol}/{liste}", alan)
     return sorunlar
 
 
