@@ -507,12 +507,19 @@ TUR_OKUYUCULARI = {"olcek": olcek_satiri_oku}
 
 # --------------------------------------------------------------------------- form
 
-def oku(girdi, s: Sozlesme, sayfa_gruplamasi: str | None = None) -> dict:
+def oku(
+    girdi,
+    s: Sozlesme,
+    sayfa_gruplamasi: str | None = None,
+    hizali_sayfalari_ekle: bool = False,
+) -> dict:
     """Bir nüshanın sayfalarını oku.
 
     girdi: PDF yolu, görüntü yolu, gri görüntü ya da bunların listesi.
     sayfa_gruplamasi: Birden çok sayfanın aynı nüshaya ait olduğu dışarıdan doğrulanmışsa
     "doğrulanmış"; verilmezse çok sayfalı girdi birleştirilmez ve incelemeye gider.
+    hizali_sayfalari_ekle: True ise hizalanmış sayfa görüntülerini ({sayfa_no: np.ndarray})
+    `hizali_sayfalar` anahtarıyla sonuca ekler.
     """
     goruntuler = girdi_goruntuleri(girdi)
     g = s.geometri
@@ -538,6 +545,8 @@ def oku(girdi, s: Sozlesme, sayfa_gruplamasi: str | None = None) -> dict:
     sonuc["sayfa_sira_hatasi"] = sayfalar != sorted(sayfalar)
     sonuc["ters_sayfalar"] = [i + 1 for i, h in enumerate(hizalamalar) if h.dondurme_180]
     eldeki = {h.sayfa: h.goruntu for h in hizalamalar}
+    if hizali_sayfalari_ekle:
+        sonuc["hizali_sayfalar"] = eldeki
     sonuc["eksik_sayfalar"] = [p for p in range(1, g["toplam_sayfa"] + 1) if p not in eldeki]
 
     for satir in g["olcek_satirlari"]:

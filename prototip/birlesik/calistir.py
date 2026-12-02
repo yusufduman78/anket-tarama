@@ -17,8 +17,16 @@ import sys
 
 from prototip.elyazisi.motor import MetinMotoru, OllamaMotoru, SadeceKirpmaMotoru, TesseractMotoru
 from prototip.olcek import okuyucu as olcek_okuyucu
+from prototip.sozlesme import okuyucu as sozlesme_okuyucu
 
-from .akisi import disa_aktar, form_oku, inceleme_kuyrugu, katman_a_satirlari, katman_b_satiri
+from .akisi import (
+    disa_aktar,
+    form_oku,
+    inceleme_kuyrugu,
+    katman_a_satirlari,
+    katman_b_satiri,
+    sozlesme_form_oku,
+)
 
 
 def _motor_sec(args: argparse.Namespace) -> MetinMotoru:
@@ -65,6 +73,7 @@ def main(argv=None) -> int:
     ap.add_argument("klasor", nargs="?", default=None, help="pilot örnekleri klasörü (beklenen.json içerir)")
     ap.add_argument("--pdf", default=None, help="tek bir sentetik PDF yolu")
     ap.add_argument("--sablon", default=None, help="şablon PDF (varsayılan: klasördeki temiz.pdf)")
+    ap.add_argument("--geometri", default=None, help="geometri.json sözleşmesi yolu (--pdf ve boş --sablon ile)")
     ap.add_argument("--gruplama", default=None, help="tek PDF için sayfa gruplaması (ör. doğrulanmış)")
     ap.add_argument("--form-id", default="ANK-SENTETIK-0001", help="tek PDF için form kimliği")
     ap.add_argument("--motor", choices=("kirpma", "tesseract", "ollama"), default="kirpma",
@@ -79,10 +88,24 @@ def main(argv=None) -> int:
     if not args.klasor and not args.pdf:
         ap.error("ya bir pilot klasörü ya da --pdf belirtilmelidir")
 
-    motor = _motor_sec(args)
     form_sonuclari: list[dict] = []
+    rapor_motor_adi = args.motor
 
-    if args.klasor:
+    if args.geometri:
+        if not args.pdf or not args.sablon:
+            ap.error("--geometri ile birlikte --pdf ve boş şablon için --sablon belirtilmelidir")
+        sozlesme = sozlesme_okuyucu.sozlesme_yukle(args.geometri, args.sablon)
+        form_sonuclari.append(sozlesme_form_oku(
+            args.pdf,
+            sozlesme,
+            form_id=args.form_id,
+            sayfa_gruplamasi=args.gruplama,
+            kirpim_klasoru=args.kirpim_klasoru,
+        ))
+        rapor_motor_adi = "sozlesme"
+    elif args.klasor:
+        motor = _motor_sec(args)
+        rapor_motor_adi = motor.ad
         with open(os.path.join(args.klasor, "beklenen.json"), encoding="utf-8") as f:
             beklenen = json.load(f)
         sablon_yolu = args.sablon or os.path.join(args.klasor, "temiz.pdf")
@@ -103,6 +126,8 @@ def main(argv=None) -> int:
     else:
         if not args.sablon:
             ap.error("--pdf ile birlikte --sablon belirtilmelidir")
+        motor = _motor_sec(args)
+        rapor_motor_adi = motor.ad
         sablon = olcek_okuyucu.sablon_yukle(args.sablon)
         form_sonuclari.append(form_oku(
             args.pdf,
@@ -118,7 +143,7 @@ def main(argv=None) -> int:
 
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    print(rapor_olustur(form_sonuclari, motor.ad))
+    print(rapor_olustur(form_sonuclari, rapor_motor_adi))
     return 0
 
 

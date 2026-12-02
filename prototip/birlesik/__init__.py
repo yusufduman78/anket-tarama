@@ -9,6 +9,7 @@ from .akisi import (
     inceleme_kuyrugu,
     katman_a_satirlari,
     katman_b_satiri,
+    sozlesme_form_oku,
 )
 from .olcek_kirpici import (
     OlcekSatirKirpimi,
@@ -34,4 +35,5 @@ __all__ = [
     "satir_tasma_kontrolu",
     "sozlesme_alan_haritasi",
     "sozlesme_alan_kirpimlari_uret",
+    "sozlesme_form_oku",
 ]

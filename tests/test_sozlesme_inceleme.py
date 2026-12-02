@@ -14,14 +14,20 @@ import numpy as np
 import pymupdf
 
 from prototip.birlesik import (
+    disa_aktar,
     sozlesme_alan_haritasi,
     sozlesme_alan_kirpimlari_uret,
+    sozlesme_form_oku,
 )
+from prototip.birlesik.calistir import main as birlesik_cli_main
 from prototip.inceleme import IncelemeDeposu, sunucu_olustur
+from prototip.sozlesme import okuyucu as sozlesme_okuyucu
 
 ADAY_KLASOR = Path("docs") / "arastirma" / "pilot-ornekleri" / "aday-form"
+ADAY_BOS_PDF = ADAY_KLASOR / "aday-form-bos.pdf"
 ADAY_GEOMETRI = ADAY_KLASOR / "aday-form-geometri.json"
 ADAY_SENTETIK_PDF = ADAY_KLASOR / "aday-form-sentetik.pdf"
+ADAY_ZOR_PDF = ADAY_KLASOR / "aday-form-zor.pdf"
 
 
 def _katman_a_satir(
@@ -403,6 +409,84 @@ class SozlesmeIncelemeTestleri(unittest.TestCase):
             onay = depo.karar_kaydet("F-200", "Q_COKLU_ONAY", "onayla", operator="op_01", son_deger="3;1")
             self.assertEqual(onay["inceleme_karari"], "incelemede onaylandi")
             self.assertEqual(onay["son_deger"], "1;3")
+
+    def test_aday_v1_uclu_sozlesme_form_oku_disa_aktar_ve_inceleme(self):
+        sozlesme = sozlesme_okuyucu.sozlesme_yukle(ADAY_GEOMETRI, ADAY_BOS_PDF)
+        alan_meta = sozlesme_alan_haritasi(ADAY_GEOMETRI)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            kok = Path(tmp)
+            cikti_dir = kok / "cikti"
+            kirpim_dir = kok / "kirpimlar"
+
+            sonuc = sozlesme_form_oku(
+                ADAY_ZOR_PDF,
+                sozlesme,
+                form_id="ADAY-ZOR-1",
+                sayfa_gruplamasi="doğrulanmış",
+                kirpim_klasoru=kirpim_dir,
+            )
+            self.assertEqual(sonuc["birlesik_form_sayisi"], 1)
+            self.assertEqual(sonuc["motor"], "sozlesme")
+            kodlar = [s["alan_kodu"] for s in sonuc["katman_a"]]
+            self.assertIn("OLCEK_26", kodlar)
+            self.assertEqual(kodlar, list(alan_meta.keys()))
+
+            satirlar = {s["alan_kodu"]: s for s in sonuc["katman_a"]}
+            olcek_02 = satirlar["OLCEK_02"]
+            self.assertEqual(olcek_02["inceleme_karari"], "insan incelemesi gerekli")
+            self.assertEqual(olcek_02["inceleme_gerekcesi"], "coklu_isaret")
+            self.assertTrue(olcek_02["kirpim_referansi"])
+            self.assertTrue(Path(olcek_02["kirpim_referansi"]).is_file())
+
+            yollar = disa_aktar([sonuc], str(cikti_dir))
+            with open(yollar["katman_b_csv"], encoding="utf-8-sig", newline="") as f:
+                okuyucu_csv = csv.DictReader(f)
+                basliklar = okuyucu_csv.fieldnames or []
+                b_satir = next(okuyucu_csv)
+            self.assertIn("OLCEK_26", basliklar)
+            self.assertEqual(b_satir["form_id"], "ADAY-ZOR-1")
+            self.assertEqual(b_satir["OLCEK_02"], "")
+
+            depo = IncelemeDeposu(cikti_dir, geometri_yolu=ADAY_GEOMETRI)
+            kuyruk = depo.kuyruk()
+            kart = next(k for k in kuyruk if k["alan_kodu"] == "OLCEK_02")
+            self.assertEqual(kart["soru_turu"], "olcek")
+            self.assertEqual(kart["soru_metni"], alan_meta["OLCEK_02"]["soru_metni"])
+            self.assertEqual(kart["secenekler"], alan_meta["OLCEK_02"]["secenekler"])
+
+            depo.karar_kaydet("ADAY-ZOR-1", "OLCEK_02", "duzelt", operator="op_01", son_deger="3")
+            with open(yollar["katman_b_csv"], encoding="utf-8-sig", newline="") as f:
+                b_guncel = next(csv.DictReader(f))
+            self.assertEqual(b_guncel["OLCEK_02"], "3")
+
+            cli_cikti = kok / "cli_cikti"
+            cli_kirpim = kok / "cli_kirpim"
+            rc = birlesik_cli_main([
+                "--pdf", str(ADAY_ZOR_PDF),
+                "--sablon", str(ADAY_BOS_PDF),
+                "--geometri", str(ADAY_GEOMETRI),
+                "--gruplama", "doğrulanmış",
+                "--form-id", "ADAY-CLI-1",
+                "--cikti", str(cli_cikti),
+                "--kirpim-klasoru", str(cli_kirpim),
+            ])
+            self.assertEqual(rc, 0)
+            self.assertTrue((cli_cikti / "katman_a.jsonl").is_file())
+            self.assertTrue((cli_cikti / "katman_b.csv").is_file())
+
+    def test_aday_v1_gruplamasiz_form_birlestirilmez(self):
+        sozlesme = sozlesme_okuyucu.sozlesme_yukle(ADAY_GEOMETRI, ADAY_BOS_PDF)
+        sonuc = sozlesme_form_oku(
+            ADAY_SENTETIK_PDF,
+            sozlesme,
+            form_id="ADAY-GRUPSUZ",
+            sayfa_gruplamasi=None,
+        )
+        self.assertEqual(sonuc["birlesik_form_sayisi"], 0)
+        self.assertEqual(len(sonuc["katman_a"]), 1)
+        self.assertEqual(sonuc["katman_a"][0]["alan_kodu"], "FORM_ESLESME")
+        self.assertEqual(sonuc["katman_a"][0]["inceleme_gerekcesi"], "belirsiz_eslesme")
 
 
 if __name__ == "__main__":
