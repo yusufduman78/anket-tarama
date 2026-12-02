@@ -260,6 +260,32 @@ python -m prototip.birlesik.calistir --pdf docs/arastirma/pilot-ornekleri/temiz.
 - `katman_b.csv` (UTF-8 BOM): Form bazlı geniş analiz tablosu. Yalnızca `otomatik kabul` alanlarının `son_deger` verisini taşır; inceleme bekleyen ham çıktılar analiz tablosuna yazılmaz.
 - `inceleme_kuyrugu.csv` (UTF-8 BOM): `#18` dört aşamalı öncelik sırasıyla (`1` sayfa/form, `2` ölçek, `3` kısa alan, `4` açık uçlu) sıralanmış inceleme listesi.
 
+### Okuma önizleme verisi (`onizleme.py`)
+
+[#76](https://github.com/yusufduman78/anket-tarama/issues/76)'daki Okuma Önizleme ekranının arka planı. Sözleşme okuyucusunun sonucunu, düzeltilmiş sayfa görüntüsünün üstüne çizilebilecek veriye çevirir. Kendisi karar vermez; kararlar `sozlesme/okuyucu.py`'den gelir.
+
+```
+python -m prototip.birlesik.onizleme --pdf docs/arastirma/pilot-ornekleri/aday-form/aday-form-sentetik.pdf --geometri docs/arastirma/pilot-ornekleri/aday-form/aday-form-geometri.json --sablon docs/arastirma/pilot-ornekleri/aday-form/aday-form-bos.pdf --gruplama doğrulanmış --cikti onizleme-cikti --ciz
+```
+
+Çıktı klasörüne `onizleme.json` ve taranan her sayfa için `sayfa-N.png` (en çok 200 dpi) yazılır. `--ciz` verilirse renkli katman çizilmiş `katman-N.png` de yazılır; arayüz olmadan gözle kontrol içindir.
+
+| Alan | Anlamı |
+|---|---|
+| `form_okundu`, `inceleme_gerekcesi` | Form birleştirilip okundu mu; okunmadıysa nedeni |
+| `eksik_sayfalar`, `gosterilemeyen_alanlar` | Hizalanmış görüntüsü olmayan form sayfaları ve üzerlerindeki alanlar |
+| `ozet`, `esikler` | Renk başına alan sayısı; ekranda gösterilecek okuyucu eşikleri |
+| `sayfalar[]` | Taranan sırayla `goruntu`, `genislik`, `yukseklik`, `hizalandi`, `gerekce`, `ters_cevrildi`, `alanlar` |
+| `alanlar[].sinif` | `kabul` (yeşil), `inceleme` (sarı), `hata` (kırmızı: kutu hizalanamadı) |
+| `alanlar[].kutular[]` | `secenek`, `etiket`, `konum`, `doluluk`, `secili`, `durum` (`isaretli`, `belirsiz`, `iz`, `bos`; ölçülmediyse `null`) |
+
+- **Konumlar** sayfa genişliğinin ve yüksekliğinin oranıdır (0–1). Kutu konumuna okuyucunun ölçtüğü yerel kayma eklenir.
+- **Hizalanamayan sayfa** ham görüntüsüyle, `hizalandi: false` ve alansız gelir; ekran sayfayı kırmızı göstermelidir.
+- **Form okunmadıysa** (gruplama yok, sayfa tekrarı, hizalanamayan sayfa) hizalanan sayfaların alanları formun gerekçesiyle `inceleme` olur, hiçbiri yeşil görünmez.
+- **El yazısı** sonuçları `onizleme_uret(..., ek_kayitlar=...)` ile eklenir. Ek kayıt, okuyucunun kendi okuduğu ölçek satırını değiştiremez.
+
+Çıktı gerçek tarama görüntüsü içerir. Depoya eklemeyin, klasör eşitlemesi (OneDrive, iCloud) dışında tutun (#19).
+
 ## İnsan incelemesi arayüzü (`inceleme/`)
 
 `birlesik/` çıktılarındaki inceleme kuyruğunu tamamen yerel (`127.0.0.1`) ve çevrimdışı bir tarayıcı ekranında operatöre sunar (`#18`, `#19`).
