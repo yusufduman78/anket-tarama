@@ -86,6 +86,11 @@
       border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 0.95rem;
     }
     .scale-btn:hover { border-color: var(--accent); }
+    .scale-btn.selected { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .question-text {
+      margin-bottom: 12px; padding: 10px 12px; border-left: 4px solid var(--accent);
+      background: #f8fafc; border-radius: 6px; font-weight: 600;
+    }
     .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
     .btn {
       border: none; padding: 9px 14px; border-radius: 6px; cursor: pointer;
@@ -122,7 +127,7 @@
 
     <p class="shortcuts">
       Kısayollar:
-      <kbd>1</kbd>–<kbd>5</kbd> Ölçek seçimi ·
+      <kbd>1</kbd>–<kbd>9</kbd> Seçenek seçimi ·
       <kbd>Enter</kbd> Onayla ·
       <kbd>B</kbd> Boş ·
       <kbd>C</kbd> Çoklu ·
@@ -147,7 +152,7 @@
     function kacis(str) {
       const div = document.createElement("div");
       div.textContent = str == null ? "" : String(str);
-      return div.innerHTML;
+      return div.innerHTML.replace(/"/g, "&quot;").replace(/'/g, "&#39;");
     }
 
     async function yukle() {
@@ -190,6 +195,52 @@
       yukle();
     };
 
+    const SECENEKLI_TURLER = new Set(["olcek", "tek_secim", "evet_hayir", "coklu_secim"]);
+
+    function secenekListesi(k) {
+      if (!k) return [];
+      const tur = k.soru_turu || (k.bolum === "olcek" ? "olcek" : "");
+      if (!SECENEKLI_TURLER.has(tur)) {
+        return [];
+      }
+      if (Array.isArray(k.secenekler) && k.secenekler.length) {
+        return k.secenekler;
+      }
+      if (tur === "olcek") {
+        return [1, 2, 3, 4, 5].map(n => ({ kod: String(n), etiket: String(n) }));
+      }
+      return [];
+    }
+
+    function secenekButonlariniGuncelle(k) {
+      const girdi = document.getElementById("deger-girdi");
+      if (!girdi || !k) return;
+      const secili = new Set(girdi.value.split(";").map(s => s.trim()).filter(Boolean));
+      document.querySelectorAll(".scale-btn[data-kod]").forEach((btn) => {
+        btn.classList.toggle("selected", secili.has(btn.dataset.kod));
+      });
+    }
+
+    window.secenekSec = function(idx) {
+      const k = kuyruk[indeks];
+      if (!k) return;
+      const liste = secenekListesi(k);
+      const sec = liste[idx];
+      if (!sec) return;
+      if (k.soru_turu === "coklu_secim") {
+        const girdi = document.getElementById("deger-girdi");
+        if (!girdi) return;
+        const secili = new Set(girdi.value.split(";").map(s => s.trim()).filter(Boolean));
+        if (secili.has(sec.kod)) secili.delete(sec.kod);
+        else secili.add(sec.kod);
+        const sirali = liste.map(s => s.kod).filter(kod => secili.has(kod));
+        girdi.value = sirali.join(";");
+        secenekButonlariniGuncelle(k);
+        return;
+      }
+      gonder("duzelt", sec.kod);
+    };
+
     function cizKart() {
       const kart = document.getElementById("card");
       if (!kuyruk.length) {
@@ -199,13 +250,24 @@
       const k = kuyruk[indeks];
       const formEslesme = k.bolum === "form" || k.alan_kodu === "FORM_ESLESME";
       const oneri = k.norm_deger || k.ham_deger || "";
+      const secenekler = secenekListesi(k);
+      const cokluTur = k.soru_turu === "coklu_secim";
+      const seciliKodlar = new Set(String(oneri).split(";").map(s => s.trim()).filter(Boolean));
       const imgHtml = k.kirpim_referansi
         ? `<img src="/api/goruntu?yol=${encodeURIComponent(k.kirpim_referansi)}" alt="${kacis(k.alan_kodu)}" onerror="this.outerHTML='<span>Görüntü önizlemesi yok (${kacis(k.kirpim_referansi)})</span>'">`
         : `<span>Kırpım görüntüsü yok (kaynak: ${kacis(k.kaynak_goruntu)})</span>`;
 
-      const olcekHtml = k.bolum === "olcek" ? `
+      const soruMetniHtml = k.soru_metni
+        ? `<div class="question-text">${kacis(k.soru_metni)}</div>`
+        : "";
+
+      const olcekHtml = secenekler.length ? `
         <div class="scale-keys">
-          ${[1, 2, 3, 4, 5].map(n => `<button class="scale-btn" onclick="gonder('duzelt', '${n}')">${n}</button>`).join("")}
+          ${secenekler.map((s, idx) => {
+            const etiket = s.etiket && s.etiket !== s.kod ? `${s.kod} · ${s.etiket}` : s.kod;
+            const seciliSinif = cokluTur && seciliKodlar.has(s.kod) ? "selected" : "";
+            return `<button class="scale-btn ${seciliSinif}" data-kod="${kacis(s.kod)}" onclick="secenekSec(${idx})">${kacis(etiket)}</button>`;
+          }).join("")}
         </div>` : "";
 
       const islemAlaniHtml = formEslesme ? `
@@ -231,15 +293,21 @@
           <button class="btn ghost" onclick="atla()">Atla (S)</button>
         </div>`;
 
+      const turRozet = k.soru_turu
+        ? `<span class="badge">${kacis(k.soru_turu)}</span>`
+        : "";
+
       kart.innerHTML = `
         <div class="meta">
           <span class="badge">Öncelik ${k.oncelik}</span>
+          ${turRozet}
           <strong>${kacis(k.form_id)}</strong> ·
           <span>${kacis(k.alan_kodu)}</span> ·
           <span>Sayfa ${k.sayfa_no ?? "-"}</span> ·
           <span class="badge warn">${kacis(k.inceleme_gerekcesi || k.durum)}</span>
           <span style="margin-left:auto;color:var(--muted)">${indeks + 1} / ${kuyruk.length}</span>
         </div>
+        ${soruMetniHtml}
         <div class="img-box">${imgHtml}</div>
         <div class="kv">
           <div><small>Ham Değer (Değişmez)</small><strong>${kacis(k.ham_deger ?? "-")}</strong></div>
@@ -303,9 +371,15 @@
         return;
       }
       if (yaziyor) return;
-      if (k && k.bolum === "olcek" && ["1", "2", "3", "4", "5"].includes(e.key)) {
-        gonder("duzelt", e.key);
-      } else if (tus === "b") gonder("bos");
+      const secenekler = secenekListesi(k);
+      if (secenekler.length && /^[1-9]$/.test(e.key)) {
+        const idx = Number(e.key) - 1;
+        if (idx < secenekler.length) {
+          secenekSec(idx);
+          return;
+        }
+      }
+      if (tus === "b") gonder("bos");
       else if (tus === "c") gonder("coklu");
       else if (tus === "o") gonder("okunaksiz");
       else if (tus === "g") gonder("goruntu_eksik");

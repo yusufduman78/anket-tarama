@@ -15,6 +15,10 @@ from .olcek_kirpici import (
     olcek_satir_kirpimlari_uret,
     satir_tasma_kontrolu,
 )
+from .sozlesme_kirpici import (
+    sozlesme_alan_haritasi,
+    sozlesme_alan_kirpimlari_uret,
+)
 
 __all__ = [
     "INCELEME_KUYRUGU_SUTUNLARI",
@@ -28,4 +32,6 @@ __all__ = [
     "katman_b_satiri",
     "olcek_satir_kirpimlari_uret",
     "satir_tasma_kontrolu",
+    "sozlesme_alan_haritasi",
+    "sozlesme_alan_kirpimlari_uret",
 ]
