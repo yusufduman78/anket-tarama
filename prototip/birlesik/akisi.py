@@ -14,15 +14,29 @@ from __future__ import annotations
 import csv
 import json
 import os
+from pathlib import Path
 
 from prototip.elyazisi import okuyucu as elyazisi_okuyucu
 from prototip.elyazisi.kirpici import ACIK_ALAN_KODLARI, UST_ALAN_KODLARI
 from prototip.elyazisi.motor import MetinMotoru
 from prototip.olcek import okuyucu as olcek_okuyucu
+from prototip.sozlesme import okuyucu as sozlesme_okuyucu
 
 from .olcek_kirpici import olcek_satir_kirpimlari_uret
+from .sozlesme_kirpici import sozlesme_alan_haritasi, sozlesme_alan_kirpimlari_uret
 
 KABUL = "otomatik kabul"
+ONCELIK_1_GEREKCELERI = {
+    "eksik_sayfa",
+    "yinelenen_sayfa",
+    "belirsiz_eslesme",
+    "sayfa_tipi_belirsiz",
+    "yerlesim_belirsiz",
+    "tekrarlanan_sayfa",
+    "kose_bulunamadi",
+    "kose_tutarsiz",
+    "optik_kod_okunamadi",
+}
 OLCEK_ALAN_KODLARI = tuple(olcek_okuyucu.alan_kodu(i) for i in range(olcek_okuyucu.SORU_SAYISI))
 TUM_ALAN_SIRASI = UST_ALAN_KODLARI + OLCEK_ALAN_KODLARI + ACIK_ALAN_KODLARI
 
@@ -224,20 +238,200 @@ def form_oku(
     }
 
 
+def _bolum_belirle(soru_turu: str) -> str:
+    if soru_turu in {"olcek", "tek_secim", "evet_hayir", "coklu_secim"}:
+        return "olcek"
+    if soru_turu in {"kisa_yazi", "kutucuklu_sayi"}:
+        return "ust_bilgi"
+    if soru_turu == "acik_uclu":
+        return "acik_uclu"
+    return soru_turu
+
+
+def sozlesme_form_oku(
+    pdf: str | Path,
+    sozlesme: sozlesme_okuyucu.Sozlesme,
+    form_id: str,
+    sayfa_gruplamasi: str | None = None,
+    kirpim_klasoru: str | Path | None = None,
+) -> dict:
+    """Bir anket PDF'ini `geometri.json` sözleşmesi ve sözleşme okuyucusu ile okuyup Katman A üret."""
+    sonuc = sozlesme_okuyucu.oku(
+        pdf,
+        sozlesme,
+        sayfa_gruplamasi=sayfa_gruplamasi,
+        hizali_sayfalari_ekle=True,
+    )
+    sablon_surumu = str(sozlesme.geometri.get("sablon_surumu") or "sozlesme")
+    kaynak_ref = Path(pdf).name
+    notlar = [f"sozlesme: {n}" for n in sonuc.get("notlar", [])]
+
+    if sonuc.get("birlesik_form_sayisi", 0) == 0:
+        gerekce = sonuc.get("inceleme_gerekcesi") or "belirsiz_eslesme"
+        form_satiri = {
+            "form_id": form_id,
+            "sablon_surumu": sablon_surumu,
+            "sayfa_no": None,
+            "bolum": "form",
+            "alan_kodu": "FORM_ESLESME",
+            "ham_deger": None,
+            "norm_deger": None,
+            "son_deger": None,
+            "durum": "belirsiz",
+            "guven_puani": None,
+            "inceleme_karari": "insan incelemesi gerekli",
+            "inceleme_gerekcesi": gerekce,
+            "duzelten_kullanici": None,
+            "duzeltme_zamani_utc": None,
+            "kaynak_goruntu": kaynak_ref,
+            "kirpim_referansi": None,
+        }
+        return {
+            "form_id": form_id,
+            "girdi": kaynak_ref,
+            "sablon_surumu": sablon_surumu,
+            "motor": "sozlesme",
+            "birlesik_form_sayisi": 0,
+            "sayfa_sira_hatasi": False,
+            "eksik_sayfalar": [],
+            "inceleme_karari": "insan incelemesi gerekli",
+            "inceleme_gerekcesi": gerekce,
+            "notlar": notlar,
+            "katman_a": [form_satiri],
+        }
+
+    alan_meta = sozlesme_alan_haritasi(sozlesme.geometri)
+    okunan_harita = {a["alan_kodu"]: a for a in sonuc.get("alanlar", [])}
+    hizali_sayfalar = sonuc.get("hizali_sayfalar") or {}
+    eksik_sayfalar = sorted(set(sonuc.get("eksik_sayfalar", [])))
+    eksik_sayfa_kumesi = set(eksik_sayfalar)
+
+    sirali_kodlar = list(alan_meta.keys()) + [
+        kod for kod in okunan_harita if kod not in alan_meta
+    ]
+
+    kirpim_adaylari: set[str] = set()
+    for kod in sirali_kodlar:
+        meta = alan_meta.get(kod, {})
+        sayfa_no = meta.get("sayfa")
+        if sayfa_no not in hizali_sayfalar:
+            continue
+        if kod in okunan_harita:
+            a = okunan_harita[kod]
+            if (
+                a.get("inceleme_karari") != KABUL
+                and a.get("durum") != "görüntü eksik"
+                and a.get("inceleme_gerekcesi") != "eksik_sayfa"
+            ):
+                kirpim_adaylari.add(kod)
+        elif sayfa_no not in eksik_sayfa_kumesi:
+            kirpim_adaylari.add(kod)
+
+    kirpimlar: dict[str, str] = {}
+    if kirpim_klasoru is not None and kirpim_adaylari:
+        kirpimlar = sozlesme_alan_kirpimlari_uret(
+            hizali_sayfalar,
+            sozlesme.geometri,
+            kirpim_klasoru=kirpim_klasoru,
+            form_id=form_id,
+            alan_kodlari=kirpim_adaylari,
+        )
+
+    satirlar: list[dict] = []
+    for kod in sirali_kodlar:
+        meta = alan_meta.get(kod, {})
+        sayfa_no = meta.get("sayfa")
+        tur = str(meta.get("soru_turu") or (okunan_harita.get(kod, {}).get("tur") or "olcek"))
+        bolum = _bolum_belirle(tur)
+
+        if kod in okunan_harita:
+            a = okunan_harita[kod]
+            karar = a["inceleme_karari"]
+            ham = a.get("deger")
+            son = ham if karar == KABUL else None
+            durum = a["durum"]
+            gerekce = a.get("inceleme_gerekcesi")
+        else:
+            karar = "insan incelemesi gerekli"
+            ham = None
+            son = None
+            if sayfa_no in eksik_sayfa_kumesi:
+                durum = "görüntü eksik"
+                gerekce = "eksik_sayfa"
+            else:
+                durum = "belirsiz"
+                gerekce = "otomatik_okuyucu_yok"
+
+        satirlar.append({
+            "form_id": form_id,
+            "sablon_surumu": sablon_surumu,
+            "sayfa_no": sayfa_no,
+            "bolum": bolum,
+            "alan_kodu": kod,
+            "ham_deger": ham,
+            "norm_deger": None,
+            "son_deger": son,
+            "durum": durum,
+            "guven_puani": None,
+            "inceleme_karari": karar,
+            "inceleme_gerekcesi": gerekce,
+            "duzelten_kullanici": None,
+            "duzeltme_zamani_utc": None,
+            "kaynak_goruntu": kaynak_ref,
+            "kirpim_referansi": kirpimlar.get(kod),
+        })
+
+    return {
+        "form_id": form_id,
+        "girdi": kaynak_ref,
+        "sablon_surumu": sablon_surumu,
+        "motor": "sozlesme",
+        "birlesik_form_sayisi": 1,
+        "sayfa_sira_hatasi": bool(sonuc.get("sayfa_sira_hatasi")),
+        "eksik_sayfalar": eksik_sayfalar,
+        "notlar": notlar,
+        "katman_a": satirlar,
+    }
+
+
+def _katman_b_alan_sirasi(form_sonuclari: list[dict]) -> list[str]:
+    gozlenen: list[str] = []
+    gorulen: set[str] = set()
+    for form in form_sonuclari:
+        for s in form.get("katman_a", []):
+            kod = s.get("alan_kodu")
+            if not kod or kod == "FORM_ESLESME" or s.get("bolum") == "form":
+                continue
+            if kod not in gorulen:
+                gorulen.add(kod)
+                gozlenen.append(kod)
+    if not gozlenen or gorulen.issubset(set(TUM_ALAN_SIRASI)):
+        return list(TUM_ALAN_SIRASI)
+    return gozlenen
+
+
 def katman_a_satirlari(form_sonuclari: list[dict]) -> list[dict]:
     """Birden çok form sonucundan tüm Katman A satırlarını düz liste olarak topla."""
     return [satir for form in form_sonuclari for satir in form.get("katman_a", [])]
 
 
-def katman_b_satiri(form_sonucu: dict) -> dict:
+def katman_b_satiri(
+    form_sonucu: dict,
+    alan_sirasi: tuple[str, ...] | list[str] | None = None,
+) -> dict:
     """Bir form sonucundan #17 Katman B (form bazlı geniş analiz satırı) üret."""
     satir: dict = {
         "form_id": form_sonucu["form_id"],
         "sablon_surumu": form_sonucu["sablon_surumu"],
         "birlesik_form_sayisi": form_sonucu.get("birlesik_form_sayisi", 0),
     }
+    kullanilacak_alanlar = (
+        list(alan_sirasi)
+        if alan_sirasi is not None
+        else _katman_b_alan_sirasi([form_sonucu])
+    )
     alan_haritasi = {s["alan_kodu"]: s for s in form_sonucu.get("katman_a", [])}
-    for kod in TUM_ALAN_SIRASI:
+    for kod in kullanilacak_alanlar:
         kayit = alan_haritasi.get(kod)
         satir[kod] = kayit["son_deger"] if (kayit and kayit["inceleme_karari"] == KABUL) else None
 
@@ -258,9 +452,7 @@ def katman_b_satiri(form_sonucu: dict) -> dict:
 
 def _oncelik(satir: dict) -> int:
     """#18 inceleme önceliği: 1=sayfa/form, 2=ölçek, 3=kısa alan, 4=açık uçlu."""
-    if satir["bolum"] == "form" or satir.get("inceleme_gerekcesi") in {
-        "eksik_sayfa", "yinelenen_sayfa", "belirsiz_eslesme", "sayfa_tipi_belirsiz",
-    }:
+    if satir["bolum"] == "form" or satir.get("inceleme_gerekcesi") in ONCELIK_1_GEREKCELERI:
         return 1
     if satir["bolum"] == "olcek":
         return 2
@@ -294,12 +486,13 @@ def disa_aktar(form_sonuclari: list[dict], cikti_klasoru: str) -> dict[str, str]
     """Katman A (CSV + JSONL), Katman B (CSV) ve İnceleme Kuyruğu (CSV) dosyalarını yaz."""
     os.makedirs(cikti_klasoru, exist_ok=True)
     katman_a = katman_a_satirlari(form_sonuclari)
-    katman_b = [katman_b_satiri(f) for f in form_sonuclari]
+    alan_sirasi = _katman_b_alan_sirasi(form_sonuclari)
+    katman_b = [katman_b_satiri(f, alan_sirasi=alan_sirasi) for f in form_sonuclari]
     kuyruk = inceleme_kuyrugu(katman_a)
 
     katman_b_sutunlari = (
         ["form_id", "sablon_surumu", "birlesik_form_sayisi"]
-        + list(TUM_ALAN_SIRASI)
+        + alan_sirasi
         + ["otomatik_kabul_sayisi", "inceleme_sayisi", "eksik_alan_sayisi",
            "sayfa_sira_hatasi", "kaynak_girdi"]
     )
