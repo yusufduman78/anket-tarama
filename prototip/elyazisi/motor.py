@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 import subprocess
 import time
 import urllib.error
@@ -23,15 +24,79 @@ YEREL_SUNUCULAR = {"localhost", "127.0.0.1", "::1"}
 VLM_MAX_KENAR = 1024  # 4 GB VRAM güvenliği için kırpım üst çözünürlük sınırı (#3)
 
 KISA_ALAN_KOMUT = (
-    "Bu görselde bir anket formunun kısa bilgi alanına yazılmış Türkçe metin var. "
-    "Hiçbir ekleme, yorum veya düzeltme yapmadan yalnızca gördüğün metni aynen yaz. "
-    "Metin yoksa yalnızca boş döndür."
+    "Bu görselde bir anket formunun kısa bilgi kutusuna yazılmış tek bir yanıt var. "
+    "Basılı kutu çerçevesini yok say. Yalnızca el yazısı veya basılı yanıt metnini Türkçe harflere "
+    "(ç, ğ, ı, İ, ö, ş, ü) dikkat ederek aynen yaz; yorum, başlık, önek veya tırnak ekleme. "
+    "Kutuda hiç yazı yoksa tamamen boş döndür."
 )
 ACIK_UCLU_KOMUT = (
-    "Bu görselde bir anket formunun açık uçlu yanıt alanına yazılmış Türkçe metin var. "
-    "Hiçbir özetleme, yorum veya ekleme yapmadan yalnızca gördüğün metni birebir transkript et. "
-    "Metin yoksa yalnızca boş döndür."
+    "Bu görselde bir anket formunun açık uçlu yanıt kutusuna yazılmış Türkçe el yazısı veya metin var. "
+    "Basılı kutu çerçevesini yok say. Yalnızca kutunun içindeki metni hiçbir düzeltme, özetleme, "
+    "yorum veya tırnak eklemeden satır düzenini koruyarak birebir yaz. "
+    "Kutuda hiç yazı yoksa tamamen boş döndür."
 )
+
+_META_BOS_IFADELER = {
+    "boş",
+    "[boş]",
+    "(boş)",
+    "bos",
+    "[bos]",
+    "(bos)",
+    "metin yok",
+    "[metin yok]",
+    "(metin yok)",
+    "yazı yok",
+    "yazi yok",
+    "[yazı yok]",
+    "görselde metin yok",
+    "görselde yazı yok",
+    "gorselde metin yok",
+    "boş alan",
+    "boş kutu",
+    "bos alan",
+    "bos kutu",
+    "empty",
+    "[empty]",
+    "(empty)",
+    "none",
+    "null",
+    "n/a",
+    "-",
+}
+_ONEK_DESEN = re.compile(
+    r"^\s*(?:metin|yanıt|yanit|yazı|yazi|çıktı|cikti|transkript|cevap|text)\s*[:：\-]\s*",
+    re.IGNORECASE,
+)
+
+
+def vlm_metin_temizle(metin: str) -> str:
+    """VLM yanıtındaki markdown/önek/tırnak gürültüsünü temizle; gerçek 'Yok.' yanıtını koru."""
+    temiz = (metin or "").strip()
+    if not temiz:
+        return ""
+
+    # Markdown kod bloğu varsa içeriğini çıkar
+    if temiz.startswith("```"):
+        satirlar = temiz.splitlines()
+        if satirlar and satirlar[0].startswith("```"):
+            satirlar = satirlar[1:]
+        if satirlar and satirlar[-1].strip() == "```":
+            satirlar = satirlar[:-1]
+        temiz = "\n".join(satirlar).strip()
+
+    for _ in range(2):
+        temiz = _ONEK_DESEN.sub("", temiz).strip()
+        if len(temiz) >= 2 and (
+            (temiz[0] == '"' and temiz[-1] == '"') or (temiz[0] == "'" and temiz[-1] == "'")
+        ):
+            temiz = temiz[1:-1].strip()
+
+    kucuk = temiz.replace("İ", "i").replace("I", "ı").lower().strip(" .")
+    if kucuk in _META_BOS_IFADELER or temiz.lower() in _META_BOS_IFADELER:
+        # "Yok." ve "Yok" gerçek katılımcı yanıtıdır; burada kesinlikle elenmez.
+        return ""
+    return temiz
 
 
 @dataclass
@@ -74,13 +139,14 @@ def _boyut_sinirla(goruntu: np.ndarray, max_kenar: int = VLM_MAX_KENAR) -> np.nd
 
 
 class OllamaMotoru:
-    """Yerel Ollama VLM adaptörü (ör. `qwen2.5vl:3b`, `qwen3-vl:2b`)."""
+    """Yerel Ollama VLM adaptörü (ör. `qwen3.5:4b`, `qwen2.5vl:3b`, `qwen3-vl:2b`)."""
 
     def __init__(
         self,
         model: str = "qwen2.5vl:3b",
         url: str = "http://127.0.0.1:11434",
-        zaman_asimi: float = 60.0,
+        zaman_asimi: float = 90.0,
+        think: bool = False,
     ) -> None:
         parsed = urllib.parse.urlparse(url)
         if parsed.hostname not in YEREL_SUNUCULAR:
@@ -90,7 +156,26 @@ class OllamaMotoru:
         self.model = model
         self.url = url.rstrip("/")
         self.zaman_asimi = zaman_asimi
+        self.think = think
         self.ad = f"ollama:{model}"
+
+    def _istek_gonder(self, govde: dict) -> dict:
+        istek_bytes = json.dumps(govde).encode("utf-8")
+        req = urllib.request.Request(
+            f"{self.url}/api/generate",
+            data=istek_bytes,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=self.zaman_asimi) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            # Eski Ollama sürümleri 'think' parametresini desteklemezse 400 dönebilir -> yeniden dene.
+            if exc.code == 400 and "think" in govde:
+                sade_govde = {k: v for k, v in govde.items() if k != "think"}
+                return self._istek_gonder(sade_govde)
+            raise
 
     def oku_kirpim(self, goruntu: np.ndarray, alan_kodu: str, bolum: str) -> MotorSonucu:
         t0 = time.perf_counter()
@@ -100,23 +185,18 @@ class OllamaMotoru:
             return MotorSonucu(metin="", sure_sn=time.perf_counter() - t0, gerekce="goruntu_kodlama_hatasi")
 
         komut = KISA_ALAN_KOMUT if bolum == "ust_bilgi" else ACIK_UCLU_KOMUT
-        istek_govdesi = json.dumps({
+        govde = {
             "model": self.model,
             "prompt": komut,
             "images": [base64.b64encode(buf.tobytes()).decode("ascii")],
             "stream": False,
-            "options": {"temperature": 0.0},
-        }).encode("utf-8")
+            "think": self.think,
+            "keep_alive": "5m",
+            "options": {"temperature": 0.0, "num_predict": 160},
+        }
 
-        req = urllib.request.Request(
-            f"{self.url}/api/generate",
-            data=istek_govdesi,
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
         try:
-            with urllib.request.urlopen(req, timeout=self.zaman_asimi) as resp:
-                veri = json.loads(resp.read().decode("utf-8"))
+            veri = self._istek_gonder(govde)
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
             return MotorSonucu(
                 metin="",
@@ -125,7 +205,7 @@ class OllamaMotoru:
                 notlar=[f"{alan_kodu}: Ollama çağrısı başarısız ({exc})"],
             )
 
-        metin = (veri.get("response") or "").strip()
+        metin = vlm_metin_temizle(veri.get("response") or "")
         return MotorSonucu(metin=metin, guven=None, sure_sn=time.perf_counter() - t0)
 
 

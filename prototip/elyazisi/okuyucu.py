@@ -1,4 +1,4 @@
-"""Türkçe el yazısı alanları (4 üst bilgi + 5 açık uçlu) okuyucusu ve #4 metin ölçütleri.
+"""Türkçe el yazısı alanları (üst kısa alanlar + açık uçlu yanıtlar) okuyucusu ve #4 metin ölçütleri.
 
 Kurallar:
 - Sayfa gruplaması (#15): Çok sayfalı girdiler `sayfa_gruplamasi="doğrulanmış"` verilmedikçe
@@ -12,14 +12,22 @@ Kurallar:
 from __future__ import annotations
 
 import difflib
-import os
 import re
 import unicodedata
+from pathlib import Path
 
 import cv2
+import numpy as np
 import regex
 
-from .kirpici import ACIK_ALAN_KODLARI, UST_ALAN_KODLARI, AlanKirpimi, kirp
+from .kirpici import (
+    ACIK_ALAN_KODLARI,
+    UST_ALAN_KODLARI,
+    AlanKirpimi,
+    kirp,
+    kirp_hizali,
+    kirp_sozlesme,
+)
 from .motor import MetinMotoru, SadeceKirpmaMotoru
 
 TUM_METIN_KODLARI = UST_ALAN_KODLARI + ACIK_ALAN_KODLARI
@@ -27,6 +35,21 @@ SOZLUK_OTOMATIK_ESIK = 0.90
 SOZLUK_ONERI_ESIK = 0.65
 GUVEN_OTOMATIK_ESIK = 0.80
 GRAFEM = regex.compile(r"\X")
+
+VARSAYILAN_KISALTMALAR = {
+    "bilg müh": "Bilgisayar Mühendisliği",
+    "bilg muh": "Bilgisayar Mühendisliği",
+    "bm": "Bilgisayar Mühendisliği",
+    "yl": "Yüksek Lisans",
+    "y l": "Yüksek Lisans",
+    "dr": "Doktora",
+    "tc": "Türkiye",
+    "tr": "Türkiye",
+    "türk": "Türkiye",
+    "turk": "Türkiye",
+    "müh": "Mühendislik",
+    "müh fak": "Mühendislik Fakültesi",
+}
 
 
 # --------------------------------------------------------------------------- #4 metin ölçütleri
@@ -37,6 +60,17 @@ def metin_normalize(metin: str | None) -> str:
         return ""
     nfc = unicodedata.normalize("NFC", metin)
     return re.sub(r"\s+", " ", nfc).strip()
+
+
+def turkce_kucult(metin: str | None) -> str:
+    """Türkçe `İ->i` ve `I->ı` dönüşümünü koruyarak metni küçük harfe indirger."""
+    temiz = metin_normalize(metin)
+    return temiz.replace("İ", "i").replace("I", "ı").lower()
+
+
+def _anahtar_sadelestir(metin: str) -> str:
+    kucuk = turkce_kucult(metin)
+    return re.sub(r"[^\wçğıöşü]+", " ", kucuk).strip()
 
 
 def _levenshtein(a: list[str], b: list[str]) -> int:
@@ -84,8 +118,12 @@ def wer(tahmin: str | None, referans: str | None) -> float:
 
 # --------------------------------------------------------------------------- kısa alan sözlük
 
-def sozluk_eslestir(ham: str, adaylar: list[str] | None) -> tuple[str | None, float, str | None]:
-    """Kısa alan ham çıktısını bilinen kurum listesiyle karşılaştır.
+def sozluk_eslestir(
+    ham: str,
+    adaylar: list[str] | None,
+    kisaltmalar: dict[str, str] | None = None,
+) -> tuple[str | None, float, str | None]:
+    """Kısa alan ham çıktısını Türkçe büyük/küçük harf ve kısaltma duyarlı sözlükle eşleştir.
 
     Dönüş: (norm_deger, benzerlik, inceleme_gerekcesi)
     """
@@ -95,10 +133,25 @@ def sozluk_eslestir(ham: str, adaylar: list[str] | None) -> tuple[str | None, fl
     if temiz in adaylar:
         return temiz, 1.0, None
 
+    kucuk_adaylar = {turkce_kucult(a): a for a in adaylar}
+    temiz_kucuk = turkce_kucult(temiz)
+    if temiz_kucuk in kucuk_adaylar:
+        return kucuk_adaylar[temiz_kucuk], 1.0, None
+
+    kis_harita = dict(VARSAYILAN_KISALTMALAR)
+    if kisaltmalar:
+        kis_harita.update({_anahtar_sadelestir(k): v for k, v in kisaltmalar.items()})
+    anahtar = _anahtar_sadelestir(temiz)
+    hedef = kis_harita.get(anahtar)
+    if hedef:
+        hedef_kucuk = turkce_kucult(hedef)
+        if hedef_kucuk in kucuk_adaylar:
+            return kucuk_adaylar[hedef_kucuk], 0.95, "kisaltma_eslestirme"
+
     en_iyi = None
     en_yuksek = 0.0
     for aday in adaylar:
-        oran = difflib.SequenceMatcher(None, temiz, aday).ratio()
+        oran = difflib.SequenceMatcher(None, temiz_kucuk, turkce_kucult(aday)).ratio()
         if oran > en_yuksek:
             en_yuksek = oran
             en_iyi = aday
@@ -110,7 +163,7 @@ def sozluk_eslestir(ham: str, adaylar: list[str] | None) -> tuple[str | None, fl
     return None, round(en_yuksek, 4), "sozluk_eslesmedi"
 
 
-# --------------------------------------------------------------------------- kayıt yardımcısı
+# --------------------------------------------------------------------------- kayıt ve png yardımcısı
 
 def _kayit(
     alan_kodu: str,
@@ -148,6 +201,147 @@ def _bolum_ve_sayfa(kod: str) -> tuple[str, int]:
     return "acik_uclu", 2
 
 
+def _png_yaz(yol: Path, goruntu: np.ndarray) -> None:
+    ok, tampon = cv2.imencode(".png", goruntu)
+    if not ok:
+        raise OSError(f"PNG kodlanamadı: {yol}")
+    yol.write_bytes(tampon.tobytes())
+
+
+def _alanlari_oku(
+    beklenen_alanlar: list[tuple[str, str, int]],
+    sayfalar: list[dict],
+    eksik_sayfalar: list[int],
+    aktif_motor: MetinMotoru,
+    dosya_oneki: str,
+    kirpim_klasoru: str | Path | None,
+    sozlukler: dict[str, list[str]] | None,
+) -> tuple[list[dict], list[str]]:
+    if kirpim_klasoru:
+        Path(kirpim_klasoru).mkdir(parents=True, exist_ok=True)
+
+    bulunan_kirpimlar: dict[str, AlanKirpimi] = {}
+    sinir_hatali_tipler: set[int] = set()
+    for s in sayfalar:
+        if s["kirpimlar"] is None:
+            if s.get("tip") is not None:
+                sinir_hatali_tipler.add(int(s["tip"]))
+        else:
+            for k in s["kirpimlar"]:
+                bulunan_kirpimlar[k.alan_kodu] = k
+
+    alanlar: list[dict] = []
+    notlar: list[str] = []
+
+    for kod, bolum, sayfa_no in beklenen_alanlar:
+        if sayfa_no in eksik_sayfalar:
+            alanlar.append(_kayit(
+                kod, bolum, sayfa_no,
+                durum="görüntü eksik",
+                deger=None,
+                inceleme_karari="insan incelemesi gerekli",
+                inceleme_gerekcesi="eksik_sayfa",
+            ))
+            continue
+
+        kirpim = bulunan_kirpimlar.get(kod)
+        if kirpim is None or sayfa_no in sinir_hatali_tipler:
+            alanlar.append(_kayit(
+                kod, bolum, sayfa_no,
+                durum="belirsiz",
+                deger=None,
+                inceleme_karari="insan incelemesi gerekli",
+                inceleme_gerekcesi="alan_siniri_dogrulanamadi",
+            ))
+            continue
+
+        kirpim_yolu = None
+        if kirpim_klasoru:
+            hedef = Path(kirpim_klasoru) / f"{dosya_oneki}_{kod}.png"
+            _png_yaz(hedef, kirpim.goruntu)
+            kirpim_yolu = str(hedef)
+
+        ek = {
+            "kutu": list(kirpim.kutu),
+            "doluluk_orani": kirpim.doluluk_orani,
+            "koyu_piksel": kirpim.koyu_piksel,
+        }
+        if kirpim.soru_turu:
+            ek["soru_turu"] = kirpim.soru_turu
+        if kirpim_yolu:
+            ek["kirpim_referansi"] = kirpim_yolu
+
+        # Ön filtre: boş kutu modele gönderilmez (halüsinasyon önleme ve hız kazancı).
+        if kirpim.bos_mu:
+            alanlar.append(_kayit(
+                kod, bolum, sayfa_no,
+                durum="boş",
+                deger=None,
+                inceleme_karari="otomatik kabul",
+                ham_deger="",
+                sure_sn=0.0,
+                **ek,
+            ))
+            continue
+
+        ms = aktif_motor.oku_kirpim(kirpim.goruntu, kod, bolum)
+        notlar.extend(ms.notlar)
+        ek["sure_sn"] = round(ms.sure_sn, 4)
+
+        if ms.gerekce:
+            alanlar.append(_kayit(
+                kod, bolum, sayfa_no,
+                durum="belirsiz",
+                deger=None,
+                inceleme_karari="insan incelemesi gerekli",
+                ham_deger=None,
+                guven_puani=ms.guven,
+                inceleme_gerekcesi=ms.gerekce,
+                **ek,
+            ))
+            continue
+
+        ham = unicodedata.normalize("NFC", ms.metin)
+        if not ham.strip():
+            alanlar.append(_kayit(
+                kod, bolum, sayfa_no,
+                durum="okunaksız",
+                deger=None,
+                inceleme_karari="insan incelemesi gerekli",
+                ham_deger="",
+                guven_puani=ms.guven,
+                inceleme_gerekcesi="okunaksiz",
+                **ek,
+            ))
+            continue
+
+        norm_deger = None
+        gerekce = None
+        if bolum == "ust_bilgi" and sozlukler and kod in sozlukler:
+            norm_deger, _, gerekce = sozluk_eslestir(ham, sozlukler[kod])
+
+        if ms.guven is None:
+            gerekce = gerekce or "guven_puani_yok"
+        elif not GUVEN_OTOMATIK_ESIK <= ms.guven <= 1:
+            gerekce = gerekce or "dusuk_guven"
+
+        karar = "insan incelemesi gerekli" if gerekce else "otomatik kabul"
+        son_deger = (norm_deger if norm_deger is not None else ham) if karar == "otomatik kabul" else None
+        alanlar.append(_kayit(
+            kod, bolum, sayfa_no,
+            durum="okunabilir",
+            deger=son_deger,
+            inceleme_karari=karar,
+            ham_deger=ham,
+            norm_deger=norm_deger,
+            guven_puani=ms.guven,
+            inceleme_gerekcesi=gerekce,
+            **ek,
+        ))
+
+    return alanlar, notlar
+
+
 # --------------------------------------------------------------------------- ana okuma
 
 def oku(
@@ -156,14 +350,20 @@ def oku(
     sayfa_gruplamasi: str | None = None,
     sozlukler: dict[str, list[str]] | None = None,
     kirpim_klasoru: str | None = None,
+    sablon=None,
+    hizalayici=None,
+    dis_pay_px: int = 4,
 ) -> dict:
     """Bir PDF'teki 4 üst kısa alan ve 5 açık uçlu el yazısı alanını oku.
 
-    `motor` verilmezse `SadeceKirpmaMotoru` kullanılır: boş kutular `boş` olarak otomatik
-    kabul edilir, dolu kutular `motor_yapilandirilmadi` gerekçesiyle incelemeye yönlendirilir.
+    `sablon` ve `hizalayici` birlikte verilirse sayfalar `#48` ile hizalanır; aksi hâlde
+    çizgi tabanlı doğrudan kırpım kullanılır.
     """
     aktif_motor: MetinMotoru = motor if motor is not None else SadeceKirpmaMotoru()
-    kirpma = kirp(pdf)
+    if sablon is not None and hizalayici is not None:
+        kirpma = kirp_hizali(pdf, sablon, hizalayici, dis_pay_px=dis_pay_px)
+    else:
+        kirpma = kirp(pdf)
     sayfalar = kirpma["sayfalar"]
     sonuc = {
         "girdi": pdf,
@@ -196,124 +396,90 @@ def oku(
     eksik_sayfalar = [t for t in (1, 2) if t not in tipler]
     sonuc["eksik_sayfalar"] = eksik_sayfalar
 
-    if kirpim_klasoru:
-        os.makedirs(kirpim_klasoru, exist_ok=True)
-    dosya_oneki = os.path.splitext(os.path.basename(pdf))[0]
+    beklenen = [(kod, *_bolum_ve_sayfa(kod)) for kod in TUM_METIN_KODLARI]
+    dosya_oneki = Path(pdf).stem
+    alanlar, ek_notlar = _alanlari_oku(
+        beklenen, sayfalar, eksik_sayfalar, aktif_motor, dosya_oneki, kirpim_klasoru, sozlukler
+    )
+    sonuc["alanlar"] = alanlar
+    sonuc["notlar"].extend(ek_notlar)
+    return sonuc
 
-    bulunan_kirpimlar: dict[str, AlanKirpimi] = {}
-    sinir_hatali_tipler: set[int] = set()
+
+def oku_sozlesme(
+    girdi,
+    sozlesme,
+    motor: MetinMotoru | None = None,
+    sayfa_gruplamasi: str | None = None,
+    sozlukler: dict[str, list[str]] | None = None,
+    kirpim_klasoru: str | None = None,
+    dis_pay_mm: float = 2.0,
+) -> dict:
+    """`geometri.json` v2 sözleşmesi üzerinden 300 dpi el yazısı (`kisa_yazi`, `acik_uclu`) alanlarını oku."""
+    aktif_motor: MetinMotoru = motor if motor is not None else SadeceKirpmaMotoru()
+    kirpma = kirp_sozlesme(girdi, sozlesme, dis_pay_mm=dis_pay_mm)
+    sayfalar = kirpma["sayfalar"]
+
+    sonuc = {
+        "girdi": str(girdi) if isinstance(girdi, (str, Path)) else None,
+        "sablon_surumu": sozlesme.geometri.get("sablon_surumu"),
+        "motor": aktif_motor.ad,
+        "sayfa_sayisi": kirpma["sayfa_sayisi"],
+        "notlar": [],
+        "alanlar": [],
+    }
     for s in sayfalar:
-        if s["kirpimlar"] is None:
-            sinir_hatali_tipler.add(s["tip"])
-        else:
-            for k in s["kirpimlar"]:
-                bulunan_kirpimlar[k.alan_kodu] = k
+        sonuc["notlar"].extend(f"sayfa {s['indeks'] + 1}: {n}" for n in s["notlar"])
 
-    for kod in TUM_METIN_KODLARI:
-        bolum, sayfa_no = _bolum_ve_sayfa(kod)
-        if sayfa_no in eksik_sayfalar:
-            sonuc["alanlar"].append(_kayit(
-                kod, bolum, sayfa_no,
-                durum="görüntü eksik",
-                deger=None,
-                inceleme_karari="insan incelemesi gerekli",
-                inceleme_gerekcesi="eksik_sayfa",
-            ))
-            continue
+    if any(s["tip"] is None for s in sayfalar):
+        ilk_hata = next((s.get("hizalama_gerekcesi") for s in sayfalar if s["tip"] is None), "hizalama_basarisiz")
+        sonuc.update(
+            birlesik_form_sayisi=0,
+            inceleme_karari="insan incelemesi gerekli",
+            inceleme_gerekcesi=ilk_hata,
+        )
+        return sonuc
 
-        kirpim = bulunan_kirpimlar.get(kod)
-        if kirpim is None or sayfa_no in sinir_hatali_tipler:
-            sonuc["alanlar"].append(_kayit(
-                kod, bolum, sayfa_no,
-                durum="belirsiz",
-                deger=None,
-                inceleme_karari="insan incelemesi gerekli",
-                inceleme_gerekcesi="alan_siniri_dogrulanamadi",
-            ))
-            continue
+    if len(sayfalar) > 1 and sayfa_gruplamasi != "doğrulanmış":
+        sonuc.update(
+            birlesik_form_sayisi=0,
+            inceleme_karari="insan incelemesi gerekli",
+            inceleme_gerekcesi="belirsiz_eslesme",
+        )
+        return sonuc
 
-        kirpim_yolu = None
-        if kirpim_klasoru:
-            kirpim_yolu = os.path.join(kirpim_klasoru, f"{dosya_oneki}_{kod}.png")
-            cv2.imwrite(kirpim_yolu, kirpim.goruntu)
+    tipler = [int(s["tip"]) for s in sayfalar]
+    if len(set(tipler)) != len(tipler):
+        sonuc.update(
+            birlesik_form_sayisi=0,
+            inceleme_karari="insan incelemesi gerekli",
+            inceleme_gerekcesi="tekrarlanan_sayfa",
+        )
+        return sonuc
 
-        ek = {
-            "kutu": list(kirpim.kutu),
-            "doluluk_orani": kirpim.doluluk_orani,
-            "koyu_piksel": kirpim.koyu_piksel,
-        }
-        if kirpim_yolu:
-            ek["kirpim_referansi"] = kirpim_yolu
+    sonuc["birlesik_form_sayisi"] = 1
+    sonuc["sayfa_sira_hatasi"] = tipler != sorted(tipler)
+    sonuc["ters_sayfalar"] = [s["indeks"] + 1 for s in sayfalar if s.get("dondurme_180")]
+    toplam_sayfa = int(sozlesme.geometri["toplam_sayfa"])
+    eksik_sayfalar = [p for p in range(1, toplam_sayfa + 1) if p not in tipler]
+    sonuc["eksik_sayfalar"] = eksik_sayfalar
 
-        # Ön filtre: boş kutu modele gönderilmez (halüsinasyon önleme ve hız kazancı).
-        if kirpim.bos_mu:
-            sonuc["alanlar"].append(_kayit(
-                kod, bolum, sayfa_no,
-                durum="boş",
-                deger=None,
-                inceleme_karari="otomatik kabul",
-                ham_deger="",
-                sure_sn=0.0,
-                **ek,
-            ))
-            continue
+    from prototip.birlesik.sozlesme_kirpici import sozlesme_alan_haritasi
 
-        ms = aktif_motor.oku_kirpim(kirpim.goruntu, kod, bolum)
-        sonuc["notlar"].extend(ms.notlar)
-        ek["sure_sn"] = round(ms.sure_sn, 4)
-
-        if ms.gerekce:
-            sonuc["alanlar"].append(_kayit(
-                kod, bolum, sayfa_no,
-                durum="belirsiz",
-                deger=None,
-                inceleme_karari="insan incelemesi gerekli",
-                ham_deger=None,
-                guven_puani=ms.guven,
-                inceleme_gerekcesi=ms.gerekce,
-                **ek,
-            ))
-            continue
-
-        ham = unicodedata.normalize("NFC", ms.metin)
-        if not ham.strip():
-            # Kutu dolu görünüyordu ama motor metin üretemedi -> güvenli biçimde incelemeye.
-            sonuc["alanlar"].append(_kayit(
-                kod, bolum, sayfa_no,
-                durum="okunaksız",
-                deger=None,
-                inceleme_karari="insan incelemesi gerekli",
-                ham_deger="",
-                guven_puani=ms.guven,
-                inceleme_gerekcesi="okunaksiz",
-                **ek,
-            ))
-            continue
-
-        norm_deger = None
-        gerekce = None
-        if bolum == "ust_bilgi" and sozlukler and kod in sozlukler:
-            norm_deger, _, gerekce = sozluk_eslestir(ham, sozlukler[kod])
-
-        if ms.guven is None:
-            gerekce = gerekce or "guven_puani_yok"
-        elif not GUVEN_OTOMATIK_ESIK <= ms.guven <= 1:
-            gerekce = gerekce or "dusuk_guven"
-
-        karar = "insan incelemesi gerekli" if gerekce else "otomatik kabul"
-        son_deger = None
-        if karar == "otomatik kabul":
-            son_deger = norm_deger if norm_deger is not None else ham
-        sonuc["alanlar"].append(_kayit(
-            kod, bolum, sayfa_no,
-            durum="okunabilir",
-            deger=son_deger,
-            inceleme_karari=karar,
-            ham_deger=ham,
-            norm_deger=norm_deger,
-            guven_puani=ms.guven,
-            inceleme_gerekcesi=gerekce,
-            **ek,
-        ))
-
+    harita = sozlesme_alan_haritasi(sozlesme.geometri)
+    beklenen = [
+        (
+            kod,
+            "ust_bilgi" if meta.get("soru_turu") == "kisa_yazi" else "acik_uclu",
+            int(meta["sayfa"]),
+        )
+        for kod, meta in harita.items()
+        if meta.get("soru_turu") in {"kisa_yazi", "acik_uclu"}
+    ]
+    dosya_oneki = Path(girdi).stem if isinstance(girdi, (str, Path)) else "sozlesme_form"
+    alanlar, ek_notlar = _alanlari_oku(
+        beklenen, sayfalar, eksik_sayfalar, aktif_motor, dosya_oneki, kirpim_klasoru, sozlukler
+    )
+    sonuc["alanlar"] = alanlar
+    sonuc["notlar"].extend(ek_notlar)
     return sonuc

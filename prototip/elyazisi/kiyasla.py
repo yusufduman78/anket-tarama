@@ -1,0 +1,287 @@
+"""Gerçek ve sentetik taramalarda yerel el yazısı okuma motorlarını kıyaslar (#74, #3, #4).
+
+Kullanım:
+    python -m prototip.elyazisi.kiyasla --hedef hepsi --motor kirpma --motor ollama:qwen3.5:4b
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import tempfile
+from pathlib import Path
+
+import cv2
+
+from prototip.olcek import hizalama, sablon_hazirla
+from prototip.olcek import okuyucu as olcek_okuyucu
+from prototip.sozlesme import okuyucu as sozlesme_okuyucu
+
+from . import okuyucu
+from .kirpici import ACIK_ALAN_KODLARI, UST_ALAN_KODLARI
+from .motor import MetinMotoru, OllamaMotoru, SadeceKirpmaMotoru, TesseractMotoru
+
+KOK = Path(__file__).resolve().parents[2]
+VARSAYILAN_PILOT = KOK / "docs" / "arastirma" / "pilot-ornekleri"
+METIN_KODLARI = tuple(UST_ALAN_KODLARI) + tuple(ACIK_ALAN_KODLARI)
+
+
+def motor_olustur(spec: str, ollama_url: str = "http://127.0.0.1:11434", dil: str = "tur") -> MetinMotoru:
+    if spec == "kirpma":
+        return SadeceKirpmaMotoru()
+    if spec == "tesseract":
+        return TesseractMotoru(dil=dil)
+    if spec.startswith("ollama:"):
+        model = spec.split(":", 1)[1].strip()
+        if not model:
+            raise ValueError("Ollama model adı boş olamaz (ör. ollama:qwen3.5:4b)")
+        return OllamaMotoru(model=model, url=ollama_url, think=False)
+    raise ValueError(f"Desteklenmeyen motor tanımı: {spec!r}")
+
+
+def _form_metrikleri(cikti: dict, ref: dict, motor_aktif: bool) -> dict:
+    alanlar = {a["alan_kodu"]: a for a in cikti.get("alanlar", [])}
+    kirpilan = sum(1 for k in METIN_KODLARI if k in alanlar and alanlar[k].get("inceleme_gerekcesi") != "alan_siniri_dogrulanamadi")
+
+    bos_ref = [k for k in METIN_KODLARI if ref.get(k, {}).get("durum") == "boş"]
+    dolu_ref = [k for k in METIN_KODLARI if ref.get(k, {}).get("durum") == "okunabilir"]
+
+    bos_dogru = sum(1 for k in bos_ref if alanlar.get(k, {}).get("durum") == "boş")
+    yanlis_bos = sum(1 for k in dolu_ref if alanlar.get(k, {}).get("durum") == "boş")
+    bos_halusinasyon = sum(
+        1 for k in bos_ref
+        if okuyucu.metin_normalize(alanlar.get(k, {}).get("ham_deger"))
+    )
+
+    kisa_tam = 0
+    kisa_kucuk = 0
+    kisa_ref = [k for k in UST_ALAN_KODLARI if k in dolu_ref]
+    cer_hata = grafem_top = wer_hata = kelime_top = 0
+    sure_top = 0.0
+    cagrilan = 0
+    ornekler: list[dict] = []
+
+    for k in METIN_KODLARI:
+        a = alanlar.get(k, {})
+        if a.get("sure_sn", 0.0) > 0:
+            sure_top += float(a["sure_sn"])
+            cagrilan += 1
+
+    if motor_aktif:
+        for k in kisa_ref:
+            tahmin = okuyucu.metin_normalize(alanlar.get(k, {}).get("ham_deger"))
+            beklenen = okuyucu.metin_normalize(ref[k]["deger"])
+            tam = tahmin == beklenen
+            kucuk = okuyucu.turkce_kucult(tahmin) == okuyucu.turkce_kucult(beklenen)
+            kisa_tam += int(tam)
+            kisa_kucuk += int(kucuk)
+            if not kucuk:
+                ornekler.append({"alan": k, "beklenen": beklenen, "tahmin": tahmin})
+
+        for k in ACIK_ALAN_KODLARI:
+            if k not in dolu_ref:
+                continue
+            tahmin = alanlar.get(k, {}).get("ham_deger") or ""
+            beklenen = ref[k]["deger"] or ""
+            ch, gr = okuyucu.karakter_hatalari(tahmin, beklenen)
+            wh, kl = okuyucu.kelime_hatalari(tahmin, beklenen)
+            cer_hata += ch
+            grafem_top += gr
+            wer_hata += wh
+            kelime_top += kl
+            if ch > 0:
+                ornekler.append({
+                    "alan": k,
+                    "beklenen": beklenen,
+                    "tahmin": okuyucu.metin_normalize(tahmin),
+                    "cer": round(ch / max(1, gr), 3),
+                })
+
+    return {
+        "beklenen_kutu": len(METIN_KODLARI),
+        "kirpilan": kirpilan,
+        "bos_ref": len(bos_ref),
+        "bos_dogru": bos_dogru,
+        "dolu_ref": len(dolu_ref),
+        "yanlis_bos": yanlis_bos,
+        "bos_halusinasyon": bos_halusinasyon,
+        "kisa_ref": len(kisa_ref),
+        "kisa_tam": kisa_tam,
+        "kisa_kucuk": kisa_kucuk,
+        "cer_hata": cer_hata,
+        "grafem": grafem_top,
+        "wer_hata": wer_hata,
+        "kelime": kelime_top,
+        "sure_sn": sure_top,
+        "cagrilan": cagrilan,
+        "hatali_ornekler": ornekler,
+    }
+
+
+def _topla(satirlar: list[dict]) -> dict:
+    keys = (
+        "beklenen_kutu", "kirpilan", "bos_ref", "bos_dogru", "dolu_ref",
+        "yanlis_bos", "bos_halusinasyon", "kisa_ref", "kisa_tam", "kisa_kucuk",
+        "cer_hata", "grafem", "wer_hata", "kelime", "cagrilan",
+    )
+    top = {k: sum(s[k] for s in satirlar) for k in keys}
+    top["sure_sn"] = round(sum(s["sure_sn"] for s in satirlar), 2)
+    top["cer"] = round(top["cer_hata"] / top["grafem"], 4) if top["grafem"] else None
+    top["wer"] = round(top["wer_hata"] / top["kelime"], 4) if top["kelime"] else None
+    top["sn_alan"] = round(top["sure_sn"] / top["cagrilan"], 2) if top["cagrilan"] else 0.0
+    # 200 form × 9 el yazısı kutusu = 1.800 kutu için tahmini toplu süre (dk)
+    top["tahmini_200_form_dk"] = round((top["sn_alan"] * 1800) / 60.0, 1) if top["cagrilan"] else 0.0
+    return top
+
+
+def kiyasla(
+    pilot_dir: Path,
+    hedef: str,
+    motor_specleri: list[str],
+    ollama_url: str = "http://127.0.0.1:11434",
+    kirpim_klasoru: Path | None = None,
+) -> list[dict]:
+    sonuclar: list[dict] = []
+
+    tarama_hazir = None
+    if hedef in {"tarama-2026-11-30", "hepsi"}:
+        tdir = pilot_dir / "tarama-2026-11-30"
+        duz, _, _ = sablon_hazirla.sablon_hazirla(olcek_okuyucu.pdf_sayfalari(str(tdir / "bos-form.pdf")))
+        tmp_td = tempfile.TemporaryDirectory()
+        sab_yollari = []
+        for idx, gri in enumerate(duz, start=1):
+            p = Path(tmp_td.name) / f"sablon_{idx}.png"
+            okuyucu._png_yaz(p, gri)
+            sab_yollari.append(str(p))
+        sablon = olcek_okuyucu.sablon_yukle(sab_yollari)
+        hiz = hizalama.Hizalayici(sablon)
+        tbek = json.loads((tdir / "beklenen.json").read_text(encoding="utf-8"))["referans_formlar"]
+        tformlar = [(tdir / f"form-{i:02d}.pdf", tbek[f"TARAMA-{i:02d}"], f"TARAMA-{i:02d}") for i in range(1, 7)]
+        tarama_hazir = (tmp_td, sablon, hiz, tformlar)
+
+    aday_hazir = None
+    if hedef in {"aday-v1", "hepsi"}:
+        adir = pilot_dir / "aday-form"
+        sozlesme = sozlesme_okuyucu.sozlesme_yukle(adir / "aday-form-geometri.json", adir / "aday-form-bos.pdf")
+        abek = json.loads((pilot_dir / "beklenen.json").read_text(encoding="utf-8"))["referans_formlar"]["PILOT-A"]
+        bos_ref = {k: {"durum": "boş", "deger": None} for k in METIN_KODLARI}
+        aday_hazir = (
+            sozlesme,
+            [
+                (adir / "aday-form-bos.pdf", bos_ref, "ADAY-BOS"),
+                (adir / "aday-form-sentetik.pdf", abek, "PILOT-A"),
+            ],
+        )
+
+    try:
+        for spec in motor_specleri:
+            motor = motor_olustur(spec, ollama_url=ollama_url)
+            motor_aktif = not isinstance(motor, SadeceKirpmaMotoru)
+
+            if tarama_hazir is not None:
+                _, sablon, hiz, tformlar = tarama_hazir
+                form_raporlari = []
+                for pdf_yol, ref, ad in tformlar:
+                    kk = (kirpim_klasoru / "tarama" / motor.ad.replace(":", "_")) if kirpim_klasoru else None
+                    cikti = okuyucu.oku(
+                        str(pdf_yol),
+                        motor=motor,
+                        sayfa_gruplamasi="doğrulanmış",
+                        kirpim_klasoru=str(kk) if kk else None,
+                        sablon=sablon,
+                        hizalayici=hiz,
+                    )
+                    m = _form_metrikleri(cikti, ref, motor_aktif)
+                    m["form"] = ad
+                    form_raporlari.append(m)
+                sonuclar.append({
+                    "hedef": "tarama-2026-11-30",
+                    "motor": motor.ad,
+                    "ozet": _topla(form_raporlari),
+                    "formlar": form_raporlari,
+                })
+
+            if aday_hazir is not None:
+                sozlesme, aformlar = aday_hazir
+                form_raporlari = []
+                for pdf_yol, ref, ad in aformlar:
+                    kk = (kirpim_klasoru / "aday-v1" / motor.ad.replace(":", "_")) if kirpim_klasoru else None
+                    cikti = okuyucu.oku_sozlesme(
+                        pdf_yol,
+                        sozlesme,
+                        motor=motor,
+                        sayfa_gruplamasi="doğrulanmış",
+                        kirpim_klasoru=str(kk) if kk else None,
+                    )
+                    m = _form_metrikleri(cikti, ref, motor_aktif)
+                    m["form"] = ad
+                    form_raporlari.append(m)
+                sonuclar.append({
+                    "hedef": "aday-v1",
+                    "motor": motor.ad,
+                    "ozet": _topla(form_raporlari),
+                    "formlar": form_raporlari,
+                })
+    finally:
+        if tarama_hazir is not None:
+            tarama_hazir[0].cleanup()
+
+    return sonuclar
+
+
+def rapor_markdown(sonuclar: list[dict]) -> str:
+    satirlar = [
+        "# El yazısı yerel model kıyaslaması",
+        "",
+        "| Hedef | Motor | Kırpım | Boş doğru | Yanlış boş | Halüsinasyon | Kısa tam (Ham / Tr-küçük) | Açık CER | Açık WER | Süre (sn/alan) | 200 form tahmini |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for r in sonuclar:
+        o = r["ozet"]
+        cer_s = f"{o['cer']:.3f}" if o["cer"] is not None else "-"
+        wer_s = f"{o['wer']:.3f}" if o["wer"] is not None else "-"
+        kisa_s = f"{o['kisa_tam']}/{o['kisa_ref']} ({o['kisa_kucuk']}/{o['kisa_ref']})" if o["kisa_ref"] else "-"
+        satirlar.append(
+            f"| {r['hedef']} | `{r['motor']}` | {o['kirpilan']}/{o['beklenen_kutu']} | "
+            f"{o['bos_dogru']}/{o['bos_ref']} | {o['yanlis_bos']} | {o['bos_halusinasyon']} | "
+            f"{kisa_s} | {cer_s} | {wer_s} | {o['sure_sn']}s ({o['sn_alan']}s) | ~{o['tahmini_200_form_dk']} dk |"
+        )
+    return "\n".join(satirlar)
+
+
+def main(argv=None) -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--pilot-dir", type=Path, default=VARSAYILAN_PILOT, help="pilot örnekleri klasörü")
+    ap.add_argument("--hedef", choices=("tarama-2026-11-30", "aday-v1", "hepsi"), default="hepsi")
+    ap.add_argument(
+        "--motor",
+        action="append",
+        dest="motorlar",
+        default=None,
+        help="karşılaştırılacak motor (ör. kirpma, tesseract, ollama:qwen3.5:4b)",
+    )
+    ap.add_argument("--ollama-url", default="http://127.0.0.1:11434")
+    ap.add_argument("--kirpim-klasoru", type=Path, default=None)
+    ap.add_argument("--json", type=Path, default=None, help="ayrıntılı JSON çıktı yolu")
+    args = ap.parse_args(argv)
+
+    motorlar = args.motorlar or ["kirpma"]
+    sonuclar = kiyasla(
+        args.pilot_dir,
+        args.hedef,
+        motorlar,
+        ollama_url=args.ollama_url,
+        kirpim_klasoru=args.kirpim_klasoru,
+    )
+    if args.json is not None:
+        args.json.parent.mkdir(parents=True, exist_ok=True)
+        args.json.write_text(json.dumps(sonuclar, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(rapor_markdown(sonuclar))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

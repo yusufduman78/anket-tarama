@@ -215,14 +215,17 @@ Testler: `python -m unittest tests.test_sozlesme`.
 
 ## El yazısı okuyucu (`elyazisi/`)
 
-[Türkçe el yazısı araştırması](../docs/arastirma/turkce-el-yazisi-tanima.md) (#3), [çıktı biçimi](../docs/arastirma/cikti-bicimi.md) (#17) ve [veri işleme ortamı](../docs/arastirma/veri-isleme-ortami.md) (#19) notlarına uygun olarak Sayfa 1'deki 4 üst kısa alanı (`UST_BOLUM`, `UST_PROGRAM`, `UST_UYRUK`, `UST_CINSIYET`) ve Sayfa 2'deki 5 açık uçlu yanıt alanını (`ACIK_01`–`ACIK_05`) kırpar ve yerel bir motorla okur.
+[Türkçe el yazısı araştırması](../docs/arastirma/turkce-el-yazisi-tanima.md) (#3), [model ölçüm raporu](../docs/arastirma/el-yazisi-model-olcumu.md) (#74), [çıktı biçimi](../docs/arastirma/cikti-bicimi.md) (#17) ve [veri işleme ortamı](../docs/arastirma/veri-isleme-ortami.md) (#19) notlarına uygun olarak Sayfa 1'deki 4 üst kısa alanı (`UST_BOLUM`, `UST_PROGRAM`, `UST_UYRUK`, `UST_CINSIYET`) ve Sayfa 2'deki 5 açık uçlu yanıt alanını (`ACIK_01`–`ACIK_05`) kırpar ve yerel bir motorla okur.
 
 ```
 # Motorsuz: yalnızca alan kırpma, boş kutu ön filtresi ve #15/#17 güvenlik kontrolleri
 python -m prototip.elyazisi.olc docs/arastirma/pilot-ornekleri
 
+# Gerçek taramalarda (#35) ve aday-v1 sözleşmesinde (#67) yerel modellerin kıyaslanması
+python -m prototip.elyazisi.kiyasla --hedef hepsi --motor kirpma --motor ollama:qwen3.5:4b --motor ollama:qwen3-vl:4b-instruct
+
 # Yerel Ollama VLM ile (yalnızca localhost/127.0.0.1 kabul edilir)
-python -m prototip.elyazisi.olc docs/arastirma/pilot-ornekleri --motor ollama --model qwen2.5vl:3b
+python -m prototip.elyazisi.olc docs/arastirma/pilot-ornekleri --motor ollama --model qwen3.5:4b
 
 # Yerel Tesseract CLI ile (sentetik/basılı baseline)
 python -m prototip.elyazisi.olc docs/arastirma/pilot-ornekleri --motor tesseract
@@ -230,16 +233,20 @@ python -m prototip.elyazisi.olc docs/arastirma/pilot-ornekleri --motor tesseract
 
 ### Nasıl çalışır
 
-1. **Bölge kırpma (`kirpici.py`):** Tablo çizgilerinden Sayfa 1'deki 4 üst bilgi satırını (basılı etiket payı çıkarılarak) ve Sayfa 2'deki 5 açık uçlu yanıt kutusunu kırpar. İki sayfa arasında kayma olsa da (`bolunen-satir.pdf`) açık uçlu tablo sol dış çerçevenin ikinci parçasından dinamik olarak bulunur.
-2. **Boş kutu ön filtresi:** Koyu piksel sayısı ve oranı eşik altında kalan kutular VLM/OCR motoruna gönderilmeden `boş` olarak işaretlenir; böylece boş kutularda halüsinasyon önlenir ve 4 GB VRAM'de süre kazanılır.
-3. **Takılabilir yerel motorlar (`motor.py`):** `SadeceKirpmaMotoru` (varsayılan, dolu kutuları otomatik kabul etmez), yerel `OllamaMotoru` (`localhost` dışına istek atmayı reddeder, kırpımı en fazla 1024 px'e ölçekler) ve `TesseractMotoru` (CLI).
-4. **İnsan incelemesi:** Ollama ve Tesseract adaptörleri güven puanı üretmediğinden dolu alanların ham metni ve varsa sözlük önerisi incelemeye gider. İnceleme bekleyen metin kesinleşmiş değer olarak işlenmez.
-5. **Ölçüm (`olc.py`):** `beklenen.json` üzerindeki 9 metin alanını `#4` kurallarıyla ve `#15` güvenli sayfa gruplamasıyla doğrular. Ham metin kısa alanlarda tam eşleşme, açık uçlu alanlarda toplam düzenleme hatasının toplam referans grafem veya kelime sayısına bölünmesiyle ölçülür.
+1. **Üç kırpma yolu (`kirpici.py`):**
+   - `kirp()`: 150 dpi mevcut form PDF/görüntülerinde tablo çizgilerinden Sayfa 1'deki 4 üst bilgi satırını (basılı etiket payı çıkarılarak) ve Sayfa 2'deki 5 açık uçlu yanıt kutusunu kırpar. İki sayfa arasında kayma olsa da (`bolunen-satir.pdf`) açık uçlu tablo sol dış çerçevenin ikinci parçasından dinamik olarak bulunur.
+   - `kirp_hizali()` / `oku(..., sablon=..., hizalayici=...)`: Gerçek toplu taramaları (`#35`) `#48` `Hizalayici` ile boş şablona hizalar; şablon üzerinde satır bazlı etiket sonu sütununu bularak üst bilgi ve açık uçlu kutuları taşma payıyla keser (`tarama-2026-11-30/` içinde 54/54 kutu).
+   - `kirp_sozlesme()` / `oku_sozlesme(...)`: `geometri.json` v2 sözleşmeli yeni şablonda (`#67`, `aday-v1`) `kisa_yazi` ve `acik_uclu` alanlarını 300 dpi köşe/optik-kod hizalamasıyla ve şablon farkı boş kontrolüyle kırpar (18/18 kutu).
+2. **Boş kutu ön filtresi:** Koyu piksel sayısı ve oranı eşik altında kalan (veya hizalı yollarda şablondan anlamlı koyu fark üretmeyen) kutular VLM/OCR motoruna gönderilmeden `boş` olarak işaretlenir; böylece boş kutularda halüsinasyon önlenir ve 4 GB VRAM'de süre kazanılır.
+3. **Takılabilir yerel motorlar (`motor.py`):** `SadeceKirpmaMotoru` (varsayılan, dolu kutuları otomatik kabul etmez), yerel `OllamaMotoru` (`localhost` dışına istek atmayı reddeder, `think=False` destekler, kırpımı en fazla 1024 px'e ölçekler, VLM meta-boş/kod bloğu kalıplarını temizler) ve `TesseractMotoru` (CLI).
+4. **İnsan incelemesi:** Ollama ve Tesseract adaptörleri güven puanı üretmediğinden dolu alanların ham metni ve varsa sözlük önerisi (`VARSAYILAN_KISALTMALAR` + Türkçe küçük harf normalizasyonu) incelemeye gider. İnceleme bekleyen metin kesinleşmiş değer olarak işlenmez.
+5. **Ölçüm (`olc.py` ve `kiyasla.py`):** `olc.py`, `beklenen.json` üzerindeki 9 metin alanını `#4` kurallarıyla ve `#15` güvenli sayfa gruplamasıyla doğrular. `kiyasla.py` ise `tarama-2026-11-30` ve `aday-v1` üzerinde yerel motorları CER, WER, kısa alan tam/Türkçe-küçük eşleşmesi, boş kutu doğruluğu ve 200 form tahmini süresi açısından kıyaslar.
 
 ### Sınırlar
 
-- **Çözünürlük ve fotoğraf hizalama:** `olcek/` ile aynı 150 dpi düz görüntü varsayımını paylaşır; gerçek fotoğraflar için hizalama (homografi) entegrasyonu PR #48 sonrasında bağlanacaktır.
-- **Gerçek el yazısı ölçümü:** Programatik sentetik PDF'ler kırpma ve boru hattı doğrulaması sağlar; gerçek Türkçe el yazısı CER/WER değerleri elle doldurulmuş sentetik nüshalar (`#35`) ve yerel VLM ile ölçülecektir.
+- **El yazısı doğruluğu:** Gerçek taramalarda (`tarama-2026-11-30/`, `#74`) test edilen yerel 4 GB sınıfı modeller içinde en iyi sonucu `qwen3.5:4b` verdi (`0.266` CER, `3/20` ham ve `4/20` Türkçe-küçük kısa alan tam eşleşmesi, `0.66 sn/alan`). Bu oranlar nedeniyle el yazısı alanlarında otomatik kabul kapalı kalmalı, çıktılar `#18` insan incelemesinde taslak olarak kullanılmalıdır.
+- **Kapsam ve gerçek fotoğraf:** Hizalı gerçek tarama (`#35`) ve `aday-v1` v2 sözleşme (`#67`) yolları bağlandı; gerçek cep telefonu fotoğrafı ve 2. sürüm soru türlerinin birleşik inceleme akışına tam bağlanması (`#69` / `#77`) ayrıca ilerler.
+- **Tesseract ve kurum donanımı:** 4 GB VRAM tepe kullanımı ile `tesseract` (`tur`) karşılaştırması henüz kurum bilgisayarında ölçülmemiştir; ayrıntılar için [model ölçüm raporuna](../docs/arastirma/el-yazisi-model-olcumu.md) bakın.
 
 ## Birleşik okuyucu ve `#17`/`#18` çıktıları (`birlesik/`)
 
