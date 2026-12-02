@@ -136,11 +136,17 @@ def main(argv=None) -> int:
     ap.add_argument("--cikti", required=True, help="birlesik çıktılarının bulunduğu klasör (katman_a.jsonl/csv)")
     ap.add_argument("--kirpim-klasoru", action="append", default=[],
                     help="izinli kırpım/görüntü klasörü (tekrarlanabilir)")
+    ap.add_argument("--geometri", default=None,
+                    help="geometri.json sözleşme dosyası (soru metni, şık ve tür kuralları için)")
     ap.add_argument("--host", default="127.0.0.1", help="yerel sunucu adresi (varsayılan: 127.0.0.1)")
     ap.add_argument("--port", type=int, default=8765, help="port (varsayılan: 8765)")
     args = ap.parse_args(argv)
 
-    depo = IncelemeDeposu(args.cikti, goruntu_kokleri=args.kirpim_klasoru)
+    depo = IncelemeDeposu(
+        args.cikti,
+        goruntu_kokleri=args.kirpim_klasoru,
+        geometri_yolu=args.geometri,
+    )
     sunucu = sunucu_olustur(depo, host=args.host, port=args.port)
     print(f"Yerel inceleme arayüzü hazır: http://{args.host}:{sunucu.server_address[1]}/")
     print("Durdurmak için Ctrl+C basın.")

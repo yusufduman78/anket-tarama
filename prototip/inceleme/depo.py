@@ -12,11 +12,15 @@ from prototip.birlesik.akisi import (
     KATMAN_A_SUTUNLARI,
     TUM_ALAN_SIRASI,
 )
+from prototip.birlesik.sozlesme_kirpici import sozlesme_alan_haritasi
 
 BEKLEYEN_KARAR = "insan incelemesi gerekli"
 KABUL_KARARLARI = {"otomatik kabul", "incelemede onaylandi", "incelemede duzeltildi"}
 GECERLI_ISLEMLER = {"onayla", "duzelt", "bos", "coklu", "okunaksiz", "goruntu_eksik"}
 OLCEK_GECERLI_SIKLAR = {"1", "2", "3", "4", "5"}
+SECENEKLI_TURLER = {"olcek", "tek_secim", "evet_hayir", "coklu_secim"}
+COKLU_KABUL_TURLERI = {"coklu_secim"}
+VARSAYILAN_OLCEK_SECENEKLER = [{"kod": str(i), "etiket": str(i)} for i in range(1, 6)]
 BOS_DEGER_ISLEMLERI = {
     "bos": "boş",
     "okunaksiz": "okunaksız",
@@ -40,12 +44,12 @@ KATMAN_B_SUTUNLARI = (
 
 
 def _oncelik_hesapla(satir: dict) -> int:
-    """#18 dört aşamalı öncelik: 1=sayfa/form, 2=ölçek, 3=kısa alan, 4=açık uçlu."""
+    """#18 dört aşamalı öncelik: 1=sayfa/form, 2=ölçek/seçenekli, 3=kısa alan, 4=açık uçlu."""
     if satir.get("bolum") == "form" or satir.get("inceleme_gerekcesi") in ONCELIK_1_GEREKCELERI:
         return 1
-    if satir.get("bolum") == "olcek":
+    if satir.get("bolum") in SECENEKLI_TURLER or satir.get("soru_turu") in SECENEKLI_TURLER:
         return 2
-    if satir.get("bolum") == "ust_bilgi":
+    if satir.get("bolum") in {"ust_bilgi", "kisa_yazi"}:
         return 3
     return 4
 
@@ -64,28 +68,35 @@ def _bos_none(deger: str | None) -> str | None:
     return deger
 
 
-def _olcek_tek_dogrula(deger: str | None) -> str:
-    """Tek seçimli ölçek değerinin 1–5 arasında olduğunu doğrular."""
+def _secenek_tek_dogrula(deger: str | None, gecerli_kodlar: list[str]) -> str:
+    """Tek seçimli alan değerinin sözleşmedeki geçerli kodlardan biri olduğunu doğrular."""
     temiz = "" if deger is None else str(deger).strip()
-    if temiz not in OLCEK_GECERLI_SIKLAR:
-        raise ValueError("Ölçek tek seçim değeri 1 ile 5 arasında olmalıdır")
+    if temiz not in set(gecerli_kodlar):
+        kod_listesi = ", ".join(gecerli_kodlar)
+        raise ValueError(f"Seçenek değeri geçerli kodlardan biri olmalıdır ({kod_listesi})")
     return temiz
 
 
-def _olcek_coklu_dogrula(deger: str | None) -> str | None:
-    """Çoklu ölçek değerinin en az iki farklı 1–5 şık kodundan oluştuğunu doğrular."""
+def _secenek_coklu_dogrula(
+    deger: str | None,
+    gecerli_kodlar: list[str],
+    en_az: int = 2,
+) -> str | None:
+    """Çoklu seçim değerinin sözleşmedeki geçerli ve tekil kodlardan oluştuğunu doğrular."""
     if deger is None or str(deger).strip() == "":
         return None
     parcalar = [p.strip() for p in str(deger).split(";")]
+    kod_sirasi = {kod: idx for idx, kod in enumerate(gecerli_kodlar)}
     if (
-        len(parcalar) < 2
-        or any(p not in OLCEK_GECERLI_SIKLAR for p in parcalar)
+        len(parcalar) < en_az
+        or any(p not in kod_sirasi for p in parcalar)
         or len(set(parcalar)) != len(parcalar)
     ):
+        kod_listesi = ", ".join(gecerli_kodlar)
         raise ValueError(
-            "Ölçek çoklu değeri noktalı virgülle ayrılmış en az iki farklı 1–5 şık kodu olmalıdır"
+            f"Çoklu seçim değeri noktalı virgülle ayrılmış en az {en_az} farklı geçerli kod olmalıdır ({kod_listesi})"
         )
-    return ";".join(sorted(parcalar, key=int))
+    return ";".join(sorted(parcalar, key=lambda p: kod_sirasi[p]))
 
 
 class IncelemeDeposu:
@@ -95,6 +106,7 @@ class IncelemeDeposu:
         self,
         cikti_klasoru: Path | str,
         goruntu_kokleri: list[Path | str] | None = None,
+        geometri_yolu: Path | str | None = None,
     ) -> None:
         self.cikti_klasoru = Path(cikti_klasoru)
         if not self.cikti_klasoru.is_dir():
@@ -106,10 +118,42 @@ class IncelemeDeposu:
             if cozulen not in kokler:
                 kokler.append(cozulen)
         self.goruntu_kokleri = kokler
+        self._sozlesme_alanlar = (
+            sozlesme_alan_haritasi(geometri_yolu) if geometri_yolu is not None else {}
+        )
         self._kilit = threading.Lock()
 
         self.satirlar: list[dict] = self._satirlari_yukle()
         self._mevcut_sira_hatasi: dict[str, bool] = self._katman_b_sira_hatasi_oku()
+
+    def _alan_meta(self, satir: dict) -> tuple[str, list[dict[str, str]], str]:
+        """Sözleşmeden (veya eski form varsayılanından) soru türü, seçenekler ve soru metni döndür."""
+        kod = satir.get("alan_kodu", "")
+        if kod in self._sozlesme_alanlar:
+            meta = self._sozlesme_alanlar[kod]
+            return (
+                meta["soru_turu"],
+                [dict(s) for s in meta["secenekler"]],
+                meta["soru_metni"],
+            )
+
+        bolum = satir.get("bolum", "")
+        tur = satir.get("soru_turu") or (
+            "olcek"
+            if bolum == "olcek"
+            else "kisa_yazi"
+            if bolum == "ust_bilgi"
+            else "acik_uclu"
+            if bolum == "acik_uclu"
+            else bolum
+        )
+        if tur == "evet_hayir":
+            secenekler = [{"kod": "1", "etiket": "Evet"}, {"kod": "2", "etiket": "Hayır"}]
+        elif tur in SECENEKLI_TURLER:
+            secenekler = [dict(s) for s in VARSAYILAN_OLCEK_SECENEKLER]
+        else:
+            secenekler = []
+        return str(tur), secenekler, str(satir.get("soru_metni") or "")
 
     def _katman_b_sira_hatasi_oku(self) -> dict[str, bool]:
         yol = self.cikti_klasoru / "katman_b.csv"
@@ -168,8 +212,12 @@ class IncelemeDeposu:
             p = _oncelik_hesapla(s)
             if oncelik is not None and p != oncelik:
                 continue
+            tur, secenekler, soru_metni = self._alan_meta(s)
             kopya = {"oncelik": p}
             kopya.update(s)
+            kopya["soru_turu"] = tur
+            kopya["soru_metni"] = soru_metni
+            kopya["secenekler"] = secenekler
             sonuc.append(kopya)
         sonuc.sort(key=lambda r: (r["oncelik"], r["form_id"], r["alan_kodu"]))
         return sonuc
@@ -294,6 +342,11 @@ class IncelemeDeposu:
                     "sayfalar ilişkilendirilip form yeniden okunmalıdır"
                 )
 
+            tur, secenekler, _ = self._alan_meta(hedef)
+            gecerli_kodlar = [s["kod"] for s in secenekler]
+            secenekli = tur in SECENEKLI_TURLER and bool(gecerli_kodlar)
+            coklu_izinli = tur in COKLU_KABUL_TURLERI
+
             if islem in BOS_DEGER_ISLEMLERI:
                 if son_deger is not None and str(son_deger).strip() != "":
                     raise ValueError(f"'{islem}' işlemi değer alamaz; son_deger boş olmalıdır")
@@ -304,27 +357,43 @@ class IncelemeDeposu:
                 yeni_durum = beklenen_durum
                 yeni_deger: str | None = None
             elif islem == "coklu":
-                if hedef["bolum"] != "olcek":
-                    raise ValueError("Çoklu seçimi yalnızca ölçek alanlarında kullanılabilir")
+                if not secenekli:
+                    raise ValueError("Çoklu seçimi yalnızca seçenekli alanlarda kullanılabilir")
                 if durum and durum != "çoklu":
                     raise ValueError(f"'coklu' işlemi için geçersiz durum: {durum}")
-                yeni_deger = _olcek_coklu_dogrula(son_deger)
+                yeni_deger = _secenek_coklu_dogrula(
+                    son_deger,
+                    gecerli_kodlar,
+                    en_az=1 if coklu_izinli else 2,
+                )
                 yeni_karar = "incelemede duzeltildi"
                 yeni_durum = "çoklu"
             elif islem == "duzelt":
                 if son_deger is None or str(son_deger).strip() == "":
                     raise ValueError("Düzeltme işlemi için geçerli bir değer girilmelidir")
                 temiz = str(son_deger).strip()
-                yeni_durum = durum or ("tek seçim" if hedef["bolum"] == "olcek" else "okunabilir")
+                if secenekli:
+                    if coklu_izinli:
+                        parca_sayisi = len([p for p in temiz.split(";") if p.strip()])
+                        yeni_durum = durum or ("çoklu" if parca_sayisi > 1 else "tek seçim")
+                    else:
+                        yeni_durum = durum or "tek seçim"
+                else:
+                    yeni_durum = durum or "okunabilir"
+
                 if yeni_durum in {"boş", "okunaksız", "görüntü eksik", "belirsiz"}:
                     raise ValueError(f"Düzeltme işlemi için geçersiz durum: {yeni_durum}")
-                if hedef["bolum"] == "olcek":
+                if secenekli:
                     if yeni_durum == "tek seçim":
-                        yeni_deger = _olcek_tek_dogrula(temiz)
+                        yeni_deger = _secenek_tek_dogrula(temiz, gecerli_kodlar)
                     elif yeni_durum == "çoklu":
-                        yeni_deger = _olcek_coklu_dogrula(temiz)
+                        yeni_deger = _secenek_coklu_dogrula(
+                            temiz,
+                            gecerli_kodlar,
+                            en_az=1 if coklu_izinli else 2,
+                        )
                     else:
-                        raise ValueError(f"Ölçek alanı için geçersiz durum: {yeni_durum}")
+                        raise ValueError(f"Seçenekli alan için geçersiz durum: {yeni_durum}")
                 else:
                     if yeni_durum != "okunabilir":
                         raise ValueError(f"Metin alanı düzeltmesi için geçersiz durum: {yeni_durum}")
@@ -339,7 +408,7 @@ class IncelemeDeposu:
                 onerilen_deger = None if onerilen_raw in (None, "") else str(onerilen_raw).strip()
                 mevcut_durum = hedef.get("durum")
                 varsayilan_onay_durumu = (
-                    ("tek seçim" if hedef["bolum"] == "olcek" else "okunabilir")
+                    ("tek seçim" if secenekli else "okunabilir")
                     if mevcut_durum == "belirsiz"
                     else mevcut_durum
                 )
@@ -354,13 +423,17 @@ class IncelemeDeposu:
                     if son_deger is not None and str(son_deger).strip() != "":
                         raise ValueError(f"'{yeni_durum}' durumunda son_deger boş olmalıdır")
                     yeni_deger = None
-                elif hedef["bolum"] == "olcek":
+                elif secenekli:
                     if yeni_durum == "tek seçim":
-                        yeni_deger = _olcek_tek_dogrula(onay_deger)
+                        yeni_deger = _secenek_tek_dogrula(onay_deger, gecerli_kodlar)
                     elif yeni_durum == "çoklu":
-                        yeni_deger = _olcek_coklu_dogrula(onay_deger)
+                        yeni_deger = _secenek_coklu_dogrula(
+                            onay_deger,
+                            gecerli_kodlar,
+                            en_az=1 if coklu_izinli else 2,
+                        )
                     else:
-                        raise ValueError(f"Ölçek alanı için geçersiz durum: {yeni_durum}")
+                        raise ValueError(f"Seçenekli alan için geçersiz durum: {yeni_durum}")
                 else:
                     if onay_deger in (None, "") or str(onay_deger).strip() == "":
                         raise ValueError("Onaylanacak önerilen değer yok; lütfen değer girin veya durum seçin")
