@@ -248,6 +248,36 @@ python -m prototip.elyazisi.olc docs/arastirma/pilot-ornekleri --motor tesseract
 - **Kapsam ve gerçek fotoğraf:** Hizalı gerçek tarama (`#35`) ve `aday-v1` v2 sözleşme (`#67`) yolları bağlandı; gerçek cep telefonu fotoğrafı ve 2. sürüm soru türlerinin birleşik inceleme akışına tam bağlanması (`#69` / `#77`) ayrıca ilerler.
 - **Tesseract ve kurum donanımı:** 4 GB VRAM tepe kullanımı ile `tesseract` (`tur`) karşılaştırması henüz kurum bilgisayarında ölçülmemiştir; ayrıntılar için [model ölçüm raporuna](../docs/arastirma/el-yazisi-model-olcumu.md) bakın.
 
+## Şablon Stüdyosu arka planı (`sablon/`)
+
+[#76](https://github.com/yusufduman78/anket-tarama/issues/76)'daki Şablon Stüdyosu ekranının arka planı. Form tanımını denetler, önizler ve kaydeder. Baskı PDF'ini ve `geometri.json`'ı [#67'deki üretici](../docs/arastirma/pilot-ornekleri/aday-form/README.md) yapar; burada çizim kodu yoktur.
+
+```
+python -m prototip.sablon.studyo --tanim docs/arastirma/pilot-ornekleri/aday-form/aday-form-tanim.json --onizle onizleme-cikti
+python -m prototip.sablon.studyo --tanim yeni-form.json --kaydet kayitli-sablonlar
+```
+
+| İşlev | Ne yapar |
+|---|---|
+| `soru_turleri()` | 7 soru türü, tanımdaki yerleri ve yanıtlarının şimdilik otomatik okunup okunmadığı |
+| `yerlesik_tanimlar()` | Başlangıç olarak açılabilecek hazır tanımlar (`aday-v1`, `turler-ornek-v1`) |
+| `bos_sablon_kodu(kok)` | Yeni form için kullanılmayan en küçük şablon kodu (en çok 63) |
+| `tanimi_denetle(tanim)` | Form üretmeden bulunabilen bütün hatalar |
+| `onizle(tanim, klasor, kok)` | PDF, sözleşme ve `sayfa-N.png` (110 dpi); alan konumları 0–1 oranında. Yaklaşık 0,3–0,5 saniye |
+| `kaydet(tanim, kok)` | Formu `kok/<sablon_surumu>/` altına yazar; sorun varsa hiçbir şey yazmaz |
+
+Her sorun `yol` (ör. `ek_sorular/2/secenekler/1`), `alan_kodu` ve `mesaj` taşır; ekran hatayı ilgili kutunun yanında gösterebilir.
+
+**Engellenen hatalar:**
+- **Aynı şablon kodu:** Okuyucu formu koddan tanır. Araya soru eklenmiş ama kodu `aday-v1` ile aynı kalan bir form eski sözleşmeyle okunduğunda yanıtlar bir alt soruya yazılıp otomatik kabul edildi. Bu yüzden farklı formlar kodu ve adı paylaşamaz.
+- **Kaybolan yazı:** PDF kitaplığı kutusuna sığmayan metni hata vermeden basmaz. Üretilen PDF'in metni tanımla karşılaştırılır; basılmayan, sağdan taşan ya da üst üste binen yazı bildirilir. Yazı tipinde olmayan karakterler de yakalanır.
+- **Okunamayan form:** Kaydetmeden önce boş ve her ölçek satırı işaretli form okuyucuya okutulur.
+- **Kayıtlı formu değiştirmek:** Basılmış kâğıtlar o sözleşmeyle okunacağı için kayıtlı form değişmez. Değişiklik yeni ad ve kodla kaydedilir.
+
+**Sınırlar:**
+- Kod denetimi yalnız yerleşik şablonlara ve verilen `kok` klasörüne bakar. İki bilgisayar ayrı ayrı form kaydederse aynı kodu alabilir.
+- Okuma sınaması temiz, sentetik işaretlerle yapılır; gerçek baskı ve tarayıcı denemesinin yerini tutmaz. Yalnız ölçek satırlarını kapsar, çünkü öteki türlerin okuyucusu yok.
+
 ## Birleşik okuyucu ve `#17`/`#18` çıktıları (`birlesik/`)
 
 `olcek/` ve `elyazisi/` modüllerini değiştirmeden tek komutta birleştirir; 35 alanın tamamı için [çıktı biçimi](../docs/arastirma/cikti-bicimi.md) (`#17`) ve [insan incelemesi](../docs/arastirma/insan-incelemesi.md) (`#18`) dosyalarını üretir.
