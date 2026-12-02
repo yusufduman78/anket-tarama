@@ -1,6 +1,7 @@
 """Geometri sözleşmesi tabanlı kırpım ve soru türü inceleme testleri (#69)."""
 from __future__ import annotations
 
+import csv
 import json
 import tempfile
 import threading
@@ -264,6 +265,81 @@ class SozlesmeIncelemeTestleri(unittest.TestCase):
             k_olcek = depo.karar_kaydet("F-100", "OLCEK_01", "duzelt", operator="op_01", son_deger="5")
             self.assertEqual(k_olcek["durum"], "tek seçim")
             self.assertEqual(k_olcek["son_deger"], "5")
+
+            with open(cikti_dir / "katman_b.csv", encoding="utf-8-sig", newline="") as f:
+                b_satir = next(csv.DictReader(f))
+            self.assertEqual(b_satir["Q_COKLU"], "1;3")
+            self.assertEqual(b_satir["Q_TEK"], "2")
+            self.assertEqual(b_satir["Q_EH"], "1")
+            self.assertEqual(b_satir["OLCEK_01"], "5")
+
+    def test_sozlesme_oncelik_ve_kutucuklu_sayi_ve_kacis(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            kok = Path(tmp)
+            cikti_dir = kok / "cikti"
+            cikti_dir.mkdir()
+
+            geometri = {
+                "sema_surumu": "2.0",
+                "sablon_surumu": "sozlesme-v2",
+                "toplam_sayfa": 1,
+                "alanlar": [
+                    {
+                        "alan_kodu": "TEK_GENEL",
+                        "sayfa": 1,
+                        "soru_turu": "tek_secim",
+                        "metin": "Sözleşme öncelik testi",
+                        "secenekler": ["A", "B"],
+                        "x_mm": 20,
+                        "y_mm": 40,
+                        "w_mm": 120,
+                        "h_mm": 10,
+                    },
+                    {
+                        "alan_kodu": "SAYI_01",
+                        "sayfa": 1,
+                        "soru_turu": "kutucuklu_sayi",
+                        "metin": "Doğum yılı",
+                        "secenekler": [str(i) for i in range(10)],
+                        "x_mm": 20,
+                        "y_mm": 60,
+                        "w_mm": 120,
+                        "h_mm": 10,
+                    },
+                ],
+            }
+            geom_yol = kok / "geometri.json"
+            geom_yol.write_text(json.dumps(geometri, ensure_ascii=False), encoding="utf-8")
+
+            # katman_a satırında bolum genel ("alan") verilse de öncelik sözleşmeden (2 ve 3) gelmeli.
+            _jsonl_yaz(
+                cikti_dir / "katman_a.jsonl",
+                [
+                    _katman_a_satir("F-300", "alan", "TEK_GENEL", sablon_surumu="sozlesme-v2"),
+                    _katman_a_satir("F-300", "alan", "SAYI_01", sablon_surumu="sozlesme-v2"),
+                ],
+            )
+
+            depo = IncelemeDeposu(cikti_dir, geometri_yolu=geom_yol)
+            kuyruk = {r["alan_kodu"]: r for r in depo.kuyruk()}
+            self.assertEqual(kuyruk["TEK_GENEL"]["oncelik"], 2)
+            self.assertEqual(kuyruk["SAYI_01"]["oncelik"], 3)
+            ozet = depo.ozet()
+            self.assertEqual(ozet["oncelik_dagilimi"]["2"], 1)
+            self.assertEqual(ozet["oncelik_dagilimi"]["3"], 1)
+
+            sayi = depo.karar_kaydet("F-300", "SAYI_01", "duzelt", operator="op_01", son_deger="2026")
+            self.assertEqual(sayi["durum"], "okunabilir")
+            self.assertEqual(sayi["son_deger"], "2026")
+
+            with open(cikti_dir / "katman_b.csv", encoding="utf-8-sig", newline="") as f:
+                b_satir = next(csv.DictReader(f))
+            self.assertEqual(b_satir["SAYI_01"], "2026")
+
+            html = Path("prototip/inceleme/arayuz.html").read_text(encoding="utf-8")
+            self.assertIn("SECENEKLI_TURLER", html)
+            self.assertIn("&quot;", html)
+            self.assertIn("&#39;", html)
 
     def test_coklu_secim_tek_secenek_ve_onay_ayrimi(self):
         with tempfile.TemporaryDirectory() as tmp:

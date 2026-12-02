@@ -33,6 +33,10 @@ ONCELIK_1_GEREKCELERI = {
     "belirsiz_eslesme",
     "sayfa_tipi_belirsiz",
     "yerlesim_belirsiz",
+    "tekrarlanan_sayfa",
+    "kose_bulunamadi",
+    "kose_tutarsiz",
+    "optik_kod_okunamadi",
 }
 
 KATMAN_B_SUTUNLARI = (
@@ -43,13 +47,14 @@ KATMAN_B_SUTUNLARI = (
 )
 
 
-def _oncelik_hesapla(satir: dict) -> int:
+def _oncelik_hesapla(satir: dict, soru_turu: str | None = None) -> int:
     """#18 dört aşamalı öncelik: 1=sayfa/form, 2=ölçek/seçenekli, 3=kısa alan, 4=açık uçlu."""
     if satir.get("bolum") == "form" or satir.get("inceleme_gerekcesi") in ONCELIK_1_GEREKCELERI:
         return 1
-    if satir.get("bolum") in SECENEKLI_TURLER or satir.get("soru_turu") in SECENEKLI_TURLER:
+    etkin_tur = soru_turu or satir.get("soru_turu")
+    if satir.get("bolum") in SECENEKLI_TURLER or etkin_tur in SECENEKLI_TURLER:
         return 2
-    if satir.get("bolum") in {"ust_bilgi", "kisa_yazi"}:
+    if satir.get("bolum") in {"ust_bilgi", "kisa_yazi"} or etkin_tur in {"kisa_yazi", "kutucuklu_sayi"}:
         return 3
     return 4
 
@@ -209,10 +214,10 @@ class IncelemeDeposu:
         for s in self.satirlar:
             if s.get("inceleme_karari") != BEKLEYEN_KARAR:
                 continue
-            p = _oncelik_hesapla(s)
+            tur, secenekler, soru_metni = self._alan_meta(s)
+            p = _oncelik_hesapla(s, soru_turu=tur)
             if oncelik is not None and p != oncelik:
                 continue
-            tur, secenekler, soru_metni = self._alan_meta(s)
             kopya = {"oncelik": p}
             kopya.update(s)
             kopya["soru_turu"] = tur
@@ -242,7 +247,8 @@ class IncelemeDeposu:
                     duzelt += 1
                 else:
                     bekleyen += 1
-                    dagilim[str(_oncelik_hesapla(s))] += 1
+                    tur, _, _ = self._alan_meta(s)
+                    dagilim[str(_oncelik_hesapla(s, soru_turu=tur))] += 1
             return {
                 "toplam": len(self.satirlar),
                 "otomatik_kabul": otomatik,
@@ -252,7 +258,28 @@ class IncelemeDeposu:
                 "oncelik_dagilimi": dagilim,
             }
 
+    def _katman_b_alan_sirasi(self) -> list[str]:
+        sira = list(self._sozlesme_alanlar.keys()) if self._sozlesme_alanlar else list(TUM_ALAN_SIRASI)
+        mevcut = set(sira)
+        for r in self.satirlar:
+            kod = r.get("alan_kodu")
+            if not kod or kod == "FORM_ESLESME" or r.get("bolum") == "form":
+                continue
+            if kod not in mevcut:
+                sira.append(kod)
+                mevcut.add(kod)
+        return sira
+
+    def _katman_b_sutunlari(self) -> list[str]:
+        return (
+            ["form_id", "sablon_surumu", "birlesik_form_sayisi"]
+            + self._katman_b_alan_sirasi()
+            + ["otomatik_kabul_sayisi", "inceleme_sayisi", "eksik_alan_sayisi",
+               "sayfa_sira_hatasi", "kaynak_girdi"]
+        )
+
     def _katman_b_satirlari(self) -> list[dict]:
+        alan_sirasi = self._katman_b_alan_sirasi()
         form_sirasi: list[str] = []
         gruplar: dict[str, list[dict]] = {}
         for s in self.satirlar:
@@ -275,7 +302,7 @@ class IncelemeDeposu:
                 "sablon_surumu": ilk["sablon_surumu"],
                 "birlesik_form_sayisi": birlesik,
             }
-            for kod in TUM_ALAN_SIRASI:
+            for kod in alan_sirasi:
                 kayit = alan_harita.get(kod)
                 satir[kod] = (
                     kayit["son_deger"]
@@ -309,7 +336,7 @@ class IncelemeDeposu:
         )
         _csv_yaz(
             self.cikti_klasoru / "katman_b.csv",
-            KATMAN_B_SUTUNLARI,
+            self._katman_b_sutunlari(),
             self._katman_b_satirlari(),
         )
 
