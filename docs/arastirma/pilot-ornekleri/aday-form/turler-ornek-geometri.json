@@ -1,0 +1,1695 @@
+{
+  "sema_surumu": "2.0",
+  "sablon_surumu": "turler-ornek-v1",
+  "sablon_kodu": 2,
+  "tanim_ozeti": "4a118b4810de",
+  "toplam_sayfa": 2,
+  "olcek_secenek_sayisi": 5,
+  "olcek_kutu_boyut_mm": 5.0,
+  "sayfa_boyutu_mm": {
+    "w": 210.0,
+    "h": 297.0
+  },
+  "guvenli_icerik_y_mm": {
+    "ust": 20.0,
+    "alt": 276.0
+  },
+  "kose_isaretleri": {
+    "boyut_mm": 4.5,
+    "merkezler_mm": [
+      {
+        "ad": "sol_ust",
+        "x_mm": 12.0,
+        "y_mm": 12.0
+      },
+      {
+        "ad": "sag_ust",
+        "x_mm": 198.0,
+        "y_mm": 12.0
+      },
+      {
+        "ad": "sag_alt",
+        "x_mm": 198.0,
+        "y_mm": 285.0
+      },
+      {
+        "ad": "sol_alt",
+        "x_mm": 12.0,
+        "y_mm": 285.0
+      }
+    ]
+  },
+  "optik_kod": {
+    "x0_mm": 118.0,
+    "y0_mm": 10.4,
+    "boyut_mm": 3.2,
+    "adim_mm": 4.2,
+    "bit_sayisi": 16,
+    "baslangic_bitler": [
+      1,
+      1
+    ],
+    "bitis_bitler": [
+      0
+    ],
+    "sablon_kodu_bit_sayisi": 6,
+    "sayfa_bit_sayisi": 6,
+    "max_sablon_kodu": 63,
+    "max_sayfa": 63,
+    "sayfalar": {
+      "1": [
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      "2": [
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "ust_alanlar": [
+    {
+      "alan_kodu": "UST_PROGRAM",
+      "soru_turu": "kisa_yazi",
+      "etiket": "Programı",
+      "metin": "Programı",
+      "secenekler": [],
+      "sayfa": 1,
+      "x_mm": 16.0,
+      "y_mm": 44.0,
+      "w_mm": 85.0,
+      "h_mm": 10.5
+    },
+    {
+      "alan_kodu": "UST_DONEM",
+      "soru_turu": "kisa_yazi",
+      "etiket": "Dönem",
+      "metin": "Dönem",
+      "secenekler": [],
+      "sayfa": 1,
+      "x_mm": 109.0,
+      "y_mm": 44.0,
+      "w_mm": 85.0,
+      "h_mm": 10.5
+    }
+  ],
+  "olcek_satirlari": [
+    {
+      "alan_kodu": "OLCEK_01",
+      "soru_turu": "olcek",
+      "metin": "Ders içeriği hedeflerle uyumludur.",
+      "secenekler": [
+        {
+          "kod": "1",
+          "etiket": "Kesinlikle katılıyorum"
+        },
+        {
+          "kod": "2",
+          "etiket": "Katılıyorum"
+        },
+        {
+          "kod": "3",
+          "etiket": "Fikrim yok"
+        },
+        {
+          "kod": "4",
+          "etiket": "Katılmıyorum"
+        },
+        {
+          "kod": "5",
+          "etiket": "Kesinlikle katılmıyorum"
+        }
+      ],
+      "sayfa": 1,
+      "satir_y0_mm": 76.0,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 79.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 79.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 79.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 79.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 79.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_02",
+      "soru_turu": "olcek",
+      "metin": "Uygulama örnekleri konuyu pekiştirir.",
+      "secenekler": [
+        {
+          "kod": "1",
+          "etiket": "Kesinlikle katılıyorum"
+        },
+        {
+          "kod": "2",
+          "etiket": "Katılıyorum"
+        },
+        {
+          "kod": "3",
+          "etiket": "Fikrim yok"
+        },
+        {
+          "kod": "4",
+          "etiket": "Katılmıyorum"
+        },
+        {
+          "kod": "5",
+          "etiket": "Kesinlikle katılmıyorum"
+        }
+      ],
+      "sayfa": 1,
+      "satir_y0_mm": 87.6,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 90.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 90.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 90.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 90.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 90.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    }
+  ],
+  "acik_uclu_alanlar": [
+    {
+      "alan_kodu": "ACIK_01",
+      "soru_turu": "acik_uclu",
+      "metin": "Form düzeni hakkında ek görüşünüzü yazınız.",
+      "secenekler": [],
+      "sayfa": 1,
+      "x_mm": 83.0,
+      "y_mm": 110.6,
+      "w_mm": 111.0,
+      "h_mm": 17.2
+    }
+  ],
+  "alanlar": [
+    {
+      "alan_kodu": "EH_01",
+      "soru_turu": "evet_hayir",
+      "metin": "Ders materyallerine uzaktan erişimde sorun yaşadınız mı?",
+      "secenekler": [
+        {
+          "kod": "1",
+          "etiket": "Evet"
+        },
+        {
+          "kod": "2",
+          "etiket": "Hayır"
+        }
+      ],
+      "secim_kurali": "tek",
+      "sayfa": 1,
+      "satir_x0_mm": 16.0,
+      "satir_x1_mm": 194.0,
+      "satir_y0_mm": 139.0,
+      "satir_h_mm": 10.0,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 134.0,
+          "y_mm": 141.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 163.0,
+          "y_mm": 141.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "EH_02",
+      "soru_turu": "evet_hayir",
+      "metin": "Önümüzdeki dönem seçmeli proje dersine katılmak ister misiniz?",
+      "secenekler": [
+        {
+          "kod": "1",
+          "etiket": "Evet"
+        },
+        {
+          "kod": "2",
+          "etiket": "Hayır"
+        }
+      ],
+      "secim_kurali": "tek",
+      "sayfa": 1,
+      "satir_x0_mm": 16.0,
+      "satir_x1_mm": 194.0,
+      "satir_y0_mm": 152.0,
+      "satir_h_mm": 10.0,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 134.0,
+          "y_mm": 154.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 163.0,
+          "y_mm": 154.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "TEK_01",
+      "soru_turu": "tek_secim",
+      "metin": "Size en uygun ders katılım düzenini işaretleyiniz.",
+      "secenekler": [
+        {
+          "kod": "1",
+          "etiket": "Hafta içi akşam çevrim içi"
+        },
+        {
+          "kod": "2",
+          "etiket": "Hafta sonu yüz yüze"
+        },
+        {
+          "kod": "3",
+          "etiket": "Karma (hibrit) oturum"
+        },
+        {
+          "kod": "4",
+          "etiket": "Kayıttan asenkron izleme"
+        }
+      ],
+      "secim_kurali": "tek",
+      "sayfa": 1,
+      "satir_x0_mm": 16.0,
+      "satir_x1_mm": 194.0,
+      "satir_y0_mm": 165.0,
+      "satir_h_mm": 26.7,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 19.0,
+          "y_mm": 175.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 107.0,
+          "y_mm": 175.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 19.0,
+          "y_mm": 183.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 107.0,
+          "y_mm": 183.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "TEK_02",
+      "soru_turu": "tek_secim",
+      "metin": "En sık kullandığınız iletişim kanalını seçiniz.",
+      "secenekler": [
+        {
+          "kod": "1",
+          "etiket": "Kurumsal e-posta"
+        },
+        {
+          "kod": "2",
+          "etiket": "Öğrenme yönetim sistemi"
+        },
+        {
+          "kod": "3",
+          "etiket": "Bölüm duyuru panosu"
+        }
+      ],
+      "secim_kurali": "tek",
+      "sayfa": 1,
+      "satir_x0_mm": 16.0,
+      "satir_x1_mm": 194.0,
+      "satir_y0_mm": 194.7,
+      "satir_h_mm": 26.7,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 19.0,
+          "y_mm": 204.8,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 107.0,
+          "y_mm": 204.8,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 19.0,
+          "y_mm": 213.0,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "COKLU_01",
+      "soru_turu": "coklu_secim",
+      "metin": "Enstitüde yararlandığınız destek hizmetlerini işaretleyiniz.",
+      "secenekler": [
+        {
+          "kod": "1",
+          "etiket": "Akademik danışmanlık"
+        },
+        {
+          "kod": "2",
+          "etiket": "Kütüphane veri tabanları"
+        },
+        {
+          "kod": "3",
+          "etiket": "Laboratuvar altyapısı"
+        },
+        {
+          "kod": "4",
+          "etiket": "Yazılım ve lisans erişimi"
+        },
+        {
+          "kod": "5",
+          "etiket": "Kariyer ve proje rehberliği"
+        }
+      ],
+      "secim_kurali": "coklu",
+      "sayfa": 1,
+      "satir_x0_mm": 16.0,
+      "satir_x1_mm": 194.0,
+      "satir_y0_mm": 224.4,
+      "satir_h_mm": 39.1,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 19.0,
+          "y_mm": 238.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 107.0,
+          "y_mm": 238.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 19.0,
+          "y_mm": 246.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 107.0,
+          "y_mm": 246.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 19.0,
+          "y_mm": 255.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "COKLU_02",
+      "soru_turu": "coklu_secim",
+      "metin": "Tercih ettiğiniz değerlendirme yöntemlerini işaretleyiniz.",
+      "secenekler": [
+        {
+          "kod": "1",
+          "etiket": "Dönem projesi"
+        },
+        {
+          "kod": "2",
+          "etiket": "Kısa uygulama ödevleri"
+        },
+        {
+          "kod": "3",
+          "etiket": "Sözlü sunum"
+        },
+        {
+          "kod": "4",
+          "etiket": "Yazılı sınav"
+        }
+      ],
+      "secim_kurali": "coklu",
+      "sayfa": 2,
+      "satir_x0_mm": 16.0,
+      "satir_x1_mm": 194.0,
+      "satir_y0_mm": 20.0,
+      "satir_h_mm": 30.9,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 19.0,
+          "y_mm": 34.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 107.0,
+          "y_mm": 34.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 19.0,
+          "y_mm": 42.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 107.0,
+          "y_mm": 42.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "SAYI_01",
+      "soru_turu": "kutucuklu_sayi",
+      "metin": "Tamamladığınız toplam ders/kredi dilimini iki haneli olarak işaretleyiniz.",
+      "secenekler": [
+        {
+          "kod": "0",
+          "etiket": "0"
+        },
+        {
+          "kod": "1",
+          "etiket": "1"
+        },
+        {
+          "kod": "2",
+          "etiket": "2"
+        },
+        {
+          "kod": "3",
+          "etiket": "3"
+        },
+        {
+          "kod": "4",
+          "etiket": "4"
+        },
+        {
+          "kod": "5",
+          "etiket": "5"
+        },
+        {
+          "kod": "6",
+          "etiket": "6"
+        },
+        {
+          "kod": "7",
+          "etiket": "7"
+        },
+        {
+          "kod": "8",
+          "etiket": "8"
+        },
+        {
+          "kod": "9",
+          "etiket": "9"
+        }
+      ],
+      "hane_sayisi": 2,
+      "sayfa": 2,
+      "satir_x0_mm": 16.0,
+      "satir_x1_mm": 194.0,
+      "satir_y0_mm": 53.9,
+      "satir_h_mm": 29.8,
+      "haneler": [
+        {
+          "hane": 1,
+          "etiket": "Onlar",
+          "kutular": [
+            {
+              "secenek": 0,
+              "x_mm": 50.9,
+              "y_mm": 68.6,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 1,
+              "x_mm": 65.7,
+              "y_mm": 68.6,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 2,
+              "x_mm": 80.5,
+              "y_mm": 68.6,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 3,
+              "x_mm": 95.3,
+              "y_mm": 68.6,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 4,
+              "x_mm": 110.1,
+              "y_mm": 68.6,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 5,
+              "x_mm": 124.9,
+              "y_mm": 68.6,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 6,
+              "x_mm": 139.7,
+              "y_mm": 68.6,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 7,
+              "x_mm": 154.5,
+              "y_mm": 68.6,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 8,
+              "x_mm": 169.3,
+              "y_mm": 68.6,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 9,
+              "x_mm": 184.1,
+              "y_mm": 68.6,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            }
+          ]
+        },
+        {
+          "hane": 2,
+          "etiket": "Birler",
+          "kutular": [
+            {
+              "secenek": 0,
+              "x_mm": 50.9,
+              "y_mm": 77.0,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 1,
+              "x_mm": 65.7,
+              "y_mm": 77.0,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 2,
+              "x_mm": 80.5,
+              "y_mm": 77.0,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 3,
+              "x_mm": 95.3,
+              "y_mm": 77.0,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 4,
+              "x_mm": 110.1,
+              "y_mm": 77.0,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 5,
+              "x_mm": 124.9,
+              "y_mm": 77.0,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 6,
+              "x_mm": 139.7,
+              "y_mm": 77.0,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 7,
+              "x_mm": 154.5,
+              "y_mm": 77.0,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 8,
+              "x_mm": 169.3,
+              "y_mm": 77.0,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 9,
+              "x_mm": 184.1,
+              "y_mm": 77.0,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            }
+          ]
+        }
+      ],
+      "kutular": [
+        {
+          "hane": 1,
+          "secenek": "h1_0",
+          "rakam": 0,
+          "x_mm": 50.9,
+          "y_mm": 68.6,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 1,
+          "secenek": "h1_1",
+          "rakam": 1,
+          "x_mm": 65.7,
+          "y_mm": 68.6,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 1,
+          "secenek": "h1_2",
+          "rakam": 2,
+          "x_mm": 80.5,
+          "y_mm": 68.6,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 1,
+          "secenek": "h1_3",
+          "rakam": 3,
+          "x_mm": 95.3,
+          "y_mm": 68.6,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 1,
+          "secenek": "h1_4",
+          "rakam": 4,
+          "x_mm": 110.1,
+          "y_mm": 68.6,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 1,
+          "secenek": "h1_5",
+          "rakam": 5,
+          "x_mm": 124.9,
+          "y_mm": 68.6,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 1,
+          "secenek": "h1_6",
+          "rakam": 6,
+          "x_mm": 139.7,
+          "y_mm": 68.6,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 1,
+          "secenek": "h1_7",
+          "rakam": 7,
+          "x_mm": 154.5,
+          "y_mm": 68.6,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 1,
+          "secenek": "h1_8",
+          "rakam": 8,
+          "x_mm": 169.3,
+          "y_mm": 68.6,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 1,
+          "secenek": "h1_9",
+          "rakam": 9,
+          "x_mm": 184.1,
+          "y_mm": 68.6,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 2,
+          "secenek": "h2_0",
+          "rakam": 0,
+          "x_mm": 50.9,
+          "y_mm": 77.0,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 2,
+          "secenek": "h2_1",
+          "rakam": 1,
+          "x_mm": 65.7,
+          "y_mm": 77.0,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 2,
+          "secenek": "h2_2",
+          "rakam": 2,
+          "x_mm": 80.5,
+          "y_mm": 77.0,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 2,
+          "secenek": "h2_3",
+          "rakam": 3,
+          "x_mm": 95.3,
+          "y_mm": 77.0,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 2,
+          "secenek": "h2_4",
+          "rakam": 4,
+          "x_mm": 110.1,
+          "y_mm": 77.0,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 2,
+          "secenek": "h2_5",
+          "rakam": 5,
+          "x_mm": 124.9,
+          "y_mm": 77.0,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 2,
+          "secenek": "h2_6",
+          "rakam": 6,
+          "x_mm": 139.7,
+          "y_mm": 77.0,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 2,
+          "secenek": "h2_7",
+          "rakam": 7,
+          "x_mm": 154.5,
+          "y_mm": 77.0,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 2,
+          "secenek": "h2_8",
+          "rakam": 8,
+          "x_mm": 169.3,
+          "y_mm": 77.0,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 2,
+          "secenek": "h2_9",
+          "rakam": 9,
+          "x_mm": 184.1,
+          "y_mm": 77.0,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "SAYI_02",
+      "soru_turu": "kutucuklu_sayi",
+      "metin": "Anketi doldurduğunuz yılı dört haneli olarak işaretleyiniz.",
+      "secenekler": [
+        {
+          "kod": "0",
+          "etiket": "0"
+        },
+        {
+          "kod": "1",
+          "etiket": "1"
+        },
+        {
+          "kod": "2",
+          "etiket": "2"
+        },
+        {
+          "kod": "3",
+          "etiket": "3"
+        },
+        {
+          "kod": "4",
+          "etiket": "4"
+        },
+        {
+          "kod": "5",
+          "etiket": "5"
+        },
+        {
+          "kod": "6",
+          "etiket": "6"
+        },
+        {
+          "kod": "7",
+          "etiket": "7"
+        },
+        {
+          "kod": "8",
+          "etiket": "8"
+        },
+        {
+          "kod": "9",
+          "etiket": "9"
+        }
+      ],
+      "hane_sayisi": 4,
+      "sayfa": 2,
+      "satir_x0_mm": 16.0,
+      "satir_x1_mm": 194.0,
+      "satir_y0_mm": 86.7,
+      "satir_h_mm": 46.6,
+      "haneler": [
+        {
+          "hane": 1,
+          "etiket": "Binler",
+          "kutular": [
+            {
+              "secenek": 0,
+              "x_mm": 50.9,
+              "y_mm": 101.4,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 1,
+              "x_mm": 65.7,
+              "y_mm": 101.4,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 2,
+              "x_mm": 80.5,
+              "y_mm": 101.4,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 3,
+              "x_mm": 95.3,
+              "y_mm": 101.4,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 4,
+              "x_mm": 110.1,
+              "y_mm": 101.4,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 5,
+              "x_mm": 124.9,
+              "y_mm": 101.4,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 6,
+              "x_mm": 139.7,
+              "y_mm": 101.4,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 7,
+              "x_mm": 154.5,
+              "y_mm": 101.4,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 8,
+              "x_mm": 169.3,
+              "y_mm": 101.4,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 9,
+              "x_mm": 184.1,
+              "y_mm": 101.4,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            }
+          ]
+        },
+        {
+          "hane": 2,
+          "etiket": "Yüzler",
+          "kutular": [
+            {
+              "secenek": 0,
+              "x_mm": 50.9,
+              "y_mm": 109.8,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 1,
+              "x_mm": 65.7,
+              "y_mm": 109.8,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 2,
+              "x_mm": 80.5,
+              "y_mm": 109.8,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 3,
+              "x_mm": 95.3,
+              "y_mm": 109.8,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 4,
+              "x_mm": 110.1,
+              "y_mm": 109.8,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 5,
+              "x_mm": 124.9,
+              "y_mm": 109.8,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 6,
+              "x_mm": 139.7,
+              "y_mm": 109.8,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 7,
+              "x_mm": 154.5,
+              "y_mm": 109.8,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 8,
+              "x_mm": 169.3,
+              "y_mm": 109.8,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 9,
+              "x_mm": 184.1,
+              "y_mm": 109.8,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            }
+          ]
+        },
+        {
+          "hane": 3,
+          "etiket": "Onlar",
+          "kutular": [
+            {
+              "secenek": 0,
+              "x_mm": 50.9,
+              "y_mm": 118.2,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 1,
+              "x_mm": 65.7,
+              "y_mm": 118.2,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 2,
+              "x_mm": 80.5,
+              "y_mm": 118.2,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 3,
+              "x_mm": 95.3,
+              "y_mm": 118.2,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 4,
+              "x_mm": 110.1,
+              "y_mm": 118.2,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 5,
+              "x_mm": 124.9,
+              "y_mm": 118.2,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 6,
+              "x_mm": 139.7,
+              "y_mm": 118.2,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 7,
+              "x_mm": 154.5,
+              "y_mm": 118.2,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 8,
+              "x_mm": 169.3,
+              "y_mm": 118.2,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 9,
+              "x_mm": 184.1,
+              "y_mm": 118.2,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            }
+          ]
+        },
+        {
+          "hane": 4,
+          "etiket": "Birler",
+          "kutular": [
+            {
+              "secenek": 0,
+              "x_mm": 50.9,
+              "y_mm": 126.6,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 1,
+              "x_mm": 65.7,
+              "y_mm": 126.6,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 2,
+              "x_mm": 80.5,
+              "y_mm": 126.6,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 3,
+              "x_mm": 95.3,
+              "y_mm": 126.6,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 4,
+              "x_mm": 110.1,
+              "y_mm": 126.6,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 5,
+              "x_mm": 124.9,
+              "y_mm": 126.6,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 6,
+              "x_mm": 139.7,
+              "y_mm": 126.6,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 7,
+              "x_mm": 154.5,
+              "y_mm": 126.6,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 8,
+              "x_mm": 169.3,
+              "y_mm": 126.6,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            },
+            {
+              "secenek": 9,
+              "x_mm": 184.1,
+              "y_mm": 126.6,
+              "w_mm": 5.0,
+              "h_mm": 5.0
+            }
+          ]
+        }
+      ],
+      "kutular": [
+        {
+          "hane": 1,
+          "secenek": "h1_0",
+          "rakam": 0,
+          "x_mm": 50.9,
+          "y_mm": 101.4,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 1,
+          "secenek": "h1_1",
+          "rakam": 1,
+          "x_mm": 65.7,
+          "y_mm": 101.4,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 1,
+          "secenek": "h1_2",
+          "rakam": 2,
+          "x_mm": 80.5,
+          "y_mm": 101.4,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 1,
+          "secenek": "h1_3",
+          "rakam": 3,
+          "x_mm": 95.3,
+          "y_mm": 101.4,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 1,
+          "secenek": "h1_4",
+          "rakam": 4,
+          "x_mm": 110.1,
+          "y_mm": 101.4,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 1,
+          "secenek": "h1_5",
+          "rakam": 5,
+          "x_mm": 124.9,
+          "y_mm": 101.4,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 1,
+          "secenek": "h1_6",
+          "rakam": 6,
+          "x_mm": 139.7,
+          "y_mm": 101.4,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 1,
+          "secenek": "h1_7",
+          "rakam": 7,
+          "x_mm": 154.5,
+          "y_mm": 101.4,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 1,
+          "secenek": "h1_8",
+          "rakam": 8,
+          "x_mm": 169.3,
+          "y_mm": 101.4,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 1,
+          "secenek": "h1_9",
+          "rakam": 9,
+          "x_mm": 184.1,
+          "y_mm": 101.4,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 2,
+          "secenek": "h2_0",
+          "rakam": 0,
+          "x_mm": 50.9,
+          "y_mm": 109.8,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 2,
+          "secenek": "h2_1",
+          "rakam": 1,
+          "x_mm": 65.7,
+          "y_mm": 109.8,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 2,
+          "secenek": "h2_2",
+          "rakam": 2,
+          "x_mm": 80.5,
+          "y_mm": 109.8,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 2,
+          "secenek": "h2_3",
+          "rakam": 3,
+          "x_mm": 95.3,
+          "y_mm": 109.8,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 2,
+          "secenek": "h2_4",
+          "rakam": 4,
+          "x_mm": 110.1,
+          "y_mm": 109.8,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 2,
+          "secenek": "h2_5",
+          "rakam": 5,
+          "x_mm": 124.9,
+          "y_mm": 109.8,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 2,
+          "secenek": "h2_6",
+          "rakam": 6,
+          "x_mm": 139.7,
+          "y_mm": 109.8,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 2,
+          "secenek": "h2_7",
+          "rakam": 7,
+          "x_mm": 154.5,
+          "y_mm": 109.8,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 2,
+          "secenek": "h2_8",
+          "rakam": 8,
+          "x_mm": 169.3,
+          "y_mm": 109.8,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 2,
+          "secenek": "h2_9",
+          "rakam": 9,
+          "x_mm": 184.1,
+          "y_mm": 109.8,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 3,
+          "secenek": "h3_0",
+          "rakam": 0,
+          "x_mm": 50.9,
+          "y_mm": 118.2,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 3,
+          "secenek": "h3_1",
+          "rakam": 1,
+          "x_mm": 65.7,
+          "y_mm": 118.2,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 3,
+          "secenek": "h3_2",
+          "rakam": 2,
+          "x_mm": 80.5,
+          "y_mm": 118.2,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 3,
+          "secenek": "h3_3",
+          "rakam": 3,
+          "x_mm": 95.3,
+          "y_mm": 118.2,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 3,
+          "secenek": "h3_4",
+          "rakam": 4,
+          "x_mm": 110.1,
+          "y_mm": 118.2,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 3,
+          "secenek": "h3_5",
+          "rakam": 5,
+          "x_mm": 124.9,
+          "y_mm": 118.2,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 3,
+          "secenek": "h3_6",
+          "rakam": 6,
+          "x_mm": 139.7,
+          "y_mm": 118.2,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 3,
+          "secenek": "h3_7",
+          "rakam": 7,
+          "x_mm": 154.5,
+          "y_mm": 118.2,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 3,
+          "secenek": "h3_8",
+          "rakam": 8,
+          "x_mm": 169.3,
+          "y_mm": 118.2,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 3,
+          "secenek": "h3_9",
+          "rakam": 9,
+          "x_mm": 184.1,
+          "y_mm": 118.2,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 4,
+          "secenek": "h4_0",
+          "rakam": 0,
+          "x_mm": 50.9,
+          "y_mm": 126.6,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 4,
+          "secenek": "h4_1",
+          "rakam": 1,
+          "x_mm": 65.7,
+          "y_mm": 126.6,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 4,
+          "secenek": "h4_2",
+          "rakam": 2,
+          "x_mm": 80.5,
+          "y_mm": 126.6,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 4,
+          "secenek": "h4_3",
+          "rakam": 3,
+          "x_mm": 95.3,
+          "y_mm": 126.6,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 4,
+          "secenek": "h4_4",
+          "rakam": 4,
+          "x_mm": 110.1,
+          "y_mm": 126.6,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 4,
+          "secenek": "h4_5",
+          "rakam": 5,
+          "x_mm": 124.9,
+          "y_mm": 126.6,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 4,
+          "secenek": "h4_6",
+          "rakam": 6,
+          "x_mm": 139.7,
+          "y_mm": 126.6,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 4,
+          "secenek": "h4_7",
+          "rakam": 7,
+          "x_mm": 154.5,
+          "y_mm": 126.6,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 4,
+          "secenek": "h4_8",
+          "rakam": 8,
+          "x_mm": 169.3,
+          "y_mm": 126.6,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "hane": 4,
+          "secenek": "h4_9",
+          "rakam": 9,
+          "x_mm": 184.1,
+          "y_mm": 126.6,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    }
+  ]
+}

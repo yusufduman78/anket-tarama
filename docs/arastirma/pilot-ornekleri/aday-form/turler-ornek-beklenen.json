@@ -1,0 +1,62 @@
+{
+  "sablon_surumu": "turler-ornek-v1",
+  "sema_surumu": "2.0",
+  "kaynak": "turler-ornek-tanim.json üzerinden #67 sentetik soru türleri testi",
+  "isaret_ve_metin_kaynagi": "programatik sentetik veri",
+  "referans_formlar": {
+    "TURLER-A": {
+      "UST_PROGRAM": {
+        "durum": "okunabilir",
+        "deger": "Yapay Zeka ve Veri Bilimi"
+      },
+      "UST_DONEM": {
+        "durum": "okunabilir",
+        "deger": "2026 Güz"
+      },
+      "OLCEK_01": {
+        "durum": "tek seçim",
+        "deger": "2"
+      },
+      "OLCEK_02": {
+        "durum": "tek seçim",
+        "deger": "1"
+      },
+      "ACIK_01": {
+        "durum": "dolu",
+        "deger": "Çoklu seçim ve kutucuklu sayı alanları net görünüyor."
+      },
+      "EH_01": {
+        "durum": "tek seçim",
+        "deger": "2"
+      },
+      "EH_02": {
+        "durum": "tek seçim",
+        "deger": "1"
+      },
+      "TEK_01": {
+        "durum": "tek seçim",
+        "deger": "3"
+      },
+      "TEK_02": {
+        "durum": "boş",
+        "deger": null
+      },
+      "COKLU_01": {
+        "durum": "çoklu",
+        "deger": "1;3;5"
+      },
+      "COKLU_02": {
+        "durum": "çoklu",
+        "deger": "2;4"
+      },
+      "SAYI_01": {
+        "durum": "dolu",
+        "deger": "06"
+      },
+      "SAYI_02": {
+        "durum": "dolu",
+        "deger": "2025"
+      }
+    }
+  }
+}

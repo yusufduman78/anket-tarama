@@ -1,0 +1,98 @@
+{
+  "sablon_surumu": "turler-ornek-v1",
+  "sablon_kodu": 2,
+  "baslik": "SORU TÜRLERİ SENTETİK ÖRNEK ANKETİ",
+  "yonerge": "Bu örnek form farklı soru türlerinin baskı düzenini ve geometri sözleşmesini doğrular. İşaretlenecek kutuların ortasına net bir X koyunuz.",
+  "acik_uclu_gizlilik_notu": "Lütfen kişisel veri yazmayınız.",
+  "ust_alanlar": [
+    {"alan_kodu": "UST_PROGRAM", "etiket": "Programı"},
+    {"alan_kodu": "UST_DONEM", "etiket": "Dönem"}
+  ],
+  "olcek_basligi": "Katılım Ölçeği",
+  "olcek_secenekleri": [
+    "Kesinlikle katılıyorum",
+    "Katılıyorum",
+    "Fikrim yok",
+    "Katılmıyorum",
+    "Kesinlikle katılmıyorum"
+  ],
+  "olcek_sorulari": [
+    {"alan_kodu": "OLCEK_01", "metin": "Ders içeriği hedeflerle uyumludur."},
+    {"alan_kodu": "OLCEK_02", "metin": "Uygulama örnekleri konuyu pekiştirir."}
+  ],
+  "acik_uclu_sorular": [
+    {"alan_kodu": "ACIK_01", "metin": "Form düzeni hakkında ek görüşünüzü yazınız."}
+  ],
+  "ek_sorular_basligi": "Ek Soru Türleri",
+  "ek_sorular": [
+    {
+      "alan_kodu": "EH_01",
+      "soru_turu": "evet_hayir",
+      "metin": "Ders materyallerine uzaktan erişimde sorun yaşadınız mı?"
+    },
+    {
+      "alan_kodu": "EH_02",
+      "soru_turu": "evet_hayir",
+      "metin": "Önümüzdeki dönem seçmeli proje dersine katılmak ister misiniz?",
+      "secenekler": ["Evet", "Hayır"]
+    },
+    {
+      "alan_kodu": "TEK_01",
+      "soru_turu": "tek_secim",
+      "metin": "Size en uygun ders katılım düzenini işaretleyiniz.",
+      "secenekler": [
+        "Hafta içi akşam çevrim içi",
+        "Hafta sonu yüz yüze",
+        "Karma (hibrit) oturum",
+        "Kayıttan asenkron izleme"
+      ]
+    },
+    {
+      "alan_kodu": "TEK_02",
+      "soru_turu": "tek_secim",
+      "metin": "En sık kullandığınız iletişim kanalını seçiniz.",
+      "secenekler": [
+        "Kurumsal e-posta",
+        "Öğrenme yönetim sistemi",
+        "Bölüm duyuru panosu"
+      ]
+    },
+    {
+      "alan_kodu": "COKLU_01",
+      "soru_turu": "coklu_secim",
+      "metin": "Enstitüde yararlandığınız destek hizmetlerini işaretleyiniz.",
+      "secenekler": [
+        "Akademik danışmanlık",
+        "Kütüphane veri tabanları",
+        "Laboratuvar altyapısı",
+        "Yazılım ve lisans erişimi",
+        "Kariyer ve proje rehberliği"
+      ]
+    },
+    {
+      "alan_kodu": "COKLU_02",
+      "soru_turu": "coklu_secim",
+      "metin": "Tercih ettiğiniz değerlendirme yöntemlerini işaretleyiniz.",
+      "secenekler": [
+        "Dönem projesi",
+        "Kısa uygulama ödevleri",
+        "Sözlü sunum",
+        "Yazılı sınav"
+      ]
+    },
+    {
+      "alan_kodu": "SAYI_01",
+      "soru_turu": "kutucuklu_sayi",
+      "metin": "Tamamladığınız toplam ders/kredi dilimini iki haneli olarak işaretleyiniz.",
+      "hane_sayisi": 2,
+      "hane_etiketleri": ["Onlar", "Birler"]
+    },
+    {
+      "alan_kodu": "SAYI_02",
+      "soru_turu": "kutucuklu_sayi",
+      "metin": "Anketi doldurduğunuz yılı dört haneli olarak işaretleyiniz.",
+      "hane_sayisi": 4,
+      "hane_etiketleri": ["Binler", "Yüzler", "Onlar", "Birler"]
+    }
+  ]
+}
