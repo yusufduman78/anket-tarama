@@ -349,8 +349,8 @@ def sozlesme_form_oku(
             karar = a["inceleme_karari"]
             ham = a.get("deger")
             son = ham if karar == KABUL else None
-            durum = a["durum"]
             gerekce = a.get("inceleme_gerekcesi")
+            durum = "görüntü eksik" if gerekce == "eksik_sayfa" else a["durum"]
         else:
             karar = "insan incelemesi gerekli"
             ham = None

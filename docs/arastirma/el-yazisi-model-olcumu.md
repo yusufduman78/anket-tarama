@@ -85,25 +85,52 @@
 
 ---
 
-## 5. Karar 0004 ve sonraki adımlar için öneri
+## 5. Issue #81 doğruluk artırma deneyleri ve hibrit mimari (2026-12-02)
 
-- **[Öneri — Karar 0004 adayı]:** Yerel el yazısı tanıma motoru olarak birincil aday **`ollama:qwen3.5:4b` (`think=False`)** olmalıdır. 3.4 GB ağırlığıyla 4 GB VRAM sınıfına yaklaşır *(kesin VRAM ve OOM testi kurum PC'de doğrulanmalıdır — [Varsayım])*, gerçek taramada en düşük açık uçlu hata (`0.266` CER), en yüksek kısa alan tutarlılığı (`4/20` Tr-küçük) ve toplu işleme uygun hız (`0.66 sn/alan`, ~20 dk / 200 form) sunar.
-- **[Doğrulanmış / Öneri] Otomatik kabul kesinlikle kapalı kalmalı:** En iyi modelin dahi gerçek el yazısında kısa alan ham doğruluğu `%15` (`3/20`) ve açık uçlu CER'i `%26.6` olduğundan, el yazısı alanlarında üretilen metin yalnızca **insan incelemesinde ön-doldurma (taslak öneri)** olarak sunulmalı; `#18` inceleme kuyruğundan insan onayı geçmeden kesinleşmiş yanıt (`katman_b.csv`) olarak yazılmamalıdır.
-- **[Öneri] İnce ayar / sertleştirme fikirleri:**
-  1. `vlm_metin_temizle` içine yönerge yankısı (`"Basılı kutu çerçevesini yok say"`, `"Bu görselde bir anket formunun"`) süzgeci eklenmeli ve silik leke kutuları için ön filtrede bileşen/kenar yoğunluğu testi değerlendirilmelidir (`form-01 ACIK_04`).
-  2. Eğer kurumda 8 GB+ VRAM GPU'lu bir makine sağlanabilirse `qwen3.5:9b` ve `qwen3-vl:8b-instruct` modelleri aynı `kiyasla.py` komutuyla kıyaslanmalıdır.
-  3. Kurum bilgisayarına (Windows + GPU) kurulduğunda `tesseract` (Turkish `tur` paketi) dahil aynı ölçüm yeniden koşturularak gerçek VRAM ve hız kaydedilmelidir.
+PR #79'daki taban ölçüm sonrasında [Issue #81](https://github.com/yusufduman78/anket-tarama/issues/81) kapsamında dört iyileştirme adımı (`E1`–`E4`) ile Türkçe OCR özel modelleri (`MoganOCR-TR-1.5`, `gemma3:4b`, `deepseek-ocr`) `tarama-2026-11-30/` (54 gerçek kutu) üzerinde veri sızıntısı olmadan kıyaslandı:
+
+- **E1 (Sıkı mürekkep kırpması + gamma/kontrast + 2x–3x büyütme + beyaz kenar):** Üst bilgi kutularının sağındaki ~600 px boş alan atılıp `gamma=1.65` ile kurşun kalem izi güçlendirildi (`on_isle_el_yazisi`). Tek başına bu adım, aynı `qwen3.5:4b` modelinde açık uçlu CER'i `0.266` → `0.216`'ya düşürdü (`112` → `91` harf hatası).
+- **E2 / E2_hibrit (Alan bağlamı):** Tüm alanlara soru metni eklemek açık uçlu yanıtlarda soru yankısına yol açtı (`0.216` → `0.340` CER); ancak alan bağlamı **yalnızca üst kısa alanlara** (`Bölümü`, `Programı`, `Uyruk`, `Cinsiyet`) verildiğinde (`E2_hibrit`), kısa alan tam eşleşmesi `4/20` → **`9/20`**'ye yükseldi ve açık uçlu CER `0.216` olarak korundu.
+- **E3_hibrit (Yalnız kısa alanda 2. katman Türkçe düzeltme):** `ham_deger` korunarak üretilen muhafazakâr 2. katman önerisi kısa alanları `9/20` → **`12/20` (%60)** düzeyine çıkardı (`Nigeriya` → `Nijerya`, `Mihendislik` → `Mühendislik`); açık uçlu metinde ise kelimeleri aşırı düzeltme riski nedeniyle kapalı bırakıldı.
+- **E4 (Büyük model vs Türkçe özel OCR modeli):** `qwen3.5:9b` (7.6 GB), `4B` modele göre açık uçlu CER'i yalnızca 2,1 puan iyileştirdi (`0.216` → `0.195`) ama 2 kat süre ve 4 GB karta sığmayan VRAM istedi. Buna karşılık Hugging Face'teki **Türkçe belge OCR fine-tune'u 2B `moganai/MoganOCR-TR-1.5-GGUF:Q8_0`** (3.2 GB, Apache-2.0) açık uçlu el yazısında `9B`'yi de geçerek **`0.123` CER (`%12,3`)**, **`0.462` WER** ve **`0` boş halüsinasyonu** (`<figure/>` süzgeciyle) elde etti (`0.47 sn/alan`, ~14 dk / 200 form). Yalnızca 5 kısa tek-kelimelik kutuda boş döndürme zafiyeti gösterdi (`7/20`).
+- **Hibrit yönlendirme (`HibritMetinMotoru`):** Kısa alanlarda `qwen3.5:4b` (`E2_hibrit` + `--son-duzeltme`) ve açık uçlu alanlarda `MoganOCR-TR-1.5` birlikte kullanıldığında her iki sınıf da 4 GB VRAM bandında kalarak en yüksek ortak sonucu verdi. Toplu taramalarda 4 GB kartta model takası yaşamamak için 200 formda önce tüm üst kısa alanlar (1. geçiş, ~3 dk), ardından tüm açık uçlu alanlar (2. geçiş, ~11–17 dk) okunabilir (**tek anda bellekte yalnızca 1 model**).
+
+### 5.1. Deney ve yeni model karşılaştırma tablosu (`tarama-2026-11-30/` — 54 kutu)
+
+| Yapılandırma / Model | Boyut | Boş doğru | Halüsinasyon | Kısa tam (Ham / Öneri) | Açık CER | Açık WER | Hız (sn/alan) | 200 form tahmini |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Taban (`qwen3.5:4b`, ham kırpım — PR #79) | 3.4 GB | 8/9 | 1 | 3/20 (4/20) | 0.266 | 0.646 | 0.66s | ~19.8 dk |
+| `E1` (`qwen3.5:4b`, sıkı kırpma/büyütme) | 3.4 GB | 8/9 | 1 | 4/20 (4/20) | 0.216 | 0.631 | 0.73s | ~21.9 dk |
+| `E2` (`qwen3.5:4b`, tüm alanlara soru bağlamı) | 3.4 GB | 8/9 | 1 | 9/20 (9/20) | 0.340 | 0.769 | 0.65s | ~19.5 dk |
+| `E2_hibrit` (`qwen3.5:4b`, yalnız kısa bağlam) | 3.4 GB | 8/9 | 1* | 9/20 (9/20) | 0.216 | 0.631 | 0.57s | ~17.1 dk |
+| `E3_hibrit` (`qwen3.5:4b` + 2. katman kısa öneri) | 3.4 GB | 8/9 | 1* | **12/20 (12/20)** | 0.216 | 0.631 | 0.46s | ~13.8–20 dk |
+| `gemma3:4b` (`E3_hibrit`) | 3.4 GB | 8/9 | 1 | 6/20 (8/20) | 0.211 | 0.600 | 0.58s | ~17.4 dk |
+| `qwen3.5:9b` (`E2_hibrit` / `E3_hibrit`) | 7.6 GB | 8/9 | **0** | 8/20 (12/20) | 0.195 | **0.477** | 1.11–1.24s | ~33–37 dk |
+| `deepseek-ocr` (`Free OCR.`) | 6.7 GB | 8/9 | 1 | 1/20 (1/20) | 4.793 | 7.015 | 3.66s | ~109.8 dk |
+| `MoganOCR-TR-1.5-GGUF:Q8_0` *(üretim kodu)* | 3.2 GB | 8/9 | **0** | 7/20 (7/20) | **0.123** | **0.462** | **0.47s** | **~14.1 dk** |
+| **`hibrit(qwen3.5:4b + MoganOCR-TR-1.5)` + `--son-duzeltme` *(üretim)*** | ≤3.4 GB | 8/9 | **0** | **9/20 (öneri: 12/20)** | **0.123** | **0.462** | 0.68s | ~20.4 dk |
+
+*\*Üretim kodunda eklenen yönerge-yankısı filtresi ve `<figure/>` süzgeci sonrası son üretim doğrulamasında boş halüsinasyon **`0`** olarak ölçüldü.*
 
 ---
 
-## 6. Tekrar üretme komutları
+## 6. Karar 0004 ve sonraki adımlar için öneri
+
+- **[Öneri — Karar 0004 birincil adayı]:** 4 GB VRAM sınıfı tek-model kurulumda **`ollama:qwen3.5:4b`**, hibrit (iki geçişli toplu) kurulumda ise **kısa alanlarda `ollama:qwen3.5:4b` (`oneri` katmanıyla %60 eşleşme) + açık uçlu alanlarda `hf.co/moganai/MoganOCR-TR-1.5-GGUF:Q8_0` (%12.3 CER, `0` halüsinasyon)** önerilir *(kesin 4 GB VRAM / OOM testi kurum PC'de doğrulanmalıdır — [Varsayım])*.
+- **[Öneri — Form tasarımı]:** Yeni şablonlarda `Cinsiyet`, `Programı` ve `Uyruk` alanlarının el yazısı yerine işaretleme kutusuna (OMR) dönüştürülmesi kısa alan hatasını sıfırlayarak el yazısı yükünü yalnızca serbest açık uçlu sorulara indirir.
+- **[Doğrulanmış / Öneri] Emniyet ve otomatik kabul:** Üretim kodunda `supheli_zayif_iz` ara bandı (`11 pt -` gibi zayıf izleri `otomatik kabul` yerine incelemeye ayırır) ve `done_reason == "length"` (`yanit_kesildi`) uyarısı eklendi; tüm dolu el yazısı alanlarında otomatik kabul kapalı kalmalı, çıktılar `#18` insan incelemesinde taslak öneri olarak sunulmalıdır.
+- **[Öneri] Kurum donanımı doğrulaması:** Kurum bilgisayarına (Windows + GPU) kurulduğunda `tesseract` (`tur`) dahil aynı `kiyasla` ölçümü yeniden koşturularak gerçek VRAM ve hız kaydedilmelidir.
+
+---
+
+## 7. Tekrar üretme komutları
 
 **macOS / Linux:**
 ```bash
-python -m prototip.elyazisi.kiyasla --hedef hepsi --motor kirpma --motor ollama:qwen3.5:4b --motor ollama:qwen3-vl:4b-instruct
+python -m prototip.elyazisi.kiyasla --hedef hepsi --motor kirpma --motor ollama:qwen3.5:4b --motor "hibrit:ollama:qwen3.5:4b+ollama:hf.co/moganai/MoganOCR-TR-1.5-GGUF:Q8_0" --son-duzeltme
 ```
 
 **Windows (PowerShell):**
 ```powershell
-.venv\Scripts\python.exe -m prototip.elyazisi.kiyasla --hedef hepsi --motor kirpma --motor ollama:qwen3.5:4b --motor ollama:qwen3-vl:4b-instruct --json olcum.json
+.venv\Scripts\python.exe -m prototip.elyazisi.kiyasla --hedef hepsi --motor kirpma --motor ollama:qwen3.5:4b --motor "hibrit:ollama:qwen3.5:4b+ollama:hf.co/moganai/MoganOCR-TR-1.5-GGUF:Q8_0" --son-duzeltme --json olcum.json
 ```

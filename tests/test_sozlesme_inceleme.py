@@ -488,6 +488,49 @@ class SozlesmeIncelemeTestleri(unittest.TestCase):
         self.assertEqual(sonuc["katman_a"][0]["alan_kodu"], "FORM_ESLESME")
         self.assertEqual(sonuc["katman_a"][0]["inceleme_gerekcesi"], "belirsiz_eslesme")
 
+    def test_aday_v1_eksik_sayfa_tum_eksik_alanlari_goruntu_eksik_sayar(self):
+        sozlesme = sozlesme_okuyucu.sozlesme_yukle(ADAY_GEOMETRI, ADAY_BOS_PDF)
+        alan_meta = sozlesme_alan_haritasi(ADAY_GEOMETRI)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            kok = Path(tmp)
+            tek_sayfa_pdf = kok / "tek_sayfa.pdf"
+            cikti_dir = kok / "cikti"
+            kirpim_dir = kok / "kirpimlar"
+
+            with pymupdf.open(ADAY_SENTETIK_PDF) as kaynak:
+                yeni = pymupdf.open()
+                try:
+                    yeni.insert_pdf(kaynak, from_page=0, to_page=0)
+                    yeni.save(tek_sayfa_pdf)
+                finally:
+                    yeni.close()
+
+            sonuc = sozlesme_form_oku(
+                tek_sayfa_pdf,
+                sozlesme,
+                form_id="ADAY-EKSIK-S2",
+                sayfa_gruplamasi=None,
+                kirpim_klasoru=kirpim_dir,
+            )
+            self.assertEqual(sonuc["birlesik_form_sayisi"], 1)
+            self.assertEqual(sonuc["eksik_sayfalar"], [2])
+
+            sayfa2_kodlar = [k for k, m in alan_meta.items() if m.get("sayfa") == 2]
+            self.assertEqual(len(sayfa2_kodlar), 16)
+
+            satirlar = {s["alan_kodu"]: s for s in sonuc["katman_a"]}
+            for kod in sayfa2_kodlar:
+                self.assertEqual(satirlar[kod]["durum"], "görüntü eksik", kod)
+                self.assertEqual(satirlar[kod]["inceleme_gerekcesi"], "eksik_sayfa", kod)
+                self.assertEqual(satirlar[kod]["inceleme_karari"], "insan incelemesi gerekli", kod)
+                self.assertIsNone(satirlar[kod]["kirpim_referansi"], kod)
+
+            yollar = disa_aktar([sonuc], str(cikti_dir))
+            with open(yollar["katman_b_csv"], encoding="utf-8-sig", newline="") as f:
+                b_satir = next(csv.DictReader(f))
+            self.assertEqual(int(b_satir["eksik_alan_sayisi"]), 16)
+
 
 if __name__ == "__main__":
     unittest.main()
