@@ -62,7 +62,10 @@ def _alan_onizleme(alan: dict, meta: dict, kayit: dict, s: o.Sozlesme) -> dict:
     w, h = s.boyut
     doluluk, kayma = kayit.get("doluluk"), kayit.get("kayma_px")
     izler = {str(i) for i in kayit.get("iz") or []}
-    secili = {p for p in str(kayit.get("deger") or "").split(";") if p}
+    if meta["soru_turu"] == "kutucuklu_sayi" and kayit.get("deger"):
+        secili = {f"h{idx}_{ch}" for idx, ch in enumerate(str(kayit["deger"]).strip(), start=1) if ch.isdigit()}
+    else:
+        secili = {p for p in str(kayit.get("deger") or "").split(";") if p}
     etiketler = {e["kod"]: e["etiket"] for e in meta["secenekler"]}
     kutular = []
     for i, k in enumerate(alan.get("kutular") or []):

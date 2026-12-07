@@ -147,6 +147,55 @@ def emniyet_formu(bos_pdf: Path, s: o.Sozlesme) -> tuple[list[np.ndarray], dict]
     return goruntuler, beklenen
 
 
+def turler_zor_formu(bos_pdf: Path, s: o.Sozlesme) -> tuple[list[np.ndarray], dict]:
+    """Yeni soru türlerinde hatalı işaretleme ve koridor taşması senaryoları üret."""
+    alanlar = {r["alan_kodu"]: r for r in [*s.geometri.get("olcek_satirlari", []), *s.geometri.get("alanlar", [])]}
+    beklenen = {}
+    with pymupdf.open(bos_pdf) as doc:
+        def sayfa(kod):
+            return doc[alanlar[kod]["sayfa"] - 1]
+
+        def kutu(kod, idx):
+            return alanlar[kod]["kutular"][idx]
+
+        # evet_hayir çift işaret -> coklu_isaret
+        _carpi(sayfa("EH_01"), kutu("EH_01", 0))
+        _carpi(sayfa("EH_01"), kutu("EH_01", 1))
+        beklenen["EH_01"] = ("coklu_isaret", None)
+
+        # tek_secim: 1. ve 3. kutu arasındaki dikey koridora çarpı -> koridor_tasma
+        k1, k3 = kutu("TEK_01", 0), kutu("TEK_01", 2)
+        ara_13 = {"x_mm": k1["x_mm"], "y_mm": (k1["y_mm"] + k1["h_mm"] + k3["y_mm"] - k1["h_mm"]) / 2,
+                  "w_mm": k1["w_mm"], "h_mm": k1["h_mm"]}
+        _carpi(sayfa("TEK_01"), ara_13, yari_oran=0.28)
+        beklenen["TEK_01"] = ("koridor_tasma", None)
+
+        # coklu_secim: yalnız tek kutu işaretli -> tek seçim otomatik kabul
+        _carpi(sayfa("COKLU_01"), kutu("COKLU_01", 3))
+        beklenen["COKLU_01"] = (None, "tek seçim 4")
+
+        # coklu_secim: 1. kutuda çarpı + 3. kutuda küçük koyu nokta -> kutuda_iz
+        _carpi(sayfa("COKLU_02"), kutu("COKLU_02", 0))
+        _nokta(sayfa("COKLU_02"), kutu("COKLU_02", 2), 0.3, 0.05)
+        beklenen["COKLU_02"] = ("kutuda_iz", None)
+
+        # kutucuklu_sayi: yalnız ilk hanede çarpı -> eksik_hane
+        _carpi(sayfa("SAYI_01"), alanlar["SAYI_01"]["haneler"][0]["kutular"][3])
+        beklenen["SAYI_01"] = ("eksik_hane", None)
+
+        # kutucuklu_sayi: ilk hanede çift rakam -> coklu_isaret
+        h0 = alanlar["SAYI_02"]["haneler"][0]["kutular"]
+        _carpi(sayfa("SAYI_02"), h0[0])
+        _carpi(sayfa("SAYI_02"), h0[5])
+        _carpi(sayfa("SAYI_02"), alanlar["SAYI_02"]["haneler"][1]["kutular"][0])
+        _carpi(sayfa("SAYI_02"), alanlar["SAYI_02"]["haneler"][2]["kutular"][2])
+        _carpi(sayfa("SAYI_02"), alanlar["SAYI_02"]["haneler"][3]["kutular"][5])
+        beklenen["SAYI_02"] = ("coklu_isaret", None)
+
+        goruntuler = _sayfa_goruntuleri(doc)
+    return goruntuler, beklenen
+
+
 def iz_formu(bos_pdf: Path, s: o.Sozlesme) -> tuple[list[np.ndarray], dict]:
     """Boş baskıya nokta, leke ve işaret + nokta senaryoları çiz; beklenen kararları döndür."""
     satirlar = {r["alan_kodu"]: r for r in s.geometri["olcek_satirlari"]}
@@ -309,6 +358,46 @@ def calistir(klasor: Path) -> list[dict]:
             oteki = [a for kod, a in alanlar.items() if kod not in sen_beklenen
                      and not (a["inceleme_karari"] == o.KABUL and a["durum"] == "boş")]
             kontrol(b, "öteki boş satırlar boş otomatik kabul", not oteki, ", ".join(a["alan_kodu"] for a in oteki))
+
+    # 5. Yeni soru türleri (evet_hayir, tek_secim, coklu_secim, kutucuklu_sayi)
+    s_turler = o.sozlesme_yukle(aday / "turler-ornek-geometri.json", aday / "turler-ornek-bos.pdf")
+    turler_ref_tum = json.loads((aday / "turler-ornek-beklenen.json").read_text(encoding="utf-8"))["referans_formlar"]["TURLER-A"]
+    kutulu_kodlar = {a["alan_kodu"] for a in [*s_turler.geometri.get("olcek_satirlari", []), *s_turler.geometri.get("alanlar", [])]}
+    turler_ref = {k: v for k, v in turler_ref_tum.items() if k in kutulu_kodlar}
+    with pymupdf.open(aday / "turler-ornek-sentetik.pdf") as d:
+        turler_sayfalar = _sayfa_goruntuleri(d)
+    for kosul, goruntuler in {
+        "düz": turler_sayfalar,
+        **{p: tarama_taklidi(turler_sayfalar, p) for p in TARAMA_PROFILLERI},
+        "300 dpi + %1,2 dikey esneme": tarama_taklidi([dikey_esneme(g) for g in turler_sayfalar], "300 dpi"),
+    }.items():
+        b = bolum(f"soru türleri: {kosul}")
+        c = o.oku(goruntuler, s_turler, "doğrulanmış")
+        k = form_karsilastir(c, turler_ref)
+        b["ozet"] = k
+        kontrol(b, "form birleşti, tüm sayfalar tanındı", k["birlesik"] == 1, str([h["sayfa"] for h in c["hizalama"]]))
+        kontrol(b, "yanlış otomatik kabul yok", not k["yanlis"], ", ".join(k["yanlis"]))
+        kontrol(b, "yerel hizalama kaynaklı inceleme yok", not k["yerlesim"], ", ".join(k["yerlesim"]))
+        kontrol(b, "10 kutulu alanın tamamı otomatik kabul", k["otomatik"] == len(turler_ref), f"{k['otomatik']}/{len(turler_ref)}")
+
+    # 6. Yeni soru türleri: zor / hatalı vakalar
+    tz_sayfalar, tz_beklenen = turler_zor_formu(aday / "turler-ornek-bos.pdf", s_turler)
+    for kosul, goruntuler in {"düz": tz_sayfalar, "300 dpi": tarama_taklidi(tz_sayfalar, "300 dpi"),
+                              "200 dpi": tarama_taklidi(tz_sayfalar, "200 dpi")}.items():
+        b = bolum(f"soru türleri zor vakalar: {kosul}")
+        c = o.oku(goruntuler, s_turler, "doğrulanmış")
+        alanlar = {a["alan_kodu"]: a for a in c.get("alanlar", [])}
+        for kod, (gerekce, deger) in tz_beklenen.items():
+            a = alanlar.get(kod, {})
+            if gerekce:
+                kontrol(b, f"{kod}: incelemeye gitti ({gerekce})", a.get("inceleme_gerekcesi") == gerekce,
+                        f"{a.get('inceleme_gerekcesi')} {a.get('doluluk')} kor={a.get('koridor_mm2')}")
+            else:
+                kontrol(b, f"{kod}: {deger} otomatik kabul", a.get("inceleme_karari") == o.KABUL and _deger_metni(a) == deger,
+                        f"{_deger_metni(a) if a else '-'} {a.get('inceleme_gerekcesi')} kor={a.get('koridor_mm2')}")
+        oteki = [a for kod, a in alanlar.items() if kod not in tz_beklenen
+                 and not (a["inceleme_karari"] == o.KABUL and a["durum"] == "boş")]
+        kontrol(b, "öteki boş alanlar boş otomatik kabul", not oteki, ", ".join(a["alan_kodu"] for a in oteki))
     return bolumler
 
 

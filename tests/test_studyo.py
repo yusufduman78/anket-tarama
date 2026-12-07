@@ -115,6 +115,10 @@ class StudyoTesti(unittest.TestCase):
         with self.assertRaises(st.SablonHatasi):
             st.kaydet(tanim, self.kok)
 
+    def test_cok_turlu_form_kayit_dogrulamasindan_gecer(self):
+        kayit = st.kaydet(self.yeni(self.turler, "turler-deneme", st.bos_sablon_kodu(self.kok)), self.kok)
+        self.assertTrue((Path(kayit["klasor"]) / "sablon.pdf").is_file())
+
     def test_okuyucunun_okuyamadigi_form_kaydedilmez(self):
         esik = o.ISARET_ESIK
         self.addCleanup(setattr, o, "ISARET_ESIK", esik)

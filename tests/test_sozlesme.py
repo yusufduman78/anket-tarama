@@ -82,6 +82,37 @@ class SozlesmeOkuyucuTesti(unittest.TestCase):
         self.assertEqual(c["inceleme_gerekcesi"], "belirsiz_eslesme")
         self.assertEqual(c["birlesik_form_sayisi"], 0)
 
+    def test_yeni_soru_turleri_dogru_okunur(self):
+        s_turler = o.sozlesme_yukle(ADAY / "turler-ornek-geometri.json", ADAY / "turler-ornek-bos.pdf")
+        ref_tum = json.loads((ADAY / "turler-ornek-beklenen.json").read_text(encoding="utf-8"))["referans_formlar"]["TURLER-A"]
+        with pymupdf.open(ADAY / "turler-ornek-sentetik.pdf") as d:
+            sayfalar = olc._sayfa_goruntuleri(d)
+        c = o.oku(olc.tarama_taklidi(sayfalar, "300 dpi"), s_turler, "doğrulanmış")
+        self.assertEqual(c["birlesik_form_sayisi"], 1)
+        alanlar = {a["alan_kodu"]: a for a in c["alanlar"]}
+        self.assertEqual(len(alanlar), 10)
+        for kod, a in alanlar.items():
+            self.assertEqual(a["inceleme_karari"], o.KABUL, f"{kod}: {a.get('inceleme_gerekcesi')}")
+            self.assertEqual((a["durum"], a["deger"]), (ref_tum[kod]["durum"], ref_tum[kod]["deger"]), kod)
+
+    def test_yeni_soru_turleri_zor_vakalar_ve_eksik_sayfa(self):
+        s_turler = o.sozlesme_yukle(ADAY / "turler-ornek-geometri.json", ADAY / "turler-ornek-bos.pdf")
+        sayfalar, beklenen = olc.turler_zor_formu(ADAY / "turler-ornek-bos.pdf", s_turler)
+        c = o.oku(olc.tarama_taklidi(sayfalar, "300 dpi"), s_turler, "doğrulanmış")
+        alanlar = {a["alan_kodu"]: a for a in c["alanlar"]}
+        for kod, (gerekce, deger) in beklenen.items():
+            if gerekce:
+                self.assertEqual(alanlar[kod]["inceleme_gerekcesi"], gerekce, kod)
+                self.assertEqual(alanlar[kod]["inceleme_karari"], o.INCELEME, kod)
+            else:
+                self.assertEqual(alanlar[kod]["inceleme_karari"], o.KABUL, kod)
+                self.assertEqual(f"{alanlar[kod]['durum']} {alanlar[kod]['deger']}", deger, kod)
+
+        c_eksik = o.oku([olc.tarama_taklidi(sayfalar, "300 dpi")[0]], s_turler)
+        sayfa2 = {a["alan_kodu"]: a for a in c_eksik["alanlar"] if a.get("inceleme_gerekcesi") == "eksik_sayfa"}
+        self.assertIn("SAYI_01", sayfa2)
+        self.assertEqual(sayfa2["SAYI_01"]["durum"], "görüntü eksik")
+
 
 if __name__ == "__main__":
     unittest.main()

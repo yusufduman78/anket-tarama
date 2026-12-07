@@ -122,6 +122,8 @@ class OnizlemeTesti(unittest.TestCase):
             for k in [a["konum"]] + [b["konum"] for b in a["kutular"]]:
                 self.assertTrue(k["w"] > 0 and k["h"] > 0 and k["x"] + k["w"] <= 1.0001 and k["y"] + k["h"] <= 1.0001)
         self.assertEqual((len(alanlar["SAYI_01"]["kutular"]), alanlar["SAYI_01"]["kutular"][0]["etiket"]), (20, "0"))
+        self.assertEqual(veri["ozet"], {"kabul": 10, "inceleme": 3, "hata": 0})
+        self.assertEqual([b["secenek"] for b in alanlar["SAYI_01"]["kutular"] if b["secili"]], ["h1_0", "h2_6"])
 
     def test_komut_satiri_katmani_cizer(self):
         self.assertEqual(main(["--pdf", str(ADAY / "aday-form-sentetik.pdf"), "--geometri", str(ADAY / "aday-form-geometri.json"),
