@@ -173,6 +173,26 @@ class StudyoTesti(unittest.TestCase):
         self.assertEqual(st.main(["--tanim", str(yol), "--kaydet", str(self.kok)]), 0)
         self.assertEqual(st.main(["--tanim", str(yol), "--kaydet", str(self.kok)]), 1)
 
+    def test_taslak_onizleme_eksik_soru_varken_diger_degisiklikleri_cizer(self):
+        tanim = self.yeni(self.turler, "taslak-4sec", 7)
+        tanim["ek_sorular"][2]["secenekler"] = ["Bir", "İki", "Üç", "Dört"]
+        tanim["ek_sorular"][6]["metin"] = ""  # sonraki sorunun başlığı henüz boş
+
+        klasor = self.tmp / "taslak"
+        sonuc = st.onizle(tanim, klasor, taslak_onizleme=True)
+        self.assertTrue(sonuc["uretildi"])
+        self.assertFalse(sonuc["kaydedilebilir"])
+        self.assertGreaterEqual(len(sonuc["sayfalar"]), 1)
+        self.assertTrue(any(s.get("alan_kodu") == "SAYI_01" for s in sonuc["sorunlar"]))
+
+        with pymupdf.open(klasor / "sablon.pdf") as doc:
+            tum_metin = "\n".join(s.get_text("text") for s in doc).replace("\xa0", " ")
+        for secenek in ("(1) Bir", "(2) İki", "(3) Üç", "(4) Dört"):
+            self.assertIn(secenek, tum_metin)
+
+        with self.assertRaises(st.SablonHatasi):
+            st.kaydet(tanim, self.kok)
+
 
 if __name__ == "__main__":
     unittest.main()

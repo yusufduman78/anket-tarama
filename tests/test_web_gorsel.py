@@ -171,6 +171,20 @@ class WebGorselTesti(unittest.TestCase):
         self.assertEqual(alan_map["UST_BOLUM"]["norm_deger"], "Mühendislik")
         self.assertEqual(alan_map["UST_BOLUM"]["sinif"], "inceleme")
 
+    def test_studyo_onizle_eksik_soru_varken_guncel_secenekleri_doner(self):
+        turler = next(t for t in studyo.yerlesik_tanimlar() if t["sablon_surumu"] == "turler-ornek-v1")
+        tanim = {**copy.deepcopy(turler), "sablon_surumu": "taslak-api", "sablon_kodu": 9}
+        tanim["ek_sorular"][2]["secenekler"] = ["Bir", "İki", "Üç", "Dört"]
+        tanim["ek_sorular"][6]["metin"] = ""
+
+        yanit = self.c.post("/api/studyo/onizle", json=tanim)
+        self.assertEqual(yanit.status_code, 200, yanit.text)
+        veri = yanit.json()
+        self.assertTrue(veri["uretildi"])
+        self.assertFalse(veri["kaydedilebilir"])
+        self.assertGreaterEqual(len(veri["sayfalar"]), 1)
+        self.assertTrue(any(s.get("alan_kodu") == "SAYI_01" for s in veri["sorunlar"]))
+
 
 if __name__ == "__main__":
     unittest.main()

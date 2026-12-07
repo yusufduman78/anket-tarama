@@ -315,7 +315,9 @@ export function SablonStudyosu({ onSablonKaydedildi }: Props) {
         </Bolum>
 
         <Bolum baslik={GRUP_BASLIKLARI.ek_sorular.ad} sayi={tanim.ek_sorular.length}>
-          <p className="text-xs text-slate-500">Bu türlerin yanıtları henüz otomatik okunmuyor; taramadan sonra hepsi insan incelemesine gider.</p>
+          {baslangic.soru_turleri.some((t) => t.grup === "ek_sorular" && !t.otomatik_okunur) && (
+            <p className="text-xs text-slate-500">Otomatik okuyucusu olmayan türlerin yanıtları taramadan sonra insan incelemesine gider.</p>
+          )}
           {tanim.ek_sorular.length > 0 && metin("ek_sorular_basligi", "Bölüm başlığı")}
           {soruListesi("ek_sorular")}
           <div className="flex flex-wrap gap-2">
