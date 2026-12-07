@@ -2,6 +2,15 @@
 
 Bu modül, Anket Tarama projesinin **#75 (1/2)** yerel web uygulaması çekirdeğini ve **#76 (2/2)** ekranlarını içerir:
 
+## Hızlı Demo Başlatma (Tek Komut / Çift Tık, `#98`)
+
+Web arayüzü eksik veya eskiyse otomatik derler, yalnızca bu bilgisayardan erişilebilen boş yerel portu seçer ve sunucu hazır olunca tarayıcıyı açar:
+
+- **macOS (çift tık):** Finder'dan [demoyu_baslat.command](demoyu_baslat.command) dosyasına çift tıklayın (ilk seferde Gatekeeper uyarırsa sağ tık → *Aç*), veya terminalden `./.venv/bin/python -m uygulama.baslat` çalıştırın.
+- **Windows (çift tık):** [demoyu_baslat.bat](demoyu_baslat.bat) dosyasına çift tıklayın veya PowerShell'den `.\.venv\Scripts\python.exe -m uygulama.baslat` çalıştırın.
+
+---
+
 - **Backend (`uygulama/api/`):** Yalnızca `127.0.0.1` üzerinde çalışan `FastAPI + Uvicorn` sunucusu. Mevcut `prototip/sozlesme/`, `prototip/elyazisi/` (opsiyonel yerel Ollama / hibrit el yazısı), `prototip/birlesik/` (`sozlesme_form_oku`, `disa_aktar`) ve `prototip/inceleme/` (`IncelemeDeposu`) modüllerini doğrudan çağırır.
 - **Frontend (`uygulama/web/`):** Çevrimdışı çalışan (`http/https` haricî CDN yok) `React + TypeScript + Vite + Tailwind CSS` arayüzü.
 - **Gizlilik (#19):** Sunucu yalnızca loopback (`127.0.0.1`, `localhost`, `::1`) arayüzünü ve `TrustedHostMiddleware` üzerinden yalnızca bu `Host` başlıklarını kabul eder. Tarama oturumları bulut eşitlemesinden (OneDrive/iCloud) kaçınmak için depo dışında yerel uygulama verisi klasöründe (Windows: `%LOCALAPPDATA%\anket-tarama\oturumlar`, macOS: `~/Library/Application Support/anket-tarama/oturumlar`; `--oturum-klasoru` ile değiştirilebilir) tutulur ve kurum dışına gönderilmez.
