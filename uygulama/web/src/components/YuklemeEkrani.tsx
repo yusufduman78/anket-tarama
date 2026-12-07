@@ -56,7 +56,7 @@ export function YuklemeEkrani({
       return;
     }
     if (sablonModu === "ozel" && (!geometriDosya || !sablonPdfDosya)) {
-      setHata("Özel şablon modu için hem `geometri.json` hem boş `sablon.pdf` seçilmelidir.");
+      setHata("Özel şablon modu için hem geometri.json hem boş sablon.pdf seçilmelidir.");
       return;
     }
 
@@ -120,7 +120,7 @@ export function YuklemeEkrani({
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="form-id" className="block text-sm font-medium text-slate-700">
-                Form Kimliği (`form_id`)
+                Form Kimliği
               </label>
               <input
                 id="form-id"
@@ -171,7 +171,7 @@ export function YuklemeEkrani({
                   onChange={() => setSablonModu("ozel")}
                   className="accent-teal-700"
                 />
-                Özel `geometri.json` + Boş PDF Yükle
+                Özel <code className="rounded bg-slate-200/70 px-1 text-xs">geometri.json</code> + Boş PDF Yükle
               </label>
             </div>
 
@@ -197,7 +197,7 @@ export function YuklemeEkrani({
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 <div>
                   <label htmlFor="geometri-json" className="block text-xs font-medium text-slate-700">
-                    Sözleşme JSON (`geometri.json`)
+                    Sözleşme JSON (<code className="rounded bg-slate-200/70 px-1">geometri.json</code>)
                   </label>
                   <input
                     id="geometri-json"
@@ -209,7 +209,7 @@ export function YuklemeEkrani({
                 </div>
                 <div>
                   <label htmlFor="sablon-pdf" className="block text-xs font-medium text-slate-700">
-                    Boş Şablon PDF (`bos.pdf`)
+                    Boş Şablon PDF (<code className="rounded bg-slate-200/70 px-1">bos.pdf</code>)
                   </label>
                   <input
                     id="sablon-pdf"
@@ -229,7 +229,7 @@ export function YuklemeEkrani({
             </legend>
             <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
               <label htmlFor="el-yazisi-motoru" className="text-xs font-medium text-slate-700">
-                Kısa alan (`kisa_yazi`) ve açık uçlu (`acik_uclu`) motoru
+                Kısa ve açık uçlu el yazısı alanları motoru
               </label>
               {elDurum && (
                 <span
@@ -304,7 +304,7 @@ export function YuklemeEkrani({
                     onChange={(e) => setElSonDuzeltme(e.target.checked)}
                     className="accent-teal-700"
                   />
-                  Kısa alanlarda 2. katman Türkçe düzeltme önerisi üret (`ham_deger` korunur)
+                  Kısa alanlarda 2. katman Türkçe düzeltme önerisi üret (orijinal okunan metin korunur)
                 </label>
               </div>
             )}
