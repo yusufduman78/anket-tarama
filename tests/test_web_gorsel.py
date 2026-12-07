@@ -7,6 +7,7 @@ import copy
 import io
 from pathlib import Path
 import tempfile
+import threading
 import unittest
 
 from fastapi.testclient import TestClient
@@ -14,7 +15,7 @@ import pymupdf
 
 from prototip.elyazisi import MotorSonucu
 from prototip.sablon import studyo
-from uygulama.api.oturum import OturumYoneticisi
+from uygulama.api.oturum import PDF_KILIDI, OturumYoneticisi
 from uygulama.api.sunucu import uygulama_olustur
 
 ADAY = Path("docs") / "arastirma" / "pilot-ornekleri" / "aday-form"
@@ -184,6 +185,74 @@ class WebGorselTesti(unittest.TestCase):
         self.assertFalse(veri["kaydedilebilir"])
         self.assertGreaterEqual(len(veri["sayfalar"]), 1)
         self.assertTrue(any(s.get("alan_kodu") == "SAYI_01" for s in veri["sorunlar"]))
+
+    def test_kutucuklu_sayi_operator_karari_kutulari_isaretler(self):
+        oturum_id = self.oku(
+            sablon="turler-ornek-v1",
+            pdf=(ADAY / "turler-ornek-bos.pdf").read_bytes(),
+        )
+        karar = self.c.post(
+            f"/api/oturumlar/{oturum_id}/karar",
+            json={
+                "form_id": "F1",
+                "alan_kodu": "SAYI_01",
+                "islem": "duzelt",
+                "son_deger": "06",
+            },
+        )
+        self.assertEqual(karar.status_code, 200, karar.text)
+        alan = self.alanlar(oturum_id)["SAYI_01"]
+        self.assertEqual((alan["sinif"], alan["operator_karari"], alan["deger"]), ("kabul", True, "06"))
+        self.assertEqual([k["secenek"] for k in alan["kutular"] if k["secili"]], ["h1_0", "h2_6"])
+
+    def test_elyazisi_beklerken_pdf_kilidi_baska_istegi_engellemez(self):
+        basladi = threading.Event()
+        devam = threading.Event()
+        hatalar: list[BaseException] = []
+
+        class _BlokeOlanMotor:
+            ad = "sahte-bloke"
+
+            def oku_kirpim(self, goruntu, alan_kodu: str, bolum: str) -> MotorSonucu:
+                if not basladi.is_set():
+                    basladi.set()
+                    devam.wait(timeout=5)
+                return MotorSonucu(metin=f"Metin-{alan_kodu}", guven=None)
+
+        yonetici = OturumYoneticisi(self.tmp / "oturumlar")
+
+        def arka_plan_oku():
+            try:
+                yonetici.oturum_olustur_ve_oku(
+                    pdf_adi="aday-form-sentetik.pdf",
+                    pdf_bayt=(ADAY / "aday-form-sentetik.pdf").read_bytes(),
+                    form_id="KILIT-1",
+                    sayfa_gruplamasi="doğrulanmış",
+                    yerlesik_sablon="aday-v1",
+                    el_yazisi_motoru="kirpma",
+                    motor_nesnesi=_BlokeOlanMotor(),
+                )
+            except BaseException as exc:  # pragma: no cover - hata durumunda test düşsün
+                hatalar.append(exc)
+
+        is_parcacigi = threading.Thread(target=arka_plan_oku, daemon=True)
+        is_parcacigi.start()
+        try:
+            self.assertTrue(basladi.wait(timeout=5))
+            alindi = PDF_KILIDI.acquire(blocking=False)
+            try:
+                self.assertTrue(alindi, "El yazısı okunurken PDF_KILIDI serbest kalmalı")
+            finally:
+                if alindi:
+                    PDF_KILIDI.release()
+            yanit = self.c.post("/api/studyo/onizle", json=self.aday)
+            self.assertEqual(yanit.status_code, 200, yanit.text)
+        finally:
+            devam.set()
+            is_parcacigi.join(timeout=10)
+
+        self.assertFalse(is_parcacigi.is_alive())
+        self.assertEqual(hatalar, [])
 
 
 if __name__ == "__main__":
