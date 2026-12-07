@@ -1,33 +1,30 @@
 import { Lock, ScanText } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import {
-  type EklentiTanimi,
   type IncelemeOzeti,
   type OturumMeta,
   oturumlariGetir,
   oturumSil,
   type SablonBilgisi,
   sablonlariGetir,
-  saglikGetir,
 } from "./api";
-import { EklentiAlani } from "./components/EklentiAlani";
 import { IncelemeEkrani } from "./components/IncelemeEkrani";
+import { OkumaOnizleme } from "./components/OkumaOnizleme";
+import { SablonStudyosu } from "./components/SablonStudyosu";
 import { SonuclarEkrani } from "./components/SonuclarEkrani";
 import { YuklemeEkrani } from "./components/YuklemeEkrani";
-import { ANA_SEKMELER, type AnaSekmeId, VARSAYILAN_EKLENTILER } from "./eklentiler";
+import { ANA_SEKMELER, type AnaSekmeId } from "./eklentiler";
 
 export default function App() {
   const [aktifSekme, setAktifSekme] = useState<AnaSekmeId>("yukle");
   const [sablonlar, setSablonlar] = useState<SablonBilgisi[]>([]);
   const [oturumlar, setOturumlar] = useState<OturumMeta[]>([]);
   const [aktifOturumId, setAktifOturumId] = useState<string | null>(null);
-  const [eklentiler, setEklentiler] = useState<EklentiTanimi[]>(VARSAYILAN_EKLENTILER);
   const [baglantiHatasi, setBaglantiHatasi] = useState<string | null>(null);
 
   useEffect(() => {
-    Promise.all([saglikGetir(), sablonlariGetir(), oturumlariGetir()])
-      .then(([saglik, sab, otr]) => {
-        if (saglik.eklentiler?.length) setEklentiler(saglik.eklentiler);
+    Promise.all([sablonlariGetir(), oturumlariGetir()])
+      .then(([sab, otr]) => {
         setSablonlar(sab.sablonlar);
         setOturumlar(otr.oturumlar);
         if (otr.oturumlar.length > 0) {
@@ -64,6 +61,17 @@ export default function App() {
     [aktifOturumId],
   );
 
+  const handleYenidenOkundu = useCallback((eskiOturumId: string, yeni: OturumMeta) => {
+    setOturumlar((onceki) => [yeni, ...onceki.filter((o) => o.oturum_id !== eskiOturumId)]);
+    setAktifOturumId(yeni.oturum_id);
+  }, []);
+
+  const handleSablonKaydedildi = useCallback(() => {
+    sablonlariGetir()
+      .then((sab) => setSablonlar(sab.sablonlar))
+      .catch(() => setBaglantiHatasi("Kaydedilen form listeye alınamadı; sayfayı yenileyin."));
+  }, []);
+
   const handleOturumSil = useCallback(
     async (oturumId: string) => {
       try {
@@ -85,7 +93,6 @@ export default function App() {
   );
 
   const aktifOturum = oturumlar.find((o) => o.oturum_id === aktifOturumId) ?? null;
-  const seciliEklenti = eklentiler.find((e) => e.id === aktifSekme) ?? null;
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
@@ -148,11 +155,6 @@ export default function App() {
                   }`}
                 >
                   <span>{sekme.etiket}</span>
-                  {sekme.rozet && (
-                    <span className="ml-1.5 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-600">
-                      {sekme.rozet}
-                    </span>
-                  )}
                 </button>
               );
             })}
@@ -186,6 +188,8 @@ export default function App() {
               oturumId={aktifOturumId}
               onOzetGuncellendi={handleOzetGuncellendi}
               onSonuclaraGit={() => setAktifSekme("sonuclar")}
+              onYenidenOkundu={handleYenidenOkundu}
+              onSayfalaraBak={() => setAktifSekme("okuma-onizleme")}
             />
           </div>
         )}
@@ -196,9 +200,19 @@ export default function App() {
           </div>
         )}
 
-        {seciliEklenti && (
-          <div role="tabpanel" aria-labelledby={`tab-${seciliEklenti.id}`}>
-            <EklentiAlani eklenti={seciliEklenti} />
+        {aktifSekme === "sablon-studyosu" && (
+          <div role="tabpanel" aria-labelledby="tab-sablon-studyosu">
+            <SablonStudyosu onSablonKaydedildi={handleSablonKaydedildi} />
+          </div>
+        )}
+
+        {aktifSekme === "okuma-onizleme" && (
+          <div role="tabpanel" aria-labelledby="tab-okuma-onizleme">
+            <OkumaOnizleme
+              oturumId={aktifOturumId}
+              onIncelemeyeGit={() => setAktifSekme("inceleme")}
+              onYenidenOkundu={handleYenidenOkundu}
+            />
           </div>
         )}
       </main>

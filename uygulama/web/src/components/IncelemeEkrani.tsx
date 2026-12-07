@@ -1,11 +1,14 @@
-import { AlertTriangle, Check, CheckCircle2, HelpCircle, ImageOff, RefreshCw, Slash } from "lucide-react";
+import { Check, CheckCircle2, HelpCircle, ImageOff, RefreshCw, Slash } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { type IncelemeOzeti, kararGonder, kuyrukGetir, type KuyrukKarti } from "../api";
+import { type IncelemeOzeti, kararGonder, kuyrukGetir, type KuyrukKarti, type OturumMeta } from "../api";
+import { FormOkunmadi } from "./FormOkunmadi";
 
 interface Props {
   oturumId: string | null;
   onOzetGuncellendi: (ozet: IncelemeOzeti) => void;
   onSonuclaraGit: () => void;
+  onYenidenOkundu: (eskiOturumId: string, yeni: OturumMeta) => void;
+  onSayfalaraBak: () => void;
 }
 
 const SECENEKLI_TURLER = new Set(["olcek", "tek_secim", "evet_hayir", "coklu_secim"]);
@@ -17,7 +20,13 @@ const ONCELIK_ETIKETLERI: Record<number, string> = {
   4: "4 · Açık Uçlu",
 };
 
-export function IncelemeEkrani({ oturumId, onOzetGuncellendi, onSonuclaraGit }: Props) {
+export function IncelemeEkrani({
+  oturumId,
+  onOzetGuncellendi,
+  onSonuclaraGit,
+  onYenidenOkundu,
+  onSayfalaraBak,
+}: Props) {
   const [operator, setOperator] = useState<string>("yerel_operator");
   const [seciliOncelik, setSeciliOncelik] = useState<number | null>(null);
   const [kuyruk, setKuyruk] = useState<KuyrukKarti[]>([]);
@@ -334,17 +343,14 @@ export function IncelemeEkrani({ oturumId, onOzetGuncellendi, onSonuclaraGit }: 
             <h3 className="text-base font-semibold text-slate-900">İnsan Kararı</h3>
 
             {formEslesmeKarti ? (
-              <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-                <div className="flex items-start gap-2">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                  <div>
-                    <p className="font-semibold">Form eşleşme / sayfa bütünlüğü uyarısı</p>
-                    <p className="mt-1 text-xs">
-                      Güvenlik kuralı (#15) gereği bu kayıt sıradan alan işlemleriyle kapatılamaz;
-                      sayfalar doğrulanmış eşleşmeyle yeniden okunmalıdır.
-                    </p>
-                  </div>
-                </div>
+              <div className="mt-3">
+                <FormOkunmadi
+                  key={oturumId}
+                  oturumId={oturumId}
+                  gerekce={kart.inceleme_gerekcesi}
+                  onYenidenOkundu={onYenidenOkundu}
+                  onSayfalaraBak={onSayfalaraBak}
+                />
               </div>
             ) : secenekler.length > 0 ? (
               <div className="mt-3 space-y-3">

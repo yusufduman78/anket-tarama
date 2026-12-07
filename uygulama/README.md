@@ -1,6 +1,6 @@
 # Yerel Web Uygulaması (`uygulama/`)
 
-Bu modül, Anket Tarama projesinin **#75 (1/2)** yerel web uygulaması çekirdeğini ve **#76 (2/2)** eklenti sözleşmesini içerir:
+Bu modül, Anket Tarama projesinin **#75 (1/2)** yerel web uygulaması çekirdeğini ve **#76 (2/2)** ekranlarını içerir:
 
 - **Backend (`uygulama/api/`):** Yalnızca `127.0.0.1` üzerinde çalışan `FastAPI + Uvicorn` sunucusu. Mevcut `prototip/sozlesme/`, `prototip/birlesik/` (`sozlesme_form_oku`, `disa_aktar`) ve `prototip/inceleme/` (`IncelemeDeposu`) modüllerini doğrudan çağırır.
 - **Frontend (`uygulama/web/`):** Çevrimdışı çalışan (`http/https` haricî CDN yok) `React + TypeScript + Vite + Tailwind CSS` arayüzü.
@@ -72,11 +72,24 @@ cd uygulama/web && npm run dev
 
 ---
 
-## #76 Eklenti ve API Sözleşmesi
+## API
 
-- **`GET /api/saglik`:** Sunucu durumu ve kayıtlı eklentiler (`sablon-studyosu`, `okuma-onizleme`).
+- **`GET /api/saglik`:** Sunucu durumu ve ekran listesi.
 - **`GET /api/sablonlar`:** Depodaki yerleşik `geometri.json` + boş şablon PDF çiftleri (`aday-v1`, `turler-ornek-v1`).
 - **`POST /api/oturumlar/oku` & `DELETE /api/oturumlar/{id}`:** PDF + sözleşme yükleyip `sozlesme_form_oku` ve `disa_aktar` çalıştırır (varsayılan `sayfa_gruplamasi=None`); yerel oturumu diskten siler.
+- **`POST /api/oturumlar/{id}/tek-kisi-olarak-oku`:** Yalnız sayfa onayı eksik olduğu için okunmamış oturumu, kullanıcının onayıyla yeniden okur; yeni oturum eskisinin yerini alır.
 - **`GET /api/oturumlar/{id}/kuyruk` & `POST /api/oturumlar/{id}/karar`:** İnceleme kuyruğu ve `IncelemeDeposu.karar_kaydet`.
 - **`GET /api/oturumlar/{id}/sonuclar` & `GET /api/oturumlar/{id}/indir/{dosya}`:** `Katman B` tablosu ve `katman_a.csv`, `katman_b.csv`, `katman_a.jsonl`, `inceleme_kuyrugu.csv` indirme.
-- **Frontend Sekme Kaydı:** `uygulama/web/src/eklentiler.ts` (`ANA_SEKMELER`) ve `App.tsx` içindeki sekme panelleri #76 bileşenlerini doğrudan bağlamak için hazırdır.
+- **`GET /api/oturumlar/{id}/onizleme` & `/onizleme/sayfa-N.png`:** Okuma Önizleme verisi ve sayfa görüntüleri. İlk istekte üretilir, oturum klasöründe tutulur; operatörün güncel kararları her istekte üstüne işlenir.
+- **`GET /api/studyo`:** Soru türleri, hazır tanımlar, kayıtlı şablonlar ve boş şablon kodu.
+- **`POST /api/studyo/onizle`:** Tanımdan form önizlemesi ve sorun listesi. Görüntüler yanıtın içindedir, diske yazılmaz.
+- **`POST /api/studyo/kaydet`:** Formu kaydeder (`201`) ya da sorunları döndürür (`422`).
+- **`GET /api/studyo/sablonlar/{ad}/{sablon.pdf|geometri.json|tanim.json}`:** Kayıtlı formun dosyaları.
+
+## Okuma Önizleme ve Şablon Stüdyosu (#76)
+
+- **Okuma Önizleme:** Seçili oturumun sayfaları üstünde her soru renkli gösterilir: yeşil düz çizgi kabul, sarı kesikli inceleme, kırmızı noktalı hizalama hatası. Soruya tıklayınca kutu dolulukları, eşikler ve incelemeye gitme nedeni görünür. Alanlara klavyeyle de ulaşılır.
+- **Şablon Stüdyosu:** Form yazılır, basılacak hali yazdıkça yanda görünür. Basılamayan yazı, boş soru gibi sorunlar düzelmeden kayıt açılmaz; kaydederken form okuyucuyla sınanır. Kaydedilen form **Tarama Yükle** ekranının şablon listesine eklenir.
+- **Kayıt yeri:** Formlar oturum klasörünün yanındaki `sablonlar` klasöründe (Windows: `%LOCALAPPDATA%\anket-tarama\sablonlar`). Yarım kalan taslak yalnız tarayıcının yerel deposundadır.
+- **Kod:** Uçlar `uygulama/api/gorsel.py`, ekranlar `uygulama/web/src/components/OkumaOnizleme.tsx` ve `SablonStudyosu.tsx`. İş kuralları `prototip/birlesik/onizleme.py` ve `prototip/sablon/studyo.py`'dedir.
+- **PDF kilidi:** PyMuPDF eş zamanlı kullanıma uygun değildir; PDF açan yeni bir uç `PDF_KILIDI`'ni almalıdır.

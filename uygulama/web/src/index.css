@@ -41,3 +41,17 @@
   z-index: 1;
   background: #ffffff;
 }
+
+.onizleme-alani {
+  cursor: pointer;
+  outline: none;
+}
+
+.onizleme-alani:hover > rect:first-child {
+  fill-opacity: 0.12;
+}
+
+.onizleme-alani:focus-visible > rect:first-child {
+  stroke-width: 8;
+  stroke-dasharray: none;
+}

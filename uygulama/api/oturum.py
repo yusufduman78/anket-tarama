@@ -18,6 +18,9 @@ from prototip.birlesik.akisi import disa_aktar, sozlesme_form_oku
 from prototip.inceleme.depo import IncelemeDeposu
 from prototip.sozlesme import okuyucu as sozlesme_okuyucu
 
+# PyMuPDF aynı anda birden çok iş parçacığından kullanılamaz; PDF açan her istek bu kilidi alır.
+PDF_KILIDI = threading.RLock()
+
 DEPO_KOKU = Path(__file__).resolve().parents[2]
 ADAY_FORM_KLASORU = DEPO_KOKU / "docs" / "arastirma" / "pilot-ornekleri" / "aday-form"
 INDIRILEBILIR_DOSYALAR = {
@@ -74,13 +77,30 @@ class OturumYoneticisi:
     def __init__(self, kok_dizin: str | Path | None = None):
         self.kok_dizin = Path(kok_dizin) if kok_dizin is not None else varsayilan_oturum_koku()
         self.kok_dizin.mkdir(parents=True, exist_ok=True)
+        # Şablon Stüdyosu'nda kaydedilen formlar (#76), oturumların yanında ve yine depo dışında
+        self.sablon_koku = self.kok_dizin.parent / "sablonlar"
         self._kilit = threading.Lock()
         self._depolar: dict[str, IncelemeDeposu] = {}
 
+    def _sablon_tanimlari(self) -> list[dict]:
+        """Depodaki hazır şablonlar ile Şablon Stüdyosu'nda kaydedilenler."""
+        kayitlilar = [
+            {
+                "id": yol.parent.name,
+                "ad": f"{yol.parent.name} (Stüdyo)",
+                "aciklama": "Şablon Stüdyosu'nda kaydedilen form",
+                "geometri": yol,
+                "sablon_pdf": yol.parent / "sablon.pdf",
+            }
+            for yol in sorted(self.sablon_koku.glob("*/geometri.json"))
+            if not yol.parent.name.startswith(".")
+        ]
+        return [*YERLESIK_SABLON_TANIMLARI, *kayitlilar]
+
     def yerlesik_sablonlar(self) -> list[dict]:
-        """Depodaki mevcut `geometri.json` + boş şablon PDF çiftlerini listele."""
+        """Depodaki ve stüdyoda kaydedilen `geometri.json` + boş şablon PDF çiftlerini listele."""
         sonuc: list[dict] = []
-        for tanim in YERLESIK_SABLON_TANIMLARI:
+        for tanim in self._sablon_tanimlari():
             geom_yol: Path = tanim["geometri"]
             pdf_yol: Path = tanim["sablon_pdf"]
             if not geom_yol.is_file() or not pdf_yol.is_file():
@@ -101,7 +121,7 @@ class OturumYoneticisi:
         return sonuc
 
     def _yerlesik_sablon_bul(self, sablon_id: str) -> dict:
-        for tanim in YERLESIK_SABLON_TANIMLARI:
+        for tanim in self._sablon_tanimlari():
             if tanim["id"] == sablon_id:
                 geom_yol: Path = tanim["geometri"]
                 pdf_yol: Path = tanim["sablon_pdf"]
@@ -155,6 +175,29 @@ class OturumYoneticisi:
         with self._kilit:
             self._depolar.pop(temiz, None)
         shutil.rmtree(oturum_dir)
+
+    def tek_kisi_olarak_yeniden_oku(self, oturum_id: str) -> dict:
+        """Kullanıcı sayfaların tek kişiye ait olduğunu onayladı: aynı PDF'i doğrulanmış gruplamayla oku.
+
+        Yalnız bu onay eksik olduğu için okunmamış oturumda çalışır; böyle bir oturumda alan kararı
+        olamayacağı için yeni okuma başarıyla bitince eskisi silinir.
+        """
+        oturum = self.oturum_getir(oturum_id)
+        if oturum.get("inceleme_gerekcesi") != "belirsiz_eslesme":
+            raise ValueError("Bu oturumda eksik olan sayfa onayı değil; yeniden okuma sonucu değiştirmez.")
+        dizin = self._oturum_dizini(oturum_id)
+        ozel = oturum["sablon_id"] == "ozel"
+        sonuc = self.oturum_olustur_ve_oku(
+            pdf_adi=oturum["girdi_dosyasi"],
+            pdf_bayt=(dizin / "girdi" / oturum["girdi_dosyasi"]).read_bytes(),
+            form_id=oturum["form_id"],
+            sayfa_gruplamasi="doğrulanmış",
+            yerlesik_sablon=None if ozel else oturum["sablon_id"],
+            geometri_bayt=(dizin / "sablon" / "geometri.json").read_bytes() if ozel else None,
+            sablon_pdf_bayt=(dizin / "sablon" / "bos.pdf").read_bytes() if ozel else None,
+        )
+        self.oturum_sil(oturum_id)
+        return sonuc
 
     def oturum_olustur_ve_oku(
         self,
