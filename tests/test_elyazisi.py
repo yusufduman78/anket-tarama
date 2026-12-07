@@ -17,6 +17,7 @@ import cv2
 import numpy as np
 
 from prototip.elyazisi import (
+    HibritMetinMotoru,
     MotorSonucu,
     OllamaMotoru,
     SadeceKirpmaMotoru,
@@ -26,6 +27,7 @@ from prototip.elyazisi import (
     metin_normalize,
     oku,
     oku_sozlesme,
+    on_isle_el_yazisi,
     sozluk_eslestir,
     vlm_metin_temizle,
     wer,
@@ -340,6 +342,118 @@ class ElYazisiTestleri(unittest.TestCase):
                     cwd=str(KOK),
                 )
                 self.assertEqual(proc.returncode, 0, proc.stderr)
+
+    def test_on_isle_el_yazisi_siki_kirpma_ve_buyutme(self):
+        # 40x900 ince kutuda yazı sadece solda [20..180]; sağdaki boşluk kırpılmalı ve yükseklik büyütülmeli.
+        serit = np.full((40, 900), 245, dtype=np.uint8)
+        cv2.putText(serit, "Turkiye", (24, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.75, 40, 2)
+        hazir = on_isle_el_yazisi(serit, ust_bilgi=True)
+        self.assertGreaterEqual(hazir.shape[0], 112)
+        self.assertLess(hazir.shape[1], 720)
+
+    def test_vlm_metin_temizle_figure_ve_yanki_korur(self):
+        self.assertEqual(vlm_metin_temizle("<figure/>"), "")
+        self.assertEqual(
+            vlm_metin_temizle(
+                "Bu görselde bir anket formunun açık uçlu yanıt kutusuna yazılmış Türkçe el yazısı var. "
+                "Basılı kutu çerçevesini yok say. Kutuda hiç yazı yoksa tamamen boş döndür."
+            ),
+            "",
+        )
+        self.assertEqual(vlm_metin_temizle("Yok."), "Yok.")
+
+    def test_done_reason_length_ve_kisa_alan_son_duzeltme(self):
+        class _SahteYanit:
+            def __init__(self, veri: dict):
+                self._veri = json.dumps(veri).encode("utf-8")
+
+            def read(self):
+                return self._veri
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        # 1) done_reason='length' yanıtı kesildi olarak işaretlenmeli, ham metin saklanmalı.
+        motor = OllamaMotoru(model="qwen3.5:4b", on_isle=False)
+        kutu = np.full((40, 120), 255, dtype=np.uint8)
+        cv2.putText(kutu, "Uzun metin", (5, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.6, 0, 2)
+        kirpim = AlanKirpimi(
+            alan_kodu="ACIK_01", bolum="acik_uclu", sayfa_tipi=2, sayfa_indeksi=0,
+            kutu=(0, 0, 120, 40), goruntu=kutu, koyu_piksel=100, doluluk_orani=0.02, bos_mu=False,
+        )
+        sahte_kirpma = {
+            "girdi": "sentetik.pdf", "sayfa_sayisi": 1,
+            "sayfalar": [{"indeks": 0, "tip": 2, "kirpimlar": [kirpim], "notlar": []}],
+        }
+        with mock.patch(
+            "prototip.elyazisi.motor.urllib.request.urlopen",
+            return_value=_SahteYanit({"response": "Yarım kalan", "done_reason": "length"}),
+        ):
+            with mock.patch("prototip.elyazisi.okuyucu.kirp", return_value=sahte_kirpma):
+                sonuc = oku("sentetik.pdf", motor=motor, sayfa_gruplamasi="doğrulanmış")
+        kayit = {a["alan_kodu"]: a for a in sonuc["alanlar"]}["ACIK_01"]
+        self.assertEqual(kayit["durum"], "kısmen okunabilir")
+        self.assertEqual(kayit["inceleme_karari"], "insan incelemesi gerekli")
+        self.assertEqual(kayit["inceleme_gerekcesi"], "yanit_kesildi")
+        self.assertEqual(kayit["ham_deger"], "Yarım kalan")
+
+        # 2) son_duzeltme=True kısa alanda ham_deger'i koruyup norm_deger önerisi üretmeli.
+        yanitlar = iter([
+            _SahteYanit({"response": "Nigeriya", "done_reason": "stop"}),
+            _SahteYanit({"response": "Nijerya", "done_reason": "stop"}),
+        ])
+        motor_duz = OllamaMotoru(model="qwen3.5:4b", on_isle=False, son_duzeltme=True)
+        k_ust = AlanKirpimi(
+            alan_kodu="UST_UYRUK", bolum="ust_bilgi", sayfa_tipi=1, sayfa_indeksi=0,
+            kutu=(0, 0, 120, 40), goruntu=kutu, koyu_piksel=100, doluluk_orani=0.02, bos_mu=False,
+        )
+        sahte_ust = {
+            "girdi": "sentetik.pdf", "sayfa_sayisi": 1,
+            "sayfalar": [{"indeks": 0, "tip": 1, "kirpimlar": [k_ust], "notlar": []}],
+        }
+        with mock.patch("prototip.elyazisi.motor.urllib.request.urlopen", side_effect=lambda *a, **kw: next(yanitlar)):
+            with mock.patch("prototip.elyazisi.okuyucu.kirp", return_value=sahte_ust):
+                s_duz = oku("sentetik.pdf", motor=motor_duz, sayfa_gruplamasi="doğrulanmış")
+        k_kayit = {a["alan_kodu"]: a for a in s_duz["alanlar"]}["UST_UYRUK"]
+        self.assertEqual(k_kayit["ham_deger"], "Nigeriya")
+        self.assertEqual(k_kayit["norm_deger"], "Nijerya")
+        self.assertEqual(k_kayit["inceleme_karari"], "insan incelemesi gerekli")
+
+    def test_supheli_zayif_iz_incelemeye_gider(self):
+        # 300 dpi boş kutuda ~50 piksellik zayıf '-' izi otomatik 'boş' olmamalı (#81 / PR #79 notu).
+        kutu = np.full((80, 600), 255, dtype=np.uint8)
+        kutu[38:42, 40:54] = 40  # 56 koyu piksel (32 <= 56 < 100)
+        zayif_kirpim = AlanKirpimi(
+            alan_kodu="UST_BOLUM", bolum="ust_bilgi", sayfa_tipi=1, sayfa_indeksi=0,
+            kutu=(0, 0, 600, 80), goruntu=kutu, koyu_piksel=56, doluluk_orani=0.00117,
+            bos_mu=True, supheli_iz=True,
+        )
+        sahte_kirpma = {
+            "girdi": "sentetik.pdf", "sayfa_sayisi": 1,
+            "sayfalar": [{"indeks": 0, "tip": 1, "kirpimlar": [zayif_kirpim], "notlar": []}],
+        }
+        motor = _SahteMotor({"UST_BOLUM": "Yanlış"})
+        with mock.patch("prototip.elyazisi.okuyucu.kirp", return_value=sahte_kirpma):
+            sonuc = oku("sentetik.pdf", motor=motor, sayfa_gruplamasi="doğrulanmış")
+        alan = {a["alan_kodu"]: a for a in sonuc["alanlar"]}["UST_BOLUM"]
+        self.assertEqual(motor.cagrilanlar, [])
+        self.assertEqual(alan["durum"], "belirsiz")
+        self.assertEqual(alan["inceleme_karari"], "insan incelemesi gerekli")
+        self.assertEqual(alan["inceleme_gerekcesi"], "supheli_zayif_iz")
+
+    def test_hibrit_metin_motoru_yonlendirme(self):
+        kisa = _SahteMotor({"UST_BOLUM": "Bilgisayar Mühendisliği", "ACIK_01": "YalnizKisa"}, guven=None)
+        acik = _SahteMotor({"UST_BOLUM": "YalnizAcik", "ACIK_01": "Cool lime enstitüsü"}, guven=None)
+        hibrit = HibritMetinMotoru(kisa, acik)
+        sonuc = oku(os.path.join(PILOT_KLASOR, "temiz.pdf"), motor=hibrit, sayfa_gruplamasi="doğrulanmış")
+        alanlar = {a["alan_kodu"]: a for a in sonuc["alanlar"]}
+        self.assertEqual(alanlar["UST_BOLUM"]["ham_deger"], "Bilgisayar Mühendisliği")
+        self.assertEqual(alanlar["ACIK_01"]["ham_deger"], "Cool lime enstitüsü")
+        self.assertEqual(len(kisa.cagrilanlar), 4)
+        self.assertEqual(len(acik.cagrilanlar), 5)
 
 
 if __name__ == "__main__":

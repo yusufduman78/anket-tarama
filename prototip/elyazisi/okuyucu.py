@@ -273,20 +273,48 @@ def _alanlari_oku(
 
         # Ön filtre: boş kutu modele gönderilmez (halüsinasyon önleme ve hız kazancı).
         if kirpim.bos_mu:
-            alanlar.append(_kayit(
-                kod, bolum, sayfa_no,
-                durum="boş",
-                deger=None,
-                inceleme_karari="otomatik kabul",
-                ham_deger="",
-                sure_sn=0.0,
-                **ek,
-            ))
+            if kirpim.supheli_iz:
+                alanlar.append(_kayit(
+                    kod, bolum, sayfa_no,
+                    durum="belirsiz",
+                    deger=None,
+                    inceleme_karari="insan incelemesi gerekli",
+                    ham_deger="",
+                    inceleme_gerekcesi="supheli_zayif_iz",
+                    sure_sn=0.0,
+                    **ek,
+                ))
+            else:
+                alanlar.append(_kayit(
+                    kod, bolum, sayfa_no,
+                    durum="boş",
+                    deger=None,
+                    inceleme_karari="otomatik kabul",
+                    ham_deger="",
+                    sure_sn=0.0,
+                    **ek,
+                ))
             continue
 
         ms = aktif_motor.oku_kirpim(kirpim.goruntu, kod, bolum)
         notlar.extend(ms.notlar)
         ek["sure_sn"] = round(ms.sure_sn, 4)
+
+        if ms.gerekce == "yanit_kesildi":
+            ham_kesik = unicodedata.normalize("NFC", ms.metin)
+            norm_kesik = unicodedata.normalize("NFC", ms.oneri) if ms.oneri else None
+            alanlar.append(_kayit(
+                kod, bolum, sayfa_no,
+                durum="kısmen okunabilir" if ham_kesik.strip() else "belirsiz",
+                deger=None,
+                inceleme_karari="insan incelemesi gerekli",
+                ham_deger=ham_kesik,
+                norm_deger=norm_kesik,
+                guven_puani=ms.guven,
+                inceleme_gerekcesi="yanit_kesildi",
+                **ek,
+            ))
+            continue
 
         if ms.gerekce:
             alanlar.append(_kayit(
@@ -319,6 +347,8 @@ def _alanlari_oku(
         gerekce = None
         if bolum == "ust_bilgi" and sozlukler and kod in sozlukler:
             norm_deger, _, gerekce = sozluk_eslestir(ham, sozlukler[kod])
+        elif bolum == "ust_bilgi" and ms.oneri:
+            norm_deger = unicodedata.normalize("NFC", ms.oneri)
 
         if ms.guven is None:
             gerekce = gerekce or "guven_puani_yok"
