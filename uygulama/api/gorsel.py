@@ -72,7 +72,14 @@ def _guncel_kararlari_isle(veri: dict, satirlar: list[dict]) -> None:
             if kabul:
                 alan["sinif"] = "kabul"
                 alan["deger"] = satir.get("son_deger")
-                secili = {p for p in str(satir.get("son_deger") or "").split(";") if p}
+                if alan.get("soru_turu") == "kutucuklu_sayi" and satir.get("son_deger"):
+                    secili = {
+                        f"h{idx}_{ch}"
+                        for idx, ch in enumerate(str(satir["son_deger"]).strip(), start=1)
+                        if ch.isdigit()
+                    }
+                else:
+                    secili = {p for p in str(satir.get("son_deger") or "").split(";") if p}
                 for kutu in alan["kutular"]:
                     kutu["secili"] = kutu["secenek"] in secili
     siniflar = [a["sinif"] for s in veri["sayfalar"] for a in s["alanlar"]]

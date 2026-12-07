@@ -25,7 +25,7 @@ from prototip.elyazisi.motor import (
 )
 
 from .gorsel import gorsel_yonlendirici
-from .oturum import DEPO_KOKU, EL_YAZISI_MOTORLARI, PDF_KILIDI, OturumYoneticisi
+from .oturum import DEPO_KOKU, EL_YAZISI_MOTORLARI, OturumYoneticisi
 
 YEREL_HOSTLAR = {"127.0.0.1", "localhost", "::1"}
 VARSAYILAN_WEB_DIST = DEPO_KOKU / "uygulama" / "web" / "dist"
@@ -140,20 +140,19 @@ def uygulama_olustur(
         sablon_bayt = await sablon_pdf.read() if sablon_pdf is not None else None
 
         def oku():
-            with PDF_KILIDI:
-                return yonetici.oturum_olustur_ve_oku(
-                    pdf_adi=pdf.filename or "tarama.pdf",
-                    pdf_bayt=pdf_bayt,
-                    form_id=form_id,
-                    sayfa_gruplamasi=sayfa_gruplamasi,
-                    yerlesik_sablon=yerlesik_sablon,
-                    geometri_bayt=geom_bayt,
-                    sablon_pdf_bayt=sablon_bayt,
-                    el_yazisi_motoru=el_yazisi_motoru,
-                    el_yazisi_model=el_yazisi_model,
-                    el_yazisi_acik_model=el_yazisi_acik_model,
-                    el_yazisi_son_duzeltme=el_yazisi_son_duzeltme,
-                )
+            return yonetici.oturum_olustur_ve_oku(
+                pdf_adi=pdf.filename or "tarama.pdf",
+                pdf_bayt=pdf_bayt,
+                form_id=form_id,
+                sayfa_gruplamasi=sayfa_gruplamasi,
+                yerlesik_sablon=yerlesik_sablon,
+                geometri_bayt=geom_bayt,
+                sablon_pdf_bayt=sablon_bayt,
+                el_yazisi_motoru=el_yazisi_motoru,
+                el_yazisi_model=el_yazisi_model,
+                el_yazisi_acik_model=el_yazisi_acik_model,
+                el_yazisi_son_duzeltme=el_yazisi_son_duzeltme,
+            )
 
         try:
             return await run_in_threadpool(oku)
@@ -165,8 +164,7 @@ def uygulama_olustur(
     @app.post("/api/oturumlar/{oturum_id}/tek-kisi-olarak-oku")
     def tek_kisi_olarak_oku(oturum_id: str):
         try:
-            with PDF_KILIDI:
-                return yonetici.tek_kisi_olarak_yeniden_oku(oturum_id)
+            return yonetici.tek_kisi_olarak_yeniden_oku(oturum_id)
         except FileNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except (ValueError, KeyError, RuntimeError) as exc:

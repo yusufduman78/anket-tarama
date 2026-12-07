@@ -11,6 +11,7 @@ tamamını tek form kaydında toplar:
 """
 from __future__ import annotations
 
+from contextlib import nullcontext
 import csv
 import json
 import os
@@ -256,14 +257,16 @@ def sozlesme_form_oku(
     kirpim_klasoru: str | Path | None = None,
     motor: MetinMotoru | None = None,
     sozlukler: dict[str, list[str]] | None = None,
+    pdf_kilidi=None,
 ) -> dict:
     """Bir anket PDF'ini `geometri.json` sözleşmesi ve sözleşme okuyucusu ile okuyup Katman A üret."""
-    sonuc = sozlesme_okuyucu.oku(
-        pdf,
-        sozlesme,
-        sayfa_gruplamasi=sayfa_gruplamasi,
-        hizali_sayfalari_ekle=True,
-    )
+    with (pdf_kilidi if pdf_kilidi is not None else nullcontext()):
+        sonuc = sozlesme_okuyucu.oku(
+            pdf,
+            sozlesme,
+            sayfa_gruplamasi=sayfa_gruplamasi,
+            hizali_sayfalari_ekle=True,
+        )
     sablon_surumu = str(sozlesme.geometri.get("sablon_surumu") or "sozlesme")
     kaynak_ref = Path(pdf).name
     notlar = [f"sozlesme: {n}" for n in sonuc.get("notlar", [])]
