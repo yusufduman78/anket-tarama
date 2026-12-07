@@ -318,9 +318,29 @@ def _baski_sorunlari(tanim: dict, pdf: Path, geometri: dict) -> list[dict]:
 def _okuma_sorunlari(pdf: Path, geometri_json: Path, geometri: dict) -> list[dict]:
     """Boş ve her satırı işaretli formu okuyucuya okut; yanlış ya da okunamayan satırları döndür."""
     s = o.sozlesme_yukle(geometri_json, pdf)
-    olcekler = geometri["olcek_satirlari"]
-    isaretli = {satir["alan_kodu"]: {"durum": "tek seçim", "deger": str(satir["kutular"][i % len(satir["kutular"])]["secenek"])}
-                for i, satir in enumerate(olcekler)}
+    isaretli: dict[str, dict] = {}
+    for i, satir in enumerate(geometri["olcek_satirlari"]):
+        isaretli[satir["alan_kodu"]] = {
+            "durum": "tek seçim",
+            "deger": str(satir["kutular"][i % len(satir["kutular"])]["secenek"]),
+        }
+    for i, alan in enumerate(geometri.get("alanlar", [])):
+        tur = alan.get("soru_turu")
+        if tur in ("evet_hayir", "tek_secim"):
+            isaretli[alan["alan_kodu"]] = {
+                "durum": "tek seçim",
+                "deger": str(alan["kutular"][i % len(alan["kutular"])]["secenek"]),
+            }
+        elif tur == "coklu_secim":
+            isaretli[alan["alan_kodu"]] = {
+                "durum": "çoklu",
+                "deger": f"{alan['kutular'][0]['secenek']};{alan['kutular'][-1]['secenek']}",
+            }
+        elif tur == "kutucuklu_sayi":
+            isaretli[alan["alan_kodu"]] = {
+                "durum": "dolu",
+                "deger": "".join(str((i + h) % 10) for h in range(alan["hane_sayisi"])),
+            }
     sorunlar = []
     with pymupdf.open(pdf) as doc:
         for ad, beklenen in (("Boş", {}), ("İşaretli", isaretli)):

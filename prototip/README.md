@@ -156,13 +156,13 @@ sonuc = okuyucu.oku(["foto-1.jpg", "foto-2.jpg"], sablon, "doğrulanmış", hiza
 
 ## Sözleşme okuyucu (`sozlesme/`)
 
-[Karar 0003](../docs/kararlar/0003-soru-turu-kutuphanesi.md)'ün okuyucu tarafının ilk sürümü (#68, Aşama 1). Okuyucu formu yalnızca geometri sözleşmesinden ([`aday-form-geometri.json`](../docs/arastirma/pilot-ornekleri/aday-form/aday-form-geometri.json)) ve o sözleşmeyle üretilmiş boş baskıdan tanır. Tablo çizgisi aramaz. Şimdilik ölçek satırlarını (tek seçim) okur; mevcut form okuyucusu (`olcek/`) değişmeden kalır.
+[Karar 0003](../docs/kararlar/0003-soru-turu-kutuphanesi.md)'ün okuyucu tarafı (#68). Okuyucu formu yalnızca geometri sözleşmesinden ([`aday-form-geometri.json`](../docs/arastirma/pilot-ornekleri/aday-form/aday-form-geometri.json) veya [#67](https://github.com/yusufduman78/anket-tarama/issues/67) v2 sözleşmeleri) ve o sözleşmeyle üretilmiş boş baskıdan tanır. Tablo çizgisi aramaz. `olcek`, `evet_hayir`, `tek_secim`, `coklu_secim` ve `kutucuklu_sayi` türlerini okur; mevcut form okuyucusu (`olcek/`) değişmeden kalır.
 
 ```
 python -m prototip.sozlesme.olc docs/arastirma/pilot-ornekleri
 ```
 
-Yaklaşık 5 saniye sürer. Bir kontrol başarısız olursa çıkış kodu 1 olur.
+Yaklaşık 10 saniye sürer. Bir kontrol başarısız olursa çıkış kodu 1 olur.
 
 ### Nasıl çalışır
 
@@ -178,19 +178,18 @@ Yaklaşık 5 saniye sürer. Bir kontrol başarısız olursa çıkış kodu 1 olu
 4. **İz denetimi:** İşaret sayılmayan bir kutuda küçük ama koyu bir iz (en az 0,04 mm², en koyu pikselde şablon farkı en az 150) varsa satır otomatik kabul edilmez, `kutuda_iz` ile incelemeye gider. Gerçek taramadaki kalem noktaları 9–24 piksel ve fark 240–244 çıktı. Toz ve lekeler ise 3–8 piksel ve çoğunlukla fark ≤ 100.
 5. **Kutu içi yazı / tek iz denetimi (`tek_iz_degil`):** Seçili kutuda morfolojik kapanış (5×5 elips) sonrasında 0,04 mm² üstü birden fazla parça varsa ve baskı maskeli kutu çevresindeki mürekkep genişliği 5,5 mm içinde kalıyorsa satır incelemeye gider. Böylece kutu içine yazılan kısa kelimeler (ör. "evet") otomatik kabul edilmez; çerçevesi kayık büyük çarpıların kolları ise bu denetime takılmaz.
 6. **Koridor taşması (`koridor_tasma`):** Tek seçim veya boş aday satırlarında, satırın ortanca kaymasıyla hizalanmış şablon baskısı maskesi (`< 230` gri düzeyi, 11×11 genişletme) düşülür; seçili kutunun ±2,0 mm dışındaki koridorda ve seçili olmayan kutuların yerel çerçeve şeridi dışında kalan alanda 0,25 mm² üstü bileşenlerin toplamı 0,70 mm² ve üstündeyse satır incelemeye gider. Böylece iki kutu arasına çizilen ya da kutular arası koridora taşan işaretler yakalanır; kutu çerçevesinden hafifçe (~1–1,5 mm) taşan normal çarpılar korunur.
-7. **Karar:**
-   - Tek işaret: `tek seçim`, otomatik kabul.
-   - İşaret yok: `boş`, otomatik kabul.
-   - Birden çok işaret: `çoklu`, incelemeye.
-   - Belirsiz oran, kutuda iz, tek iz olmayan yazı ya da koridor taşması: incelemeye.
+7. **Karar (`TUR_OKUYUCULARI`):**
+   - `olcek`, `evet_hayir`, `tek_secim`: tek işaret `tek seçim` otomatik kabul, işaret yoksa `boş` otomatik kabul, birden çok işaret `coklu_isaret` ile incelemeye.
+   - `coklu_secim`: temiz sıfır (`boş`), tek (`tek seçim`) veya birden çok (`çoklu`, `";"` ayrılmış) işaret otomatik kabul; belirsiz oran, kutuda iz, tek iz olmayan yazı ya da koridor taşması incelemeye.
+   - `kutucuklu_sayi`: tüm hanelerde temiz tek rakam varsa `dolu` (baştaki sıfır korunur) otomatik kabul, tümü boşsa `boş` otomatik kabul; bir hanede birden çok işaret (`coklu_isaret`), yarım doldurulmuş sayı (`eksik_hane`) ya da öteki emniyet ihlalleri incelemeye.
 
-**Form düzeyi:** Hizalanamayan sayfa, okunamayan kod, tekrarlanan sayfa ya da gruplama bilgisi olmayan çok sayfalı girdi formu incelemeye gönderir. Eksik sayfanın satırları `eksik_sayfa` ile incelemeye gider. Çıktı kayıtları `olcek/` ile aynı biçimdedir: `alan_kodu`, `durum`, `deger`, `inceleme_karari`, `inceleme_gerekcesi`. Ek olarak şu alanlar yazılır:
-- `doluluk`: beş kutunun oranları;
+**Form düzeyi:** Hizalanamayan sayfa, okunamayan kod, tekrarlanan sayfa ya da gruplama bilgisi olmayan çok sayfalı girdi formu incelemeye gönderir. Eksik sayfanın satırları `görüntü eksik` ve `eksik_sayfa` ile incelemeye gider. Çıktı kayıtları `olcek/` ile aynı biçimdedir: `alan_kodu`, `durum`, `deger`, `inceleme_karari`, `inceleme_gerekcesi`. Ek olarak şu alanlar yazılır:
+- `doluluk`: kutuların oranları;
 - `iz`: iz bulunan şıklar;
 - `kayma_px`: kutuların yerel kayması;
-- `koridor_mm2`: tek seçim / boş adaylarında koridorda ölçülen şablon dışı alan (mm²).
+- `koridor_mm2`: aday satırlarda koridorda ölçülen şablon dışı alan (mm²).
 
-Soru türleri `TUR_OKUYUCULARI` sözlüğünden seçilir. Sözleşmeye tür alanı gelene kadar (#67) ölçek satırları `olcek` sayılır.
+Soru türleri `TUR_OKUYUCULARI` sözlüğünden seçilir; tür alanı olmayan eski satırlar `olcek` sayılır.
 
 ### Ölçümde neler kontrol ediliyor
 
@@ -201,17 +200,19 @@ Soru türleri `TUR_OKUYUCULARI` sözlüğünden seçilir. Sözleşmeye tür alan
 | Reddedilen sayfalar | Boş kâğıt, bozuk optik kod, köşeleri dikdörtgen olmayan sayfa okunmamalı. |
 | İz denetimi | Boş baskıya çizilen 0,3 mm'lik koyu noktalar (ortada, kenara yakın, işaretli satırda, sayfa 2'de) `kutuda_iz` ile, 0,5 mm'lik nokta herhangi bir gerekçeyle incelemeye gitmeli. 0,25 mm'lik açık gri toz boş ya da tek seçim kararını değiştirmemeli. Bu bölüm üç koşulda çalışır. |
 | Emniyet denetimleri | Kutu içi `"evet"` yazısı `tek_iz_degil`, kutudan koridora taşan ya da iki kutu arasına çizilen işaret `koridor_tasma` ile incelemeye gitmeli; çerçeveden ~1,2 mm taşan büyük normal çarpı `tek seçim` otomatik kabul edilmeli. Üç koşulda çalışır. |
+| Yeni soru türleri | `turler-ornek-sentetik.pdf` içindeki 10 kutulu alan (`olcek`, `evet_hayir`, `tek_secim`, `coklu_secim`, `kutucuklu_sayi`) dört koşulda 10/10 otomatik kabul edilmeli; çift işaretli `evet_hayir`, dikey koridora taşan `tek_secim`, izli `coklu_secim`, tek hanesi boş `kutucuklu_sayi` (`eksik_hane`) ve çift rakamlı hane üç koşulda incelemeye gitmeli. |
 
 Testler: `python -m unittest tests.test_sozlesme`.
 
 ### Sınırlar
 
-- **Gerçek tarama:** Yalnızca 3 formla (bir yazıcı, bir tarayıcı, 78 satır) denendi. Sonuçlar #68'de; taramalar depoya girmez:
+- **Gerçek tarama:** `aday-v1` (ölçek satırları) yalnızca 3 formla (bir yazıcı, bir tarayıcı, 78 satır) denendi; taramalar depoya girmez:
   - açık işaretlerde yanlış otomatik kabul yok;
   - `form-01` 25/26 otomatik kabul (1 satır `tek_iz_degil`), `form-02` 26/26 otomatik kabul, `form-03` 17/26 otomatik kabul ve 9 inceleme (silik iz 1, çoklu 3, kutuda iz 3, `tek_iz_degil` 1, `koridor_tasma` 1);
   - `form-03` içindeki 05, 07, 19, 20, 21 ve 22. satırlarda dolduranın niyeti henüz cevap anahtarıyla doğrulanmadı.
+  - `evet_hayir`, `tek_secim`, `coklu_secim` ve `kutucuklu_sayi` türleri şimdilik sentetik tarama profilleriyle sınandı; fiziksel baskısı henüz taranmadı.
 - **Eşikler:** Sentetik kümede ve aynı 3 gerçek taramaya bakılarak seçildi; kör test (0002) henüz yapılmadı.
-- **Kapsam:** Üst bilgi ve açık uçlu alanlar okunmuyor. Diğer soru türleri (`#67` sözleşmesi geldi) okuyucuya henüz bağlanmadı.
+- **Kapsam:** Üst bilgi (`kisa_yazi`) ve açık uçlu (`acik_uclu`) metin alanları bu modülde değil `elyazisi/` modülünde okunur.
 
 ## El yazısı okuyucu (`elyazisi/`)
 
