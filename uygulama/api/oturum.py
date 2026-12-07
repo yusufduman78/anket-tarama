@@ -19,7 +19,8 @@ from prototip.elyazisi.motor import MetinMotoru, motor_olustur
 from prototip.inceleme.depo import IncelemeDeposu
 from prototip.sozlesme import okuyucu as sozlesme_okuyucu
 
-# PyMuPDF aynı anda birden çok iş parçacığından kullanılamaz; PDF açan her istek bu kilidi alır.
+# PyMuPDF aynı anda birden çok iş parçacığından kullanılamaz; yalnızca PDF açan/çizen adımlar bu kilidi alır
+# (el yazısı modeli beklenirken kilit serbest bırakılır).
 PDF_KILIDI = threading.RLock()
 EL_YAZISI_MOTORLARI = ("kapali", "kirpma", "ollama", "hibrit", "tesseract")
 
@@ -247,16 +248,17 @@ class OturumYoneticisi:
             kayit_motoru = temiz_motor
 
         guvenli_pdf_adi = _guvenli_dosya_adi(pdf_adi, "tarama.pdf")
-        if guvenli_pdf_adi.lower().endswith(".pdf"):
-            with pymupdf.open(stream=pdf_bayt, filetype="pdf") as pdf_doc:
-                if len(pdf_doc) == 0:
-                    raise ValueError("Taranmış PDF dosyasında sayfa bulunamadı.")
-        if sablon_pdf_bayt is not None:
-            if not sablon_pdf_bayt:
-                raise ValueError("Boş şablon PDF dosyası boş olamaz.")
-            with pymupdf.open(stream=sablon_pdf_bayt, filetype="pdf") as sablon_doc:
-                if len(sablon_doc) == 0:
-                    raise ValueError("Boş şablon PDF dosyasında sayfa bulunamadı.")
+        with PDF_KILIDI:
+            if guvenli_pdf_adi.lower().endswith(".pdf"):
+                with pymupdf.open(stream=pdf_bayt, filetype="pdf") as pdf_doc:
+                    if len(pdf_doc) == 0:
+                        raise ValueError("Taranmış PDF dosyasında sayfa bulunamadı.")
+            if sablon_pdf_bayt is not None:
+                if not sablon_pdf_bayt:
+                    raise ValueError("Boş şablon PDF dosyası boş olamaz.")
+                with pymupdf.open(stream=sablon_pdf_bayt, filetype="pdf") as sablon_doc:
+                    if len(sablon_doc) == 0:
+                        raise ValueError("Boş şablon PDF dosyasında sayfa bulunamadı.")
 
         zaman = datetime.now(timezone.utc)
         oturum_id = f"{zaman.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:6]}"
@@ -296,7 +298,8 @@ class OturumYoneticisi:
             if temiz_gruplama == "":
                 temiz_gruplama = None
 
-            sozlesme = sozlesme_okuyucu.sozlesme_yukle(geom_yol, bos_pdf_yol)
+            with PDF_KILIDI:
+                sozlesme = sozlesme_okuyucu.sozlesme_yukle(geom_yol, bos_pdf_yol)
             form_sonucu = sozlesme_form_oku(
                 girdi_pdf_yol,
                 sozlesme,
@@ -304,6 +307,7 @@ class OturumYoneticisi:
                 sayfa_gruplamasi=temiz_gruplama,
                 kirpim_klasoru=kirpim_dir,
                 motor=aktif_motor,
+                pdf_kilidi=PDF_KILIDI,
             )
             disa_aktar([form_sonucu], str(cikti_dir))
 

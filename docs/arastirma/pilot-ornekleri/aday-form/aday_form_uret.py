@@ -115,7 +115,12 @@ def _tanimi_dogrula(
     tanim: dict,
 ) -> tuple[int, list[dict], list[str], list[dict], list[dict], list[dict]]:
     """Bildirimsel anket tanımını üretmeden önce sınır, tür ve benzersizlik açısından doğrula."""
-    sablon_kodu = int(tanim.get("sablon_kodu", 1))
+    if "sablon_kodu" not in tanim or tanim["sablon_kodu"] is None:
+        raise ValueError(f"sablon_kodu zorunludur (1..{MAX_SABLON_KODU} aralığında tam sayı olmalı)")
+    ham_kod = tanim["sablon_kodu"]
+    if isinstance(ham_kod, bool) or not isinstance(ham_kod, int):
+        raise ValueError(f"sablon_kodu tam sayı olmalı (1..{MAX_SABLON_KODU}): {ham_kod!r}")
+    sablon_kodu = ham_kod
     if not (1 <= sablon_kodu <= MAX_SABLON_KODU):
         raise ValueError(f"sablon_kodu 1..{MAX_SABLON_KODU} aralığında olmalı: {sablon_kodu}")
 

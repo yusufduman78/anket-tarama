@@ -383,6 +383,28 @@ class TestAdayFormSoruTurleri(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
 
+    def test_sablon_kodu_zorunlu_ve_tam_sayi(self) -> None:
+        temel = {
+            "sablon_surumu": "kod-test",
+            "baslik": "Kod Doğrulama",
+            "yonerge": "Test",
+            "ust_alanlar": [{"alan_kodu": "UST_AD", "etiket": "Program"}],
+        }
+        gecersiz_degerler: list[tuple[str, dict]] = [
+            ("eksik", dict(temel)),
+            ("none", {**temel, "sablon_kodu": None}),
+            ("bool", {**temel, "sablon_kodu": True}),
+            ("str", {**temel, "sablon_kodu": "1"}),
+            ("sifir", {**temel, "sablon_kodu": 0}),
+            ("ust_sinir", {**temel, "sablon_kodu": aday_form_uret.MAX_SABLON_KODU + 1}),
+        ]
+        with tempfile.TemporaryDirectory() as td:
+            td_p = Path(td)
+            for idx, (etiket, tanim) in enumerate(gecersiz_degerler):
+                with self.subTest(senaryo=etiket):
+                    with self.assertRaises(ValueError):
+                        aday_form_uret.sablon_uret(tanim, td_p / f"k_{idx}.pdf", td_p / f"k_{idx}.json")
+
 
 if __name__ == "__main__":
     unittest.main()

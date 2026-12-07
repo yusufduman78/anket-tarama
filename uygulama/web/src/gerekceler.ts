@@ -16,6 +16,7 @@ const GEREKCELER: Record<string, string> = {
   sozluk_disi: "Okunan değer kurum sözlüğünde bulunamadı.",
   sozluk_belirsiz: "Okunan değer birden fazla sözlük kaydına yakın.",
   alan_siniri_dogrulanamadi: "Form alanının sayfadaki sınırı doğrulanamadı.",
+  eksik_hane: "Sayının bazı haneleri işaretlenmemiş.",
   eksik_sayfa: "Bu sayfa taramada yok.",
   belirsiz_eslesme: "Sayfaların tek kişiye ait olduğu onaylanmadığı için form okunmadı.",
   tekrarlanan_sayfa: "Aynı form sayfası iki kez taranmış.",
