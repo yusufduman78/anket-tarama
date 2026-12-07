@@ -1,0 +1,169 @@
+"""Şablon Stüdyosu arka planı testleri (#76)."""
+from __future__ import annotations
+
+import copy
+import json
+import random
+import tempfile
+import unittest
+from pathlib import Path
+
+import pymupdf
+
+from prototip.sablon import studyo as st
+from prototip.sozlesme import okuyucu as o
+
+from soru_turleri import DESTEKLENEN_TURLER  # üretici klasörünü yola studyo ekler
+
+
+class StudyoTesti(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        tanimlar = {t["sablon_surumu"]: t for t in st.yerlesik_tanimlar()}
+        cls.aday, cls.turler = tanimlar["aday-v1"], tanimlar["turler-ornek-v1"]
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        self.kok = self.tmp / "kayıtlı şablonlar"
+
+    def yeni(self, kaynak: dict, surum: str = "deneme", kod: int = 3, **degisiklik) -> dict:
+        return {**copy.deepcopy(kaynak), "sablon_surumu": surum, "sablon_kodu": kod, **degisiklik}
+
+    def sorun_yollari(self, tanim: dict) -> set[str]:
+        return {s["yol"] for s in st.onizle(tanim, self.tmp / "o")["sorunlar"]}
+
+    def test_yerlesik_formlar_sorunsuz_onizlenir(self):
+        for tanim, alan_sayisi in ((self.aday, 35), (self.turler, 13)):
+            sonuc = st.onizle(tanim, self.tmp / "önizleme")
+            self.assertEqual(sonuc["sorunlar"], [])
+            self.assertTrue(sonuc["kaydedilebilir"])
+            self.assertEqual(sonuc["toplam_sayfa"], len(sonuc["sayfalar"]))
+            self.assertEqual(sum(len(s["alanlar"]) for s in sonuc["sayfalar"]), alan_sayisi)
+            for s in sonuc["sayfalar"]:
+                pix = pymupdf.Pixmap(str(self.tmp / "önizleme" / s["goruntu"]))
+                self.assertEqual((pix.width, pix.height), (s["genislik"], s["yukseklik"]))
+
+    def test_onizleme_onceki_denemenin_dosyalarini_birakmaz(self):
+        klasor = self.tmp / "o"
+        st.onizle(self.aday, klasor)
+        sonuc = st.onizle(self.yeni(self.aday, baslik=""), klasor)
+        self.assertFalse(sonuc["uretildi"])
+        self.assertEqual(list(klasor.iterdir()), [])
+
+    def test_tanimdaki_butun_hatalar_birlikte_listelenir(self):
+        tanim = self.yeni(self.turler, surum="../kacis")
+        del tanim["sablon_kodu"]
+        tanim["olcek_sorulari"][0]["metin"] = " "
+        tanim["olcek_sorulari"][1]["alan_kodu"] = "olcek 2"
+        tanim["ek_sorular"][1]["secenekler"] = ["Evet", "Hayır", "Belki"]
+        tanim["ek_sorular"][2]["secenekler"][1] = tanim["ek_sorular"][2]["secenekler"][0]
+        tanim["ek_sorular"][3]["soru_turu"] = "sürgü"
+        tanim["ek_sorular"][4]["alan_kodu"] = "EH_01"
+        self.assertEqual({s["yol"] for s in st.tanimi_denetle(tanim)}, {
+            "sablon_surumu", "sablon_kodu", "olcek_sorulari/0/metin", "olcek_sorulari/1/alan_kodu", "ek_sorular/1",
+            "ek_sorular/2/secenekler/1", "ek_sorular/3/soru_turu", "ek_sorular/4/alan_kodu"})
+
+    def test_basilmayan_tasan_ve_binen_yazilar_bulunur(self):
+        tanim = self.yeni(self.aday)
+        tanim["olcek_secenekleri"][0] = "Tamamen ve kesinlikle her koşulda katılıyorum"
+        self.assertEqual(self.sorun_yollari(tanim), {"olcek_secenekleri/0"})
+        self.assertEqual(self.sorun_yollari(self.yeni(self.aday, acik_uclu_gizlilik_notu="Lütfen yazmayınız " * 12)),
+                         {"acik_uclu_gizlilik_notu"})
+        tanim = self.yeni(self.aday)
+        tanim["ust_alanlar"][0]["etiket"] = "Kayıtlı olduğunuz enstitü ve anabilim dalının tam adı ile varsa ikinci programınız nedir"
+        self.assertEqual(self.sorun_yollari(tanim), {"ust_alanlar/0/etiket"})
+        tanim = self.yeni(self.turler)
+        tanim["ek_sorular"][6]["hane_etiketleri"][0] = "Onlar basamağındaki rakam"
+        self.assertEqual(self.sorun_yollari(tanim), {"ek_sorular/6/hane_etiketleri/0"})
+        self.assertEqual(self.sorun_yollari(self.yeni(self.aday, baslik="Anket 😀")), {"baslik"})
+
+    def test_sayfaya_sigmayan_soru_alaniyla_bildirilir(self):
+        tanim = self.yeni(self.aday)
+        tanim["olcek_sorulari"][4]["metin"] = "Uzun soru " * 1200
+        sonuc = st.onizle(tanim, self.tmp / "o")
+        self.assertFalse(sonuc["uretildi"])
+        self.assertEqual([s["alan_kodu"] for s in sonuc["sorunlar"]], ["OLCEK_05"])
+
+    def test_farkli_form_ayni_kodu_ya_da_adi_kullanamaz(self):
+        degisik = copy.deepcopy(self.aday)
+        degisik["olcek_sorulari"][0]["metin"] = "Değiştirilmiş soru"
+        self.assertEqual(self.sorun_yollari(degisik), {"sablon_kodu", "sablon_surumu"})
+        st.kaydet(self.yeni(self.aday, "bahar-2027", 3), self.kok)
+        for surum, kod, yol in (("guz-2027", 3, "sablon_kodu"), ("BAHAR-2027", 4, "sablon_surumu")):
+            with self.assertRaises(st.SablonHatasi) as hata:
+                st.kaydet(self.yeni(self.turler, surum, kod), self.kok)
+            self.assertEqual([s["yol"] for s in hata.exception.sorunlar], [yol])
+        self.assertEqual([p.name for p in self.kok.iterdir()], ["bahar-2027"])  # geçici klasör de kalmaz
+
+    def test_kaydedilen_form_kendi_sozlesmesiyle_okunur_ve_degistirilemez(self):
+        self.assertEqual(st.bos_sablon_kodu(self.kok), 3)
+        tanim = self.yeni(self.aday, "dort-secenekli", st.bos_sablon_kodu(self.kok),
+                          olcek_secenekleri=["Hiç", "Az", "Çok", "Tamamen"])
+        kayit = st.kaydet(tanim, self.kok)
+        self.assertEqual({p.name for p in Path(kayit["klasor"]).iterdir()}, {"tanim.json", "sablon.pdf", "geometri.json"})
+        self.assertEqual(json.loads((Path(kayit["klasor"]) / "tanim.json").read_text(encoding="utf-8")), tanim)
+        c = o.oku(kayit["sablon_pdf"], o.sozlesme_yukle(kayit["geometri"], kayit["sablon_pdf"]), "doğrulanmış")
+        self.assertEqual({(a["durum"], a["inceleme_karari"]) for a in c["alanlar"]}, {("boş", o.KABUL)})
+        self.assertEqual(st.bos_sablon_kodu(self.kok), 4)
+        with self.assertRaises(st.SablonHatasi):
+            st.kaydet(tanim, self.kok)
+
+    def test_okuyucunun_okuyamadigi_form_kaydedilmez(self):
+        esik = o.ISARET_ESIK
+        self.addCleanup(setattr, o, "ISARET_ESIK", esik)
+        o.ISARET_ESIK = 2.0  # hiçbir işaret sayılmasın
+        with self.assertRaises(st.SablonHatasi) as hata:
+            st.kaydet(self.yeni(self.aday), self.kok)
+        self.assertEqual(len(hata.exception.sorunlar), 26)
+        self.assertEqual(list(self.kok.iterdir()), [])
+
+    def test_bozuk_tanim_istisna_degil_sorun_verir(self):
+        """Ekrandan ya da dosyadan gelen her değer bozuk olabilir; denetim çökmemeli."""
+        rng = random.Random(76)
+        bozuk = [None, 0, -1, True, 3.5, "", " ", [], {}, ["a"], {"a": 1}, "x" * 300, [None], [{}]]
+
+        def boz(dugum):
+            anahtarlar = list(dugum) if isinstance(dugum, dict) else list(range(len(dugum)))
+            if not anahtarlar:
+                return
+            k = rng.choice(anahtarlar)
+            if isinstance(dugum[k], (dict, list)) and dugum[k] and rng.random() < 0.75:
+                boz(dugum[k])
+            elif isinstance(dugum, dict) and rng.random() < 0.3:
+                del dugum[k]
+            else:
+                dugum[k] = copy.deepcopy(rng.choice(bozuk))
+
+        for _ in range(1500):
+            tanim = self.yeni(self.turler)
+            for _ in range(rng.randint(1, 3)):
+                boz(tanim)
+            json.dumps(st.tanimi_denetle(tanim), ensure_ascii=False)
+        for tanim in bozuk:
+            self.assertTrue(st.tanimi_denetle(tanim))
+
+    def test_denetimi_gecen_bozuk_tanim_uretimde_cokmez(self):
+        rng = random.Random(7)
+        degerler = ["", None, [], ["a", "b"], 0, "Kısa", {"kod": "1", "etiket": "X"}]
+        for _ in range(40):
+            tanim = self.yeni(self.turler)
+            soru = rng.choice(tanim["ek_sorular"] + tanim["ust_alanlar"] + tanim["acik_uclu_sorular"])
+            soru[rng.choice(["secenekler", "hane_etiketleri", "hane_sayisi", "etiket", "metin", "soru_turu"])] = rng.choice(degerler)
+            st.onizle(tanim, self.tmp / "o")
+
+    def test_soru_turleri_listesi_okuyucuyla_uyumlu(self):
+        turler = {t["tur"]: t for t in st.soru_turleri()}
+        self.assertEqual(set(turler), set(DESTEKLENEN_TURLER))
+        self.assertEqual({k for k, t in turler.items() if t["otomatik_okunur"]}, set(o.TUR_OKUYUCULARI))
+
+    def test_komut_satiri(self):
+        yol = self.tmp / "tanim.json"
+        yol.write_text(json.dumps(self.yeni(self.aday), ensure_ascii=False), encoding="utf-8")
+        self.assertEqual(st.main(["--tanim", str(yol), "--kaydet", str(self.kok)]), 0)
+        self.assertEqual(st.main(["--tanim", str(yol), "--kaydet", str(self.kok)]), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
