@@ -16,6 +16,7 @@ kodu yoktur. Stüdyo üreticinin üstüne, formu hazırlayan kişinin fark edeme
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import re
 import shutil
@@ -363,13 +364,141 @@ def _sayfa_goruntuleri(doc: pymupdf.Document):
         yield np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.width).copy()
 
 
+def _taslak_secenekleri_duzelt(
+    ham: object,
+    en_az: int,
+    en_cok: int,
+    varsayilanlar: tuple[str, ...] = (),
+) -> list:
+    """Taslak çiziminde boş veya geçersiz seçenekleri güvenli yer tutucularla tamamlar."""
+    liste = list(ham) if isinstance(ham, list) else []
+    sonuc: list = []
+    kodlar: set[str] = set()
+    for j, oge in enumerate(liste[:en_cok]):
+        yedek = varsayilanlar[j] if j < len(varsayilanlar) else f"(Seçenek {j + 1})"
+        if isinstance(oge, dict):
+            etiket = oge.get("etiket")
+            temiz_etiket = etiket if isinstance(etiket, str) and etiket.strip() else yedek
+            kod = str(oge.get("kod", j + 1))
+            if not SECENEK_KODU.fullmatch(kod) or kod in kodlar:
+                aday = str(j + 1)
+                while aday in kodlar:
+                    aday = f"{aday}_x"
+                kod = aday
+            kodlar.add(kod)
+            sonuc.append({"kod": kod, "etiket": temiz_etiket})
+        else:
+            temiz_etiket = oge if isinstance(oge, str) and oge.strip() else yedek
+            kodlar.add(str(j + 1))
+            sonuc.append(temiz_etiket)
+    while len(sonuc) < en_az:
+        j = len(sonuc)
+        sonuc.append(varsayilanlar[j] if j < len(varsayilanlar) else f"(Seçenek {j + 1})")
+    return sonuc
+
+
+def _taslak_cizim_tanimi(tanim: dict) -> dict | None:
+    """Eksik alanları bulunan form tanımından yalnızca önizleme çizimi için güvenli kopya üretir."""
+    if not isinstance(tanim, dict):
+        return None
+    t = copy.deepcopy(tanim)
+
+    surum = t.get("sablon_surumu")
+    if not isinstance(surum, str) or not SURUM.fullmatch(surum) or surum.split(".")[0].lower() in WINDOWS_AYRILMIS:
+        t["sablon_surumu"] = "taslak-onizleme"
+    kod = t.get("sablon_kodu")
+    if isinstance(kod, bool) or not isinstance(kod, int) or not 1 <= kod <= uretici.MAX_SABLON_KODU:
+        t["sablon_kodu"] = 1
+    if not isinstance(t.get("baslik"), str) or not t["baslik"].strip():
+        t["baslik"] = "(Form başlığı)"
+    if not isinstance(t.get("yonerge"), str) or not t["yonerge"].strip():
+        t["yonerge"] = "(Yönerge)"
+    for anahtar in ("olcek_basligi", "acik_uclu_gizlilik_notu", "ek_sorular_basligi"):
+        if anahtar in t and not isinstance(t[anahtar], str):
+            t.pop(anahtar, None)
+
+    gorulen: set[str] = set()
+    sayac = 1
+    for grup, (sabit_tur, anahtar) in GRUPLAR.items():
+        ham_liste = t.get(grup)
+        if not isinstance(ham_liste, list):
+            t[grup] = []
+            continue
+        temiz_liste = []
+        for oge in ham_liste:
+            if not isinstance(oge, dict):
+                continue
+            tur = sabit_tur or oge.get("soru_turu")
+            if sabit_tur is None and (not isinstance(tur, str) or tur not in EK_SORU_DOGRULAYICILAR):
+                continue
+            alan = oge.get("alan_kodu")
+            if (
+                not isinstance(alan, str)
+                or not ALAN_KODU.fullmatch(alan)
+                or alan in AYRILMIS_ALAN_KODLARI
+                or alan in gorulen
+            ):
+                while f"TASLAK_{sayac}" in gorulen:
+                    sayac += 1
+                alan = f"TASLAK_{sayac}"
+                sayac += 1
+                oge["alan_kodu"] = alan
+            gorulen.add(alan)
+
+            if grup == "ust_alanlar":
+                if not isinstance(oge.get("etiket"), str) or not oge["etiket"].strip():
+                    oge["etiket"] = "(Alan adı)"
+            else:
+                mevcut_metin = oge.get(anahtar)
+                if not isinstance(mevcut_metin, str) or not mevcut_metin.strip():
+                    oge[anahtar] = "(Soru metni)"
+
+            if tur == "evet_hayir":
+                if oge.get("secenekler") is not None:
+                    oge["secenekler"] = _taslak_secenekleri_duzelt(oge.get("secenekler"), 2, 2, ("Evet", "Hayır"))
+            elif tur in ("tek_secim", "coklu_secim"):
+                oge["secenekler"] = _taslak_secenekleri_duzelt(oge.get("secenekler"), 2, 12)
+            elif tur == "kutucuklu_sayi":
+                hs = oge.get("hane_sayisi")
+                if isinstance(hs, bool) or not isinstance(hs, int) or not 1 <= hs <= 8:
+                    hs = 2
+                    oge["hane_sayisi"] = hs
+                if "hane_etiketleri" in oge and oge["hane_etiketleri"] is not None:
+                    if not isinstance(oge["hane_etiketleri"], list):
+                        oge.pop("hane_etiketleri", None)
+                    else:
+                        oge["hane_etiketleri"] = [
+                            (oge["hane_etiketleri"][j]
+                             if j < len(oge["hane_etiketleri"])
+                             and isinstance(oge["hane_etiketleri"][j], str)
+                             and oge["hane_etiketleri"][j].strip()
+                             else f"H{j + 1}")
+                            for j in range(hs)
+                        ]
+            temiz_liste.append(oge)
+        t[grup] = temiz_liste
+
+    if t.get("olcek_sorulari"):
+        t["olcek_secenekleri"] = _taslak_secenekleri_duzelt(t.get("olcek_secenekleri"), 2, 12)
+
+    if sum(len(t.get(g) or []) for g in GRUPLAR) == 0:
+        return None
+    return t
+
+
 # --------------------------------------------------------------------------- önizleme ve kayıt
 
-def onizle(tanim: dict, hedef_klasor: str | Path, kok: str | Path | None = None) -> dict:
+def onizle(
+    tanim: dict,
+    hedef_klasor: str | Path,
+    kok: str | Path | None = None,
+    taslak_onizleme: bool = False,
+) -> dict:
     """Formu üret; `sablon.pdf`, `geometri.json` ve `sayfa-N.png` dosyalarını hedef klasöre yaz.
 
-    Hatalı tanımda istisna fırlatmaz, `sorunlar` listesini döndürür. Form üretilebildiyse sorun olsa da
-    sayfalar gösterilir. Alan konumları sayfaya oran (0–1) olarak verilir.
+    Hatalı tanımda istisna fırlatmaz, `sorunlar` listesini döndürür. `taslak_onizleme=True`
+    verildiğinde eksik metin/seçenekler yalnız çizim kopyasında yer tutucuyla gösterilir;
+    `kaydedilebilir` yine `False` kalır. Alan konumları sayfaya oran (0–1) olarak verilir.
     """
     klasor = Path(hedef_klasor)
     klasor.mkdir(parents=True, exist_ok=True)
@@ -377,16 +506,27 @@ def onizle(tanim: dict, hedef_klasor: str | Path, kok: str | Path | None = None)
         eski.unlink(missing_ok=True)  # önceki denemenin sayfaları yeni formla karışmasın
     sonuc = {"uretildi": False, "kaydedilebilir": False, "sorunlar": tanimi_denetle(tanim),
              "toplam_sayfa": 0, "sayfalar": []}
-    if sonuc["sorunlar"]:
-        return sonuc
+    taslak_mi = bool(sonuc["sorunlar"])
+    if taslak_mi:
+        if not taslak_onizleme:
+            return sonuc
+        cizim_tanimi = _taslak_cizim_tanimi(tanim)
+        if cizim_tanimi is None:
+            return sonuc
+    else:
+        cizim_tanimi = tanim
+
     pdf, geo_yol = klasor / "sablon.pdf", klasor / "geometri.json"
     try:
-        geometri = uretici.sablon_uret(tanim, pdf, geo_yol)
-    except ValueError as exc:  # soru bir sayfaya sığmıyor, sayfa sayısı aşıldı
-        mesaj = str(exc)
-        alan = next((k for k in re.findall(r"[A-Z][A-Z0-9_]*", mesaj)
-                     if any(q["alan_kodu"] == k for g in GRUPLAR for q in tanim.get(g) or [])), None)
-        sonuc["sorunlar"] = [_sorun("", mesaj, alan)]
+        geometri = uretici.sablon_uret(cizim_tanimi, pdf, geo_yol)
+    except (ValueError, TypeError, KeyError) as exc:  # soru bir sayfaya sığmıyor, sayfa sayısı aşıldı
+        pdf.unlink(missing_ok=True)
+        geo_yol.unlink(missing_ok=True)
+        if not taslak_mi:
+            mesaj = str(exc)
+            alan = next((k for k in re.findall(r"[A-Z][A-Z0-9_]*", mesaj)
+                         if any(q["alan_kodu"] == k for g in GRUPLAR for q in tanim.get(g) or [])), None)
+            sonuc["sorunlar"] = [_sorun("", mesaj, alan)]
         return sonuc
 
     harita = sozlesme_alan_haritasi(geometri)
@@ -405,6 +545,9 @@ def onizle(tanim: dict, hedef_klasor: str | Path, kok: str | Path | None = None)
                                               "w": round((x1 - x0) / sw, 5), "h": round((y1 - y0) / sh, 5)}})
             sonuc["sayfalar"].append({"sayfa_no": no, "goruntu": dosya, "genislik": pix.width,
                                       "yukseklik": pix.height, "alanlar": alanlar})
+    if taslak_mi:
+        sonuc.update(uretildi=True, kaydedilebilir=False, toplam_sayfa=geometri["toplam_sayfa"])
+        return sonuc
     sonuc.update(uretildi=True, toplam_sayfa=geometri["toplam_sayfa"],
                  sorunlar=_kimlik_sorunlari(geometri, kok) + _baski_sorunlari(tanim, pdf, geometri))
     sonuc["kaydedilebilir"] = not sonuc["sorunlar"]

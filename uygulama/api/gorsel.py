@@ -134,7 +134,7 @@ def gorsel_yonlendirici(yonetici: OturumYoneticisi) -> APIRouter:
     @r.post("/studyo/onizle")
     def studyo_onizle(tanim: Any = Body(...)):
         with PDF_KILIDI, tempfile.TemporaryDirectory() as tmp:
-            sonuc = studyo.onizle(tanim, tmp, sablon_koku)
+            sonuc = studyo.onizle(tanim, tmp, sablon_koku, taslak_onizleme=True)
             for sayfa in sonuc["sayfalar"]:
                 veri = base64.b64encode((Path(tmp) / sayfa["goruntu"]).read_bytes()).decode("ascii")
                 sayfa["goruntu_url"] = f"data:image/png;base64,{veri}"
