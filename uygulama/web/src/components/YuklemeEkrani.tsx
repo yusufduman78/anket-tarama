@@ -1,6 +1,6 @@
 import { FileUp, FolderOpen, Layers, Loader2, ShieldCheck, Trash2 } from "lucide-react";
-import { FormEvent, useState } from "react";
-import { type OturumMeta, type SablonBilgisi, taramaOku } from "../api";
+import { FormEvent, useEffect, useState } from "react";
+import { type ElYazisiDurum, type OturumMeta, type SablonBilgisi, elYazisiDurumuGetir, taramaOku } from "../api";
 
 interface Props {
   sablonlar: SablonBilgisi[];
@@ -26,9 +26,28 @@ export function YuklemeEkrani({
   const [pdfDosya, setPdfDosya] = useState<File | null>(null);
   const [geometriDosya, setGeometriDosya] = useState<File | null>(null);
   const [sablonPdfDosya, setSablonPdfDosya] = useState<File | null>(null);
+  const [elMotoru, setElMotoru] = useState<string>("kapali");
+  const [elModel, setElModel] = useState<string>("");
+  const [elAcikModel, setElAcikModel] = useState<string>("");
+  const [elSonDuzeltme, setElSonDuzeltme] = useState<boolean>(false);
+  const [elDurum, setElDurum] = useState<ElYazisiDurum | null>(null);
   const [yukleniyor, setYukleniyor] = useState<boolean>(false);
   const [hata, setHata] = useState<string | null>(null);
   const [bilgi, setBilgi] = useState<string | null>(null);
+
+  useEffect(() => {
+    let aktif = true;
+    elYazisiDurumuGetir()
+      .then((d) => {
+        if (aktif) setElDurum(d);
+      })
+      .catch(() => {
+        // El yazısı durum ucu yanıt vermezse varsayılan yerel seçenekler korunur.
+      });
+    return () => {
+      aktif = false;
+    };
+  }, []);
 
   async function gonder(e: FormEvent) {
     e.preventDefault();
@@ -54,6 +73,18 @@ export function YuklemeEkrani({
       } else {
         veri.append("geometri", geometriDosya!);
         veri.append("sablon_pdf", sablonPdfDosya!);
+      }
+      if (elMotoru !== "kapali") {
+        veri.append("el_yazisi_motoru", elMotoru);
+        if ((elMotoru === "ollama" || elMotoru === "hibrit") && elModel.trim()) {
+          veri.append("el_yazisi_model", elModel.trim());
+        }
+        if (elMotoru === "hibrit" && elAcikModel.trim()) {
+          veri.append("el_yazisi_acik_model", elAcikModel.trim());
+        }
+        if ((elMotoru === "ollama" || elMotoru === "hibrit") && elSonDuzeltme) {
+          veri.append("el_yazisi_son_duzeltme", "true");
+        }
       }
       const sonuc = await taramaOku(veri);
       const oturumTam: OturumMeta = { ...sonuc.oturum, ozet: sonuc.ozet };
@@ -188,6 +219,93 @@ export function YuklemeEkrani({
                     className="mt-1 block w-full text-xs text-slate-700 file:mr-2 file:rounded-md file:border-0 file:bg-slate-200 file:px-2.5 file:py-1.5 file:font-medium file:text-slate-800 hover:file:bg-slate-300"
                   />
                 </div>
+              </div>
+            )}
+          </fieldset>
+
+          <fieldset className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+            <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-slate-600">
+              El Yazısı Okuma Motoru (Yerel)
+            </legend>
+            <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+              <label htmlFor="el-yazisi-motoru" className="text-xs font-medium text-slate-700">
+                Kısa alan (`kisa_yazi`) ve açık uçlu (`acik_uclu`) motoru
+              </label>
+              {elDurum && (
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                    elDurum.ollama_erisilebilir
+                      ? "bg-emerald-50 text-emerald-700"
+                      : "bg-slate-200 text-slate-600"
+                  }`}
+                >
+                  {elDurum.ollama_erisilebilir
+                    ? `Yerel Ollama hazır (${elDurum.kurulu_modeller.length} model)`
+                    : "Yerel Ollama kapalı"}
+                </span>
+              )}
+            </div>
+            <select
+              id="el-yazisi-motoru"
+              value={elMotoru}
+              onChange={(e) => setElMotoru(e.target.value)}
+              className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+            >
+              <option value="kapali">Kapalı (yalnızca ölçek ve işaretleme kutuları okunur)</option>
+              <option value="hibrit">Hibrit Ollama (kısa alan + açık uçlu Türkçe OCR)</option>
+              <option value="ollama">Tekil Ollama modeli (kısa + açık uçlu)</option>
+              <option value="kirpma">Yalnız boş kutu kontrolü ve kırpım çıkarma (motorsuz)</option>
+              <option value="tesseract">Yerel Tesseract CLI</option>
+            </select>
+
+            {(elMotoru === "ollama" || elMotoru === "hibrit") && (
+              <div className="mt-3 space-y-2.5">
+                <div className={`grid gap-3 ${elMotoru === "hibrit" ? "sm:grid-cols-2" : ""}`}>
+                  <div>
+                    <label htmlFor="el-kisa-model" className="block text-xs font-medium text-slate-700">
+                      {elMotoru === "hibrit" ? "Kısa alan modeli" : "Ollama modeli"}
+                    </label>
+                    <input
+                      id="el-kisa-model"
+                      type="text"
+                      list="ollama-kurulu-modeller"
+                      value={elModel}
+                      onChange={(e) => setElModel(e.target.value)}
+                      placeholder={elDurum?.varsayilan_kisa_model ?? "qwen3.5:4b"}
+                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+                    />
+                  </div>
+                  {elMotoru === "hibrit" && (
+                    <div>
+                      <label htmlFor="el-acik-model" className="block text-xs font-medium text-slate-700">
+                        Açık uçlu model
+                      </label>
+                      <input
+                        id="el-acik-model"
+                        type="text"
+                        list="ollama-kurulu-modeller"
+                        value={elAcikModel}
+                        onChange={(e) => setElAcikModel(e.target.value)}
+                        placeholder={elDurum?.varsayilan_acik_model ?? "hf.co/moganai/MoganOCR-TR-1.5-GGUF:Q8_0"}
+                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+                      />
+                    </div>
+                  )}
+                </div>
+                <datalist id="ollama-kurulu-modeller">
+                  {(elDurum?.kurulu_modeller ?? []).map((ad) => (
+                    <option key={ad} value={ad} />
+                  ))}
+                </datalist>
+                <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={elSonDuzeltme}
+                    onChange={(e) => setElSonDuzeltme(e.target.checked)}
+                    className="accent-teal-700"
+                  />
+                  Kısa alanlarda 2. katman Türkçe düzeltme önerisi üret (`ham_deger` korunur)
+                </label>
               </div>
             )}
           </fieldset>

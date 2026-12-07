@@ -18,8 +18,14 @@ from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 import uvicorn
 
+from prototip.elyazisi.motor import (
+    VARSAYILAN_ACIK_MODEL,
+    VARSAYILAN_KISA_MODEL,
+    ollama_modellerini_listele,
+)
+
 from .gorsel import gorsel_yonlendirici
-from .oturum import DEPO_KOKU, PDF_KILIDI, OturumYoneticisi
+from .oturum import DEPO_KOKU, EL_YAZISI_MOTORLARI, PDF_KILIDI, OturumYoneticisi
 
 YEREL_HOSTLAR = {"127.0.0.1", "localhost", "::1"}
 VARSAYILAN_WEB_DIST = DEPO_KOKU / "uygulama" / "web" / "dist"
@@ -92,9 +98,20 @@ def uygulama_olustur(
             "durum": "hazir",
             "yerel_ag": "127.0.0.1",
             "cevrimdisi": True,
-            "moduller": ["prototip.sozlesme", "prototip.birlesik", "prototip.inceleme"],
+            "moduller": ["prototip.sozlesme", "prototip.birlesik", "prototip.inceleme", "prototip.elyazisi"],
             "web_arayuz_hazir": (dist_dizini / "index.html").is_file(),
             "eklentiler": EKLENTI_SOZLESMESI,
+        }
+
+    @app.get("/api/elyazisi/durum")
+    def elyazisi_durum():
+        ok, modeller = ollama_modellerini_listele()
+        return {
+            "ollama_erisilebilir": ok,
+            "kurulu_modeller": modeller,
+            "varsayilan_kisa_model": VARSAYILAN_KISA_MODEL,
+            "varsayilan_acik_model": VARSAYILAN_ACIK_MODEL,
+            "motorlar": list(EL_YAZISI_MOTORLARI),
         }
 
     @app.get("/api/sablonlar")
@@ -113,6 +130,10 @@ def uygulama_olustur(
         yerlesik_sablon: str | None = Form("aday-v1"),
         geometri: UploadFile | None = File(None),
         sablon_pdf: UploadFile | None = File(None),
+        el_yazisi_motoru: str | None = Form(None),
+        el_yazisi_model: str | None = Form(None),
+        el_yazisi_acik_model: str | None = Form(None),
+        el_yazisi_son_duzeltme: bool = Form(False),
     ):
         pdf_bayt = await pdf.read()
         geom_bayt = await geometri.read() if geometri is not None else None
@@ -128,6 +149,10 @@ def uygulama_olustur(
                     yerlesik_sablon=yerlesik_sablon,
                     geometri_bayt=geom_bayt,
                     sablon_pdf_bayt=sablon_bayt,
+                    el_yazisi_motoru=el_yazisi_motoru,
+                    el_yazisi_model=el_yazisi_model,
+                    el_yazisi_acik_model=el_yazisi_acik_model,
+                    el_yazisi_son_duzeltme=el_yazisi_son_duzeltme,
                 )
 
         try:

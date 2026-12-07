@@ -15,11 +15,13 @@ import uuid
 import pymupdf
 
 from prototip.birlesik.akisi import disa_aktar, sozlesme_form_oku
+from prototip.elyazisi.motor import MetinMotoru, motor_olustur
 from prototip.inceleme.depo import IncelemeDeposu
 from prototip.sozlesme import okuyucu as sozlesme_okuyucu
 
 # PyMuPDF aynı anda birden çok iş parçacığından kullanılamaz; PDF açan her istek bu kilidi alır.
 PDF_KILIDI = threading.RLock()
+EL_YAZISI_MOTORLARI = ("kapali", "kirpma", "ollama", "hibrit", "tesseract")
 
 DEPO_KOKU = Path(__file__).resolve().parents[2]
 ADAY_FORM_KLASORU = DEPO_KOKU / "docs" / "arastirma" / "pilot-ornekleri" / "aday-form"
@@ -195,6 +197,10 @@ class OturumYoneticisi:
             yerlesik_sablon=None if ozel else oturum["sablon_id"],
             geometri_bayt=(dizin / "sablon" / "geometri.json").read_bytes() if ozel else None,
             sablon_pdf_bayt=(dizin / "sablon" / "bos.pdf").read_bytes() if ozel else None,
+            el_yazisi_motoru=oturum.get("el_yazisi_motoru"),
+            el_yazisi_model=oturum.get("el_yazisi_model"),
+            el_yazisi_acik_model=oturum.get("el_yazisi_acik_model"),
+            el_yazisi_son_duzeltme=bool(oturum.get("el_yazisi_son_duzeltme")),
         )
         self.oturum_sil(oturum_id)
         return sonuc
@@ -208,10 +214,37 @@ class OturumYoneticisi:
         yerlesik_sablon: str | None = "aday-v1",
         geometri_bayt: bytes | None = None,
         sablon_pdf_bayt: bytes | None = None,
+        el_yazisi_motoru: str | None = None,
+        el_yazisi_model: str | None = None,
+        el_yazisi_acik_model: str | None = None,
+        el_yazisi_son_duzeltme: bool = False,
+        motor_nesnesi: MetinMotoru | None = None,
     ) -> dict:
         """Yüklenen taranmış PDF'i sözleşme akışından geçirip inceleme deposunu hazırla."""
         if not pdf_bayt:
             raise ValueError("Taranmış PDF dosyası boş olamaz.")
+
+        temiz_motor = (el_yazisi_motoru or "").strip().lower()
+        temiz_model = (el_yazisi_model or "").strip() or None
+        temiz_acik_model = (el_yazisi_acik_model or "").strip() or None
+        son_duzeltme_bayrak = bool(el_yazisi_son_duzeltme)
+
+        if motor_nesnesi is not None:
+            aktif_motor: MetinMotoru | None = motor_nesnesi
+            kayit_motoru = temiz_motor if temiz_motor in EL_YAZISI_MOTORLARI else "kapali"
+        elif not temiz_motor or temiz_motor == "kapali":
+            aktif_motor = None
+            kayit_motoru = "kapali"
+        else:
+            if temiz_motor not in EL_YAZISI_MOTORLARI:
+                raise ValueError(f"Desteklenmeyen el yazısı motoru: {el_yazisi_motoru!r}")
+            aktif_motor = motor_olustur(
+                temiz_motor,
+                model=temiz_model,
+                acik_model=temiz_acik_model,
+                son_duzeltme=son_duzeltme_bayrak,
+            )
+            kayit_motoru = temiz_motor
 
         guvenli_pdf_adi = _guvenli_dosya_adi(pdf_adi, "tarama.pdf")
         if guvenli_pdf_adi.lower().endswith(".pdf"):
@@ -270,6 +303,7 @@ class OturumYoneticisi:
                 form_id=temiz_form_id,
                 sayfa_gruplamasi=temiz_gruplama,
                 kirpim_klasoru=kirpim_dir,
+                motor=aktif_motor,
             )
             disa_aktar([form_sonucu], str(cikti_dir))
 
@@ -279,6 +313,11 @@ class OturumYoneticisi:
                 "form_id": temiz_form_id,
                 "sablon_id": sablon_etiket,
                 "sablon_surumu": form_sonucu.get("sablon_surumu"),
+                "motor": form_sonucu.get("motor"),
+                "el_yazisi_motoru": kayit_motoru,
+                "el_yazisi_model": temiz_model,
+                "el_yazisi_acik_model": temiz_acik_model,
+                "el_yazisi_son_duzeltme": son_duzeltme_bayrak,
                 "girdi_dosyasi": guvenli_pdf_adi,
                 "sayfa_gruplamasi": temiz_gruplama,
                 "birlesik_form_sayisi": form_sonucu.get("birlesik_form_sayisi", 0),

@@ -65,6 +65,10 @@ def _guncel_kararlari_isle(veri: dict, satirlar: list[dict]) -> None:
             alan["durum"] = satir["durum"]
             alan["inceleme_karari"] = satir["inceleme_karari"]
             alan["inceleme_gerekcesi"] = satir.get("inceleme_gerekcesi")
+            if satir.get("ham_deger") is not None:
+                alan["ham_deger"] = satir.get("ham_deger")
+            if satir.get("norm_deger") is not None:
+                alan["norm_deger"] = satir.get("norm_deger")
             if kabul:
                 alan["sinif"] = "kabul"
                 alan["deger"] = satir.get("son_deger")

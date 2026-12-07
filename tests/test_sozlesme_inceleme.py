@@ -20,6 +20,7 @@ from prototip.birlesik import (
     sozlesme_form_oku,
 )
 from prototip.birlesik.calistir import main as birlesik_cli_main
+from prototip.elyazisi import MotorSonucu
 from prototip.inceleme import IncelemeDeposu, sunucu_olustur
 from prototip.sozlesme import okuyucu as sozlesme_okuyucu
 
@@ -530,6 +531,110 @@ class SozlesmeIncelemeTestleri(unittest.TestCase):
             with open(yollar["katman_b_csv"], encoding="utf-8-sig", newline="") as f:
                 b_satir = next(csv.DictReader(f))
             self.assertEqual(int(b_satir["eksik_alan_sayisi"]), 16)
+
+    def test_sozlesme_form_oku_elyazisi_motoru_ile_bos_ve_dolu(self):
+        class _SahteElMotoru:
+            ad = "sahte"
+
+            def __init__(self):
+                self.cagrilanlar: list[str] = []
+
+            def oku_kirpim(self, goruntu: np.ndarray, alan_kodu: str, bolum: str) -> MotorSonucu:
+                self.cagrilanlar.append(alan_kodu)
+                if alan_kodu == "UST_BOLUM":
+                    return MotorSonucu(metin="Mihendislik", oneri="Mühendislik", guven=None)
+                if alan_kodu == "UST_PROGRAM":
+                    return MotorSonucu(metin="Yarım", guven=None, gerekce="yanit_kesildi")
+                return MotorSonucu(metin=f"Yanit-{alan_kodu}", guven=None)
+
+        sozlesme = sozlesme_okuyucu.sozlesme_yukle(ADAY_GEOMETRI, ADAY_BOS_PDF)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            kok = Path(tmp)
+
+            # 1) Boş formda el yazısı kutuları motor çağrılmadan 'boş' / 'otomatik kabul' olmalı.
+            bos_motor = _SahteElMotoru()
+            bos_sonuc = sozlesme_form_oku(
+                ADAY_BOS_PDF,
+                sozlesme,
+                form_id="ADAY-BOS-EL",
+                sayfa_gruplamasi="doğrulanmış",
+                kirpim_klasoru=kok / "bos_kirpim",
+                motor=bos_motor,
+            )
+            self.assertEqual(bos_motor.cagrilanlar, [])
+            self.assertEqual(bos_sonuc["motor"], "sozlesme+sahte")
+            bos_satirlar = {s["alan_kodu"]: s for s in bos_sonuc["katman_a"]}
+            self.assertEqual(bos_satirlar["UST_BOLUM"]["durum"], "boş")
+            self.assertEqual(bos_satirlar["UST_BOLUM"]["inceleme_karari"], "otomatik kabul")
+            self.assertIsNone(bos_satirlar["UST_BOLUM"]["kirpim_referansi"])
+
+            # 2) Dolu sentetik formda ham_deger/norm_deger korunmalı, otomatik kabul kapalı kalmalı (#17).
+            dolu_motor = _SahteElMotoru()
+            dolu_sonuc = sozlesme_form_oku(
+                ADAY_SENTETIK_PDF,
+                sozlesme,
+                form_id="ADAY-DOLU-EL",
+                sayfa_gruplamasi="doğrulanmış",
+                kirpim_klasoru=kok / "dolu_kirpim",
+                motor=dolu_motor,
+            )
+            self.assertEqual(len(dolu_motor.cagrilanlar), 9)
+            dolu_satirlar = {s["alan_kodu"]: s for s in dolu_sonuc["katman_a"]}
+            ust_bolum = dolu_satirlar["UST_BOLUM"]
+            self.assertEqual(ust_bolum["ham_deger"], "Mihendislik")
+            self.assertEqual(ust_bolum["norm_deger"], "Mühendislik")
+            self.assertIsNone(ust_bolum["son_deger"])
+            self.assertEqual(ust_bolum["inceleme_karari"], "insan incelemesi gerekli")
+            self.assertEqual(ust_bolum["inceleme_gerekcesi"], "guven_puani_yok")
+            self.assertTrue(ust_bolum["kirpim_referansi"])
+            self.assertTrue(Path(ust_bolum["kirpim_referansi"]).is_file())
+
+            ust_prog = dolu_satirlar["UST_PROGRAM"]
+            self.assertEqual(ust_prog["durum"], "kısmen okunabilir")
+            self.assertEqual(ust_prog["inceleme_gerekcesi"], "yanit_kesildi")
+
+            yollar = disa_aktar([dolu_sonuc], str(kok / "cikti_el"))
+            with open(yollar["katman_b_csv"], encoding="utf-8-sig", newline="") as f:
+                b_satir = next(csv.DictReader(f))
+            self.assertEqual(b_satir["UST_BOLUM"], "")
+            self.assertEqual(b_satir["ACIK_01"], "")
+
+            # 3) Tek sayfalık eksik Sayfa 2 PDF'inde 16 alan yine 'görüntü eksik' kalmalı.
+            tek_pdf = kok / "tek_sayfa.pdf"
+            with pymupdf.open(ADAY_SENTETIK_PDF) as kaynak:
+                yeni = pymupdf.open()
+                try:
+                    yeni.insert_pdf(kaynak, from_page=0, to_page=0)
+                    yeni.save(tek_pdf)
+                finally:
+                    yeni.close()
+            eksik_sonuc = sozlesme_form_oku(tek_pdf, sozlesme, form_id="ADAY-EKSIK-EL", motor=_SahteElMotoru())
+            s2_satirlar = [s for s in eksik_sonuc["katman_a"] if s["sayfa_no"] == 2]
+            self.assertEqual(len(s2_satirlar), 16)
+            for s in s2_satirlar:
+                self.assertEqual(s["durum"], "görüntü eksik", s["alan_kodu"])
+                self.assertEqual(s["inceleme_gerekcesi"], "eksik_sayfa", s["alan_kodu"])
+
+            # 4) CLI '--geometri ... --motor kirpma' akışı hatasız çalışmalı.
+            cli_cikti = kok / "cli_el_cikti"
+            rc = birlesik_cli_main([
+                "--pdf", str(ADAY_SENTETIK_PDF),
+                "--sablon", str(ADAY_BOS_PDF),
+                "--geometri", str(ADAY_GEOMETRI),
+                "--gruplama", "doğrulanmış",
+                "--form-id", "CLI-EL-1",
+                "--motor", "kirpma",
+                "--cikti", str(cli_cikti),
+            ])
+            self.assertEqual(rc, 0)
+            satir_jsonl = [
+                json.loads(line)
+                for line in (cli_cikti / "katman_a.jsonl").read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            ]
+            by_code = {s["alan_kodu"]: s for s in satir_jsonl}
+            self.assertEqual(by_code["UST_BOLUM"]["inceleme_gerekcesi"], "motor_yapilandirilmadi")
 
 
 if __name__ == "__main__":

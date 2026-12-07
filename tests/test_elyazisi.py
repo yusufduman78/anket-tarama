@@ -21,14 +21,18 @@ from prototip.elyazisi import (
     MotorSonucu,
     OllamaMotoru,
     SadeceKirpmaMotoru,
+    TesseractMotoru,
     cer,
     kirp,
     kirp_sozlesme,
     metin_normalize,
+    motor_olustur,
     oku,
     oku_sozlesme,
+    ollama_modellerini_listele,
     on_isle_el_yazisi,
     sozluk_eslestir,
+    toplu_kirpim_oku,
     vlm_metin_temizle,
     wer,
 )
@@ -454,6 +458,80 @@ class ElYazisiTestleri(unittest.TestCase):
         self.assertEqual(alanlar["ACIK_01"]["ham_deger"], "Cool lime enstitüsü")
         self.assertEqual(len(kisa.cagrilanlar), 4)
         self.assertEqual(len(acik.cagrilanlar), 5)
+
+    def test_on_isle_el_yazisi_uc_kanalli_bgr(self):
+        serit_bgr = np.full((40, 600, 3), 245, dtype=np.uint8)
+        cv2.putText(serit_bgr, "Turkiye", (24, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.75, (20, 20, 20), 2)
+        hazir = on_isle_el_yazisi(serit_bgr, ust_bilgi=True)
+        self.assertEqual(hazir.ndim, 2)
+        self.assertGreaterEqual(hazir.shape[0], 112)
+
+    def test_toplu_kirpim_oku_hibrit_iki_gecis_sirayi_korur(self):
+        cagri_sirasi: list[tuple[str, str]] = []
+
+        class _KayitMotoru:
+            def __init__(self, ad: str):
+                self.ad = ad
+
+            def oku_kirpim(self, goruntu: np.ndarray, alan_kodu: str, bolum: str) -> MotorSonucu:
+                cagri_sirasi.append((self.ad, alan_kodu))
+                return MotorSonucu(metin=f"{self.ad}:{alan_kodu}", guven=None)
+
+        hibrit = HibritMetinMotoru(_KayitMotoru("kisa"), _KayitMotoru("acik"))
+        img = np.full((20, 40), 255, dtype=np.uint8)
+        isler = [
+            (img, "ACIK_01", "acik_uclu"),
+            (img, "UST_BOLUM", "ust_bilgi"),
+            (img, "ACIK_02", "acik_uclu"),
+            (img, "UST_UYRUK", "ust_bilgi"),
+        ]
+        sonuclar = toplu_kirpim_oku(isler, hibrit)
+        self.assertEqual(
+            cagri_sirasi,
+            [("kisa", "UST_BOLUM"), ("kisa", "UST_UYRUK"), ("acik", "ACIK_01"), ("acik", "ACIK_02")],
+        )
+        self.assertEqual(
+            [s.metin for s in sonuclar],
+            ["acik:ACIK_01", "kisa:UST_BOLUM", "acik:ACIK_02", "kisa:UST_UYRUK"],
+        )
+
+    def test_motor_olustur_ve_ollama_modellerini_listele(self):
+        self.assertIsInstance(motor_olustur("kirpma"), SadeceKirpmaMotoru)
+        self.assertIsInstance(motor_olustur("tesseract"), TesseractMotoru)
+        oll = motor_olustur("ollama", son_duzeltme=True)
+        self.assertIsInstance(oll, OllamaMotoru)
+        self.assertTrue(oll.son_duzeltme)
+        hib = motor_olustur("hibrit", son_duzeltme=True)
+        self.assertIsInstance(hib, HibritMetinMotoru)
+        self.assertTrue(hib.kisa_motor.son_duzeltme)
+        self.assertFalse(hib.acik_motor.son_duzeltme)
+        with self.assertRaises(ValueError):
+            motor_olustur("bilinmeyen")
+        with self.assertRaises(ValueError):
+            ollama_modellerini_listele("http://192.168.1.10:11434")
+
+        class _SahteTags:
+            def read(self):
+                return json.dumps({"models": [{"name": "qwen3.5:4b"}, {"name": "b:1"}]}).encode("utf-8")
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        with mock.patch("prototip.elyazisi.motor.urllib.request.urlopen", return_value=_SahteTags()):
+            ok, modeller = ollama_modellerini_listele()
+        self.assertTrue(ok)
+        self.assertEqual(modeller, ["b:1", "qwen3.5:4b"])
+
+        with mock.patch(
+            "prototip.elyazisi.motor.urllib.request.urlopen",
+            side_effect=urllib.error.URLError("kapalı"),
+        ):
+            ok_hata, modeller_hata = ollama_modellerini_listele()
+        self.assertFalse(ok_hata)
+        self.assertEqual(modeller_hata, [])
 
 
 if __name__ == "__main__":

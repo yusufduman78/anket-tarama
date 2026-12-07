@@ -24,6 +24,8 @@ from .kirpici import on_isle_el_yazisi
 
 YEREL_SUNUCULAR = {"localhost", "127.0.0.1", "::1"}
 VLM_MAX_KENAR = 1024  # 4 GB VRAM güvenliği için kırpım üst çözünürlük sınırı (#3)
+VARSAYILAN_KISA_MODEL = "qwen3.5:4b"
+VARSAYILAN_ACIK_MODEL = "hf.co/moganai/MoganOCR-TR-1.5-GGUF:Q8_0"
 
 KISA_ALAN_KOMUT = (
     "Bu görselde bir anket formunun kısa bilgi kutusuna yazılmış tek bir yanıt var. "
@@ -367,3 +369,81 @@ class TesseractMotoru:
             )
         metin = tamam.stdout.decode("utf-8", errors="replace").strip()
         return MotorSonucu(metin=metin, guven=None, sure_sn=time.perf_counter() - t0)
+
+
+def ollama_modellerini_listele(
+    url: str = "http://127.0.0.1:11434",
+    zaman_asimi: float = 1.5,
+) -> tuple[bool, list[str]]:
+    """Yerel Ollama sunucusunun erişilebilirliğini ve kurulu model adlarını döndür (#19)."""
+    parsed = urllib.parse.urlparse(url)
+    if parsed.hostname not in YEREL_SUNUCULAR:
+        raise ValueError(
+            f"Güvenlik kuralı (#19): Ollama adresi yerel olmalı (localhost/127.0.0.1), verilen: {url}"
+        )
+    req = urllib.request.Request(f"{url.rstrip('/')}/api/tags", method="GET")
+    try:
+        with urllib.request.urlopen(req, timeout=zaman_asimi) as resp:
+            veri = json.loads(resp.read().decode("utf-8"))
+    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError):
+        return False, []
+    modeller = sorted({str(m["name"]) for m in veri.get("models", []) if m.get("name")})
+    return True, modeller
+
+
+def motor_olustur(
+    motor_tipi: str,
+    *,
+    model: str | None = None,
+    acik_model: str | None = None,
+    url: str = "http://127.0.0.1:11434",
+    dil: str = "tur",
+    son_duzeltme: bool = False,
+) -> MetinMotoru:
+    """Ad veya seçeneklerden yerel el yazısı motoru oluştur."""
+    if motor_tipi == "kirpma":
+        return SadeceKirpmaMotoru()
+    if motor_tipi == "tesseract":
+        return TesseractMotoru(dil=dil)
+    if motor_tipi == "ollama":
+        return OllamaMotoru(
+            model=model or VARSAYILAN_KISA_MODEL,
+            url=url,
+            son_duzeltme=son_duzeltme,
+        )
+    if motor_tipi == "hibrit":
+        return HibritMetinMotoru(
+            kisa_motor=OllamaMotoru(
+                model=model or VARSAYILAN_KISA_MODEL,
+                url=url,
+                son_duzeltme=son_duzeltme,
+            ),
+            acik_motor=OllamaMotoru(
+                model=acik_model or VARSAYILAN_ACIK_MODEL,
+                url=url,
+                son_duzeltme=False,
+            ),
+        )
+    raise ValueError(f"Desteklenmeyen motor: {motor_tipi}")
+
+
+def toplu_kirpim_oku(
+    isler: list[tuple[np.ndarray, str, str]],
+    motor: MetinMotoru,
+) -> list[MotorSonucu]:
+    """Kırpımları yerel motorla oku; `HibritMetinMotoru` için iki geçişte VRAM değişimini önle.
+
+    `isler`: `(goruntu, alan_kodu, bolum)` listesi. Çıktı sırası girdi sırasıyla birebir aynıdır.
+    """
+    if not isler:
+        return []
+    if not isinstance(motor, HibritMetinMotoru):
+        return [motor.oku_kirpim(goruntu, kod, bolum) for goruntu, kod, bolum in isler]
+
+    sonuclar: list[MotorSonucu | None] = [None] * len(isler)
+    kisa_indeksler = [idx for idx, (_, _, bolum) in enumerate(isler) if bolum == "ust_bilgi"]
+    acik_indeksler = [idx for idx, (_, _, bolum) in enumerate(isler) if bolum != "ust_bilgi"]
+    for idx in kisa_indeksler + acik_indeksler:
+        goruntu, kod, bolum = isler[idx]
+        sonuclar[idx] = motor.oku_kirpim(goruntu, kod, bolum)
+    return [s for s in sonuclar if s is not None]

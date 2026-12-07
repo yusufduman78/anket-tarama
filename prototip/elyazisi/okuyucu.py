@@ -28,7 +28,7 @@ from .kirpici import (
     kirp_hizali,
     kirp_sozlesme,
 )
-from .motor import MetinMotoru, SadeceKirpmaMotoru
+from .motor import MetinMotoru, SadeceKirpmaMotoru, toplu_kirpim_oku
 
 TUM_METIN_KODLARI = UST_ALAN_KODLARI + ACIK_ALAN_KODLARI
 SOZLUK_OTOMATIK_ESIK = 0.90
@@ -230,29 +230,30 @@ def _alanlari_oku(
             for k in s["kirpimlar"]:
                 bulunan_kirpimlar[k.alan_kodu] = k
 
-    alanlar: list[dict] = []
+    alanlar: list[dict | None] = [None] * len(beklenen_alanlar)
     notlar: list[str] = []
+    motor_isler: list[tuple[int, str, str, int, np.ndarray, dict]] = []
 
-    for kod, bolum, sayfa_no in beklenen_alanlar:
+    for idx, (kod, bolum, sayfa_no) in enumerate(beklenen_alanlar):
         if sayfa_no in eksik_sayfalar:
-            alanlar.append(_kayit(
+            alanlar[idx] = _kayit(
                 kod, bolum, sayfa_no,
                 durum="görüntü eksik",
                 deger=None,
                 inceleme_karari="insan incelemesi gerekli",
                 inceleme_gerekcesi="eksik_sayfa",
-            ))
+            )
             continue
 
         kirpim = bulunan_kirpimlar.get(kod)
         if kirpim is None or sayfa_no in sinir_hatali_tipler:
-            alanlar.append(_kayit(
+            alanlar[idx] = _kayit(
                 kod, bolum, sayfa_no,
                 durum="belirsiz",
                 deger=None,
                 inceleme_karari="insan incelemesi gerekli",
                 inceleme_gerekcesi="alan_siniri_dogrulanamadi",
-            ))
+            )
             continue
 
         kirpim_yolu = None
@@ -274,7 +275,7 @@ def _alanlari_oku(
         # Ön filtre: boş kutu modele gönderilmez (halüsinasyon önleme ve hız kazancı).
         if kirpim.bos_mu:
             if kirpim.supheli_iz:
-                alanlar.append(_kayit(
+                alanlar[idx] = _kayit(
                     kod, bolum, sayfa_no,
                     durum="belirsiz",
                     deger=None,
@@ -283,9 +284,9 @@ def _alanlari_oku(
                     inceleme_gerekcesi="supheli_zayif_iz",
                     sure_sn=0.0,
                     **ek,
-                ))
+                )
             else:
-                alanlar.append(_kayit(
+                alanlar[idx] = _kayit(
                     kod, bolum, sayfa_no,
                     durum="boş",
                     deger=None,
@@ -293,17 +294,24 @@ def _alanlari_oku(
                     ham_deger="",
                     sure_sn=0.0,
                     **ek,
-                ))
+                )
             continue
 
-        ms = aktif_motor.oku_kirpim(kirpim.goruntu, kod, bolum)
+        motor_isler.append((idx, kod, bolum, sayfa_no, kirpim.goruntu, ek))
+
+    motor_sonuclari = toplu_kirpim_oku(
+        [(goruntu, kod, bolum) for _, kod, bolum, _, goruntu, _ in motor_isler],
+        aktif_motor,
+    )
+
+    for (idx, kod, bolum, sayfa_no, _, ek), ms in zip(motor_isler, motor_sonuclari):
         notlar.extend(ms.notlar)
         ek["sure_sn"] = round(ms.sure_sn, 4)
 
         if ms.gerekce == "yanit_kesildi":
             ham_kesik = unicodedata.normalize("NFC", ms.metin)
             norm_kesik = unicodedata.normalize("NFC", ms.oneri) if ms.oneri else None
-            alanlar.append(_kayit(
+            alanlar[idx] = _kayit(
                 kod, bolum, sayfa_no,
                 durum="kısmen okunabilir" if ham_kesik.strip() else "belirsiz",
                 deger=None,
@@ -313,11 +321,11 @@ def _alanlari_oku(
                 guven_puani=ms.guven,
                 inceleme_gerekcesi="yanit_kesildi",
                 **ek,
-            ))
+            )
             continue
 
         if ms.gerekce:
-            alanlar.append(_kayit(
+            alanlar[idx] = _kayit(
                 kod, bolum, sayfa_no,
                 durum="belirsiz",
                 deger=None,
@@ -326,12 +334,12 @@ def _alanlari_oku(
                 guven_puani=ms.guven,
                 inceleme_gerekcesi=ms.gerekce,
                 **ek,
-            ))
+            )
             continue
 
         ham = unicodedata.normalize("NFC", ms.metin)
         if not ham.strip():
-            alanlar.append(_kayit(
+            alanlar[idx] = _kayit(
                 kod, bolum, sayfa_no,
                 durum="okunaksız",
                 deger=None,
@@ -340,7 +348,7 @@ def _alanlari_oku(
                 guven_puani=ms.guven,
                 inceleme_gerekcesi="okunaksiz",
                 **ek,
-            ))
+            )
             continue
 
         norm_deger = None
@@ -357,7 +365,7 @@ def _alanlari_oku(
 
         karar = "insan incelemesi gerekli" if gerekce else "otomatik kabul"
         son_deger = (norm_deger if norm_deger is not None else ham) if karar == "otomatik kabul" else None
-        alanlar.append(_kayit(
+        alanlar[idx] = _kayit(
             kod, bolum, sayfa_no,
             durum="okunabilir",
             deger=son_deger,
@@ -367,9 +375,9 @@ def _alanlari_oku(
             guven_puani=ms.guven,
             inceleme_gerekcesi=gerekce,
             **ek,
-        ))
+        )
 
-    return alanlar, notlar
+    return [a for a in alanlar if a is not None], notlar
 
 
 # --------------------------------------------------------------------------- ana okuma
@@ -442,12 +450,14 @@ def oku_sozlesme(
     motor: MetinMotoru | None = None,
     sayfa_gruplamasi: str | None = None,
     sozlukler: dict[str, list[str]] | None = None,
-    kirpim_klasoru: str | None = None,
+    kirpim_klasoru: str | Path | None = None,
     dis_pay_mm: float = 2.0,
+    hizali_sayfalar: dict[int, np.ndarray] | None = None,
 ) -> dict:
     """`geometri.json` v2 sözleşmesi üzerinden 300 dpi el yazısı (`kisa_yazi`, `acik_uclu`) alanlarını oku."""
     aktif_motor: MetinMotoru = motor if motor is not None else SadeceKirpmaMotoru()
-    kirpma = kirp_sozlesme(girdi, sozlesme, dis_pay_mm=dis_pay_mm)
+    etkin_gruplama = "doğrulanmış" if hizali_sayfalar is not None else sayfa_gruplamasi
+    kirpma = kirp_sozlesme(girdi, sozlesme, dis_pay_mm=dis_pay_mm, hizali_sayfalar=hizali_sayfalar)
     sayfalar = kirpma["sayfalar"]
 
     sonuc = {
@@ -470,7 +480,7 @@ def oku_sozlesme(
         )
         return sonuc
 
-    if len(sayfalar) > 1 and sayfa_gruplamasi != "doğrulanmış":
+    if len(sayfalar) > 1 and etkin_gruplama != "doğrulanmış":
         sonuc.update(
             birlesik_form_sayisi=0,
             inceleme_karari="insan incelemesi gerekli",

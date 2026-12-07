@@ -70,7 +70,7 @@ def on_isle_el_yazisi(
     """VLM öncesi sıkı mürekkep kırpması, gamma/kontrast güçlendirme, büyütme ve beyaz çerçeve (#81)."""
     if goruntu.size == 0:
         return goruntu
-    g = goruntu.copy()
+    g = cv2.cvtColor(goruntu, cv2.COLOR_BGR2GRAY) if goruntu.ndim == 3 else goruntu.copy()
     h, w = g.shape[:2]
 
     # Dış tablo çizgilerini kırpma kutusu hesabının dışında tut; çok ince/uzun kalıntı çizgileri ele.
@@ -467,11 +467,66 @@ def kirp_hizali(pdf: str, sablon, hizalayici, dis_pay_px: int = 4) -> dict:
     return {"girdi": pdf, "sayfa_sayisi": len(goruntuler), "sayfalar": sayfalar}
 
 
-def kirp_sozlesme(girdi, sozlesme, dis_pay_mm: float = 2.0) -> dict:
+def _sozlesme_sayfa_kirpimlari(
+    sayfa_indeksi: int,
+    sayfa_no: int,
+    duz: np.ndarray,
+    sab_dengeli: np.ndarray,
+    sozlesme,
+    alanlar: list[dict],
+    dis_pay_mm: float,
+) -> list[AlanKirpimi]:
+    """Hizalanmış tek bir sözleşme sayfasındaki `kisa_yazi` ve `acik_uclu` kutularını kırp."""
+    H, W = duz.shape[:2]
+    sayfa_kirpimlari: list[AlanKirpimi] = []
+    for meta in alanlar:
+        kx0_mm, ky0_mm, kx1_mm, ky1_mm = meta["kutu_mm"]
+        tur = meta["soru_turu"]
+        # Basılı etiket (kisa_yazi'da üstte) ve soru metni (acik_uclu'da solda) kırpıma girmemeli.
+        ust_pay = min(0.5, dis_pay_mm) if tur == "kisa_yazi" else dis_pay_mm
+        sol_pay = min(1.0, dis_pay_mm)
+        x0_f, y0_f = sozlesme.mm_px(kx0_mm - sol_pay, ky0_mm - ust_pay)
+        x1_f, y1_f = sozlesme.mm_px(kx1_mm + dis_pay_mm, ky1_mm + dis_pay_mm)
+        x0, y0 = max(0, int(round(x0_f))), max(0, int(round(y0_f)))
+        x1, y1 = min(W, int(round(x1_f))), min(H, int(round(y1_f)))
+        parca = duz[y0:y1, x0:x1].copy()
+
+        # Boş kutu ön filtresi yalnız kutu içindeki (+1.2 mm) temiz bölgede çalışır (basılı çerçeve hariç).
+        ic_pay = 1.2
+        ix0_f, iy0_f = sozlesme.mm_px(kx0_mm + ic_pay, ky0_mm + ic_pay)
+        ix1_f, iy1_f = sozlesme.mm_px(kx1_mm - ic_pay, ky1_mm - ic_pay)
+        ix0, iy0 = max(0, int(round(ix0_f))), max(0, int(round(iy0_f)))
+        ix1, iy1 = min(W, int(round(ix1_f))), min(H, int(round(iy1_f)))
+        koyu, oran, bos_mu = _sablon_fark_bos_kontrol(
+            duz[iy0:iy1, ix0:ix1], sab_dengeli[iy0:iy1, ix0:ix1], olcek=2.0
+        )
+        bolum = "ust_bilgi" if tur == "kisa_yazi" else "acik_uclu"
+        sayfa_kirpimlari.append(AlanKirpimi(
+            alan_kodu=meta["alan_kodu"],
+            bolum=bolum,
+            sayfa_tipi=sayfa_no,
+            sayfa_indeksi=sayfa_indeksi,
+            kutu=(x0, y0, x1, y1),
+            goruntu=parca,
+            koyu_piksel=koyu,
+            doluluk_orani=oran,
+            bos_mu=bos_mu,
+            soru_turu=tur,
+            soru_metni=meta.get("soru_metni", ""),
+            supheli_iz=_supheli_iz_mi(koyu, bos_mu, olcek=2.0),
+        ))
+    return sayfa_kirpimlari
+
+
+def kirp_sozlesme(
+    girdi,
+    sozlesme,
+    dis_pay_mm: float = 2.0,
+    hizali_sayfalar: dict[int, np.ndarray] | None = None,
+) -> dict:
     """`geometri.json` v2 sözleşmesi + boş baskı üzerinden 300 dpi el yazısı alanlarını kırp."""
     from prototip.birlesik.sozlesme_kirpici import sozlesme_alan_haritasi
 
-    goruntuler = sozlesme_okuyucu.girdi_goruntuleri(girdi)
     harita = sozlesme_alan_haritasi(sozlesme.geometri)
     metin_alanlari = [
         meta
@@ -482,73 +537,58 @@ def kirp_sozlesme(girdi, sozlesme, dis_pay_mm: float = 2.0) -> dict:
     for meta in metin_alanlari:
         sayfa_alanlari.setdefault(int(meta["sayfa"]), []).append(meta)
 
+    sab_dengeli_onbellek: dict[int, np.ndarray] = {}
+
+    def _sablon_dengeli(sayfa_no: int) -> np.ndarray:
+        if sayfa_no not in sab_dengeli_onbellek:
+            sab_dengeli_onbellek[sayfa_no] = sozlesme_okuyucu.isik_dengele(sozlesme.sablonlar[sayfa_no])
+        return sab_dengeli_onbellek[sayfa_no]
+
     sayfalar = []
-    for i, gri in enumerate(goruntuler):
-        hz = sozlesme_okuyucu.sayfa_hizala(gri, sozlesme)
-        if not hz.basarili or hz.goruntu is None or hz.sayfa is None:
+    if hizali_sayfalar is not None:
+        sayfa_sayisi = len(hizali_sayfalar)
+        for idx, (sayfa_no, duz) in enumerate(sorted(hizali_sayfalar.items())):
+            s_no = int(sayfa_no)
+            kirpimlar = _sozlesme_sayfa_kirpimlari(
+                idx, s_no, duz, _sablon_dengeli(s_no), sozlesme, sayfa_alanlari.get(s_no, []), dis_pay_mm
+            )
             sayfalar.append({
-                "indeks": i,
-                "tip": None,
-                "kirpimlar": None,
-                "notlar": [f"hizalama başarısız ({hz.gerekce}): {'; '.join(hz.notlar)}"],
-                "hizalama_gerekcesi": hz.gerekce or "hizalama_basarisiz",
+                "indeks": idx,
+                "tip": s_no,
+                "kirpimlar": kirpimlar,
+                "notlar": [],
                 "dondurme_180": False,
             })
-            continue
+    else:
+        goruntuler = sozlesme_okuyucu.girdi_goruntuleri(girdi)
+        sayfa_sayisi = len(goruntuler)
+        for i, gri in enumerate(goruntuler):
+            hz = sozlesme_okuyucu.sayfa_hizala(gri, sozlesme)
+            if not hz.basarili or hz.goruntu is None or hz.sayfa is None:
+                sayfalar.append({
+                    "indeks": i,
+                    "tip": None,
+                    "kirpimlar": None,
+                    "notlar": [f"hizalama başarısız ({hz.gerekce}): {'; '.join(hz.notlar)}"],
+                    "hizalama_gerekcesi": hz.gerekce or "hizalama_basarisiz",
+                    "dondurme_180": False,
+                })
+                continue
 
-        sayfa_no = int(hz.sayfa)
-        duz = hz.goruntu
-        sab_dengeli = sozlesme_okuyucu.isik_dengele(sozlesme.sablonlar[sayfa_no])
-        H, W = duz.shape[:2]
-        sayfa_kirpimlari: list[AlanKirpimi] = []
-
-        for meta in sayfa_alanlari.get(sayfa_no, []):
-            kx0_mm, ky0_mm, kx1_mm, ky1_mm = meta["kutu_mm"]
-            tur = meta["soru_turu"]
-            # Basılı etiket (kisa_yazi'da üstte) ve soru metni (acik_uclu'da solda) kırpıma girmemeli.
-            ust_pay = min(0.5, dis_pay_mm) if tur == "kisa_yazi" else dis_pay_mm
-            sol_pay = min(1.0, dis_pay_mm)
-            x0_f, y0_f = sozlesme.mm_px(kx0_mm - sol_pay, ky0_mm - ust_pay)
-            x1_f, y1_f = sozlesme.mm_px(kx1_mm + dis_pay_mm, ky1_mm + dis_pay_mm)
-            x0, y0 = max(0, int(round(x0_f))), max(0, int(round(y0_f)))
-            x1, y1 = min(W, int(round(x1_f))), min(H, int(round(y1_f)))
-            parca = duz[y0:y1, x0:x1].copy()
-
-            # Boş kutu ön filtresi yalnız kutu içindeki (+1.2 mm) temiz bölgede çalışır (basılı çerçeve hariç).
-            ic_pay = 1.2
-            ix0_f, iy0_f = sozlesme.mm_px(kx0_mm + ic_pay, ky0_mm + ic_pay)
-            ix1_f, iy1_f = sozlesme.mm_px(kx1_mm - ic_pay, ky1_mm - ic_pay)
-            ix0, iy0 = max(0, int(round(ix0_f))), max(0, int(round(iy0_f)))
-            ix1, iy1 = min(W, int(round(ix1_f))), min(H, int(round(iy1_f)))
-            koyu, oran, bos_mu = _sablon_fark_bos_kontrol(
-                duz[iy0:iy1, ix0:ix1], sab_dengeli[iy0:iy1, ix0:ix1], olcek=2.0
+            sayfa_no = int(hz.sayfa)
+            kirpimlar = _sozlesme_sayfa_kirpimlari(
+                i, sayfa_no, hz.goruntu, _sablon_dengeli(sayfa_no), sozlesme, sayfa_alanlari.get(sayfa_no, []), dis_pay_mm
             )
-            bolum = "ust_bilgi" if tur == "kisa_yazi" else "acik_uclu"
-            sayfa_kirpimlari.append(AlanKirpimi(
-                alan_kodu=meta["alan_kodu"],
-                bolum=bolum,
-                sayfa_tipi=sayfa_no,
-                sayfa_indeksi=i,
-                kutu=(x0, y0, x1, y1),
-                goruntu=parca,
-                koyu_piksel=koyu,
-                doluluk_orani=oran,
-                bos_mu=bos_mu,
-                soru_turu=tur,
-                soru_metni=meta.get("soru_metni", ""),
-                supheli_iz=_supheli_iz_mi(koyu, bos_mu, olcek=2.0),
-            ))
-
-        sayfalar.append({
-            "indeks": i,
-            "tip": sayfa_no,
-            "kirpimlar": sayfa_kirpimlari,
-            "notlar": list(hz.notlar),
-            "dondurme_180": hz.dondurme_180,
-        })
+            sayfalar.append({
+                "indeks": i,
+                "tip": sayfa_no,
+                "kirpimlar": kirpimlar,
+                "notlar": list(hz.notlar),
+                "dondurme_180": hz.dondurme_180,
+            })
 
     return {
         "girdi": str(girdi) if isinstance(girdi, (str,)) else None,
-        "sayfa_sayisi": len(goruntuler),
+        "sayfa_sayisi": sayfa_sayisi,
         "sayfalar": sayfalar,
     }
