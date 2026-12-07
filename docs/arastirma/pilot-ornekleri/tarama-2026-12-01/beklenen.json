@@ -1,0 +1,553 @@
+{
+  "sablon_surumu": "aday-v1",
+  "kaynak": "Samsung MultiXpress SCX-6545 300 dpi fiziksel taramalar, 1 Aralık 2026 (PR #94)",
+  "isaret_ve_metin_kaynagi": "ekip içi elle doldurulmuş kurgu nüshalar",
+  "dogrulayan": "Yazı alanları ve form-03'teki 6 belirsiz satır: formları dolduran ekip üyeleri (kör test formu, 7 Aralık 2026). Öteki ölçek satırları: BaranMata, taramaya bakılarak (#68).",
+  "kor_test": "Bu dosyadaki yazı alanları hiçbir el yazısı ayarında kullanılmadı; Karar 0004 kör testi için (#91).",
+  "referans_formlar": {
+    "ADAY-01": {
+      "UST_BOLUM": {
+        "durum": "okunabilir",
+        "deger": "Adli Bilişim"
+      },
+      "UST_PROGRAM": {
+        "durum": "okunabilir",
+        "deger": "Mühendislik"
+      },
+      "UST_UYRUK": {
+        "durum": "okunabilir",
+        "deger": "Türkiye"
+      },
+      "UST_CINSIYET": {
+        "durum": "okunabilir",
+        "deger": "Kadın"
+      },
+      "OLCEK_01": {
+        "durum": "tek seçim",
+        "deger": "2"
+      },
+      "OLCEK_02": {
+        "durum": "tek seçim",
+        "deger": "1"
+      },
+      "OLCEK_03": {
+        "durum": "tek seçim",
+        "deger": "3"
+      },
+      "OLCEK_04": {
+        "durum": "tek seçim",
+        "deger": "2"
+      },
+      "OLCEK_05": {
+        "durum": "tek seçim",
+        "deger": "5"
+      },
+      "OLCEK_06": {
+        "durum": "tek seçim",
+        "deger": "4"
+      },
+      "OLCEK_07": {
+        "durum": "tek seçim",
+        "deger": "3"
+      },
+      "OLCEK_08": {
+        "durum": "tek seçim",
+        "deger": "2"
+      },
+      "OLCEK_09": {
+        "durum": "tek seçim",
+        "deger": "1"
+      },
+      "OLCEK_10": {
+        "durum": "tek seçim",
+        "deger": "2"
+      },
+      "OLCEK_11": {
+        "durum": "tek seçim",
+        "deger": "4"
+      },
+      "OLCEK_12": {
+        "durum": "tek seçim",
+        "deger": "3"
+      },
+      "OLCEK_13": {
+        "durum": "tek seçim",
+        "deger": "5"
+      },
+      "OLCEK_14": {
+        "durum": "tek seçim",
+        "deger": "4"
+      },
+      "OLCEK_15": {
+        "durum": "tek seçim",
+        "deger": "2"
+      },
+      "OLCEK_16": {
+        "durum": "tek seçim",
+        "deger": "4"
+      },
+      "OLCEK_17": {
+        "durum": "tek seçim",
+        "deger": "2"
+      },
+      "OLCEK_18": {
+        "durum": "tek seçim",
+        "deger": "3"
+      },
+      "OLCEK_19": {
+        "durum": "tek seçim",
+        "deger": "4"
+      },
+      "OLCEK_20": {
+        "durum": "tek seçim",
+        "deger": "3"
+      },
+      "OLCEK_21": {
+        "durum": "tek seçim",
+        "deger": "3"
+      },
+      "OLCEK_22": {
+        "durum": "tek seçim",
+        "deger": "2"
+      },
+      "OLCEK_23": {
+        "durum": "tek seçim",
+        "deger": "3"
+      },
+      "OLCEK_24": {
+        "durum": "tek seçim",
+        "deger": "2"
+      },
+      "OLCEK_25": {
+        "durum": "tek seçim",
+        "deger": "3"
+      },
+      "OLCEK_26": {
+        "durum": "tek seçim",
+        "deger": "4"
+      },
+      "ACIK_01": {
+        "durum": "okunabilir",
+        "deger": "Design Patterns"
+      },
+      "ACIK_02": {
+        "durum": "okunabilir",
+        "deger": "Yok."
+      },
+      "ACIK_03": {
+        "durum": "okunabilir",
+        "deger": "Necmettin'i"
+      },
+      "ACIK_04": {
+        "durum": "okunabilir",
+        "deger": "Necmettin'i"
+      },
+      "ACIK_05": {
+        "durum": "okunabilir",
+        "deger": "Necmettin'i"
+      }
+    },
+    "ADAY-02": {
+      "UST_BOLUM": {
+        "durum": "okunabilir",
+        "deger": "Bilgisayar Mühendisliği"
+      },
+      "UST_PROGRAM": {
+        "durum": "okunabilir",
+        "deger": "Örgün eğitim"
+      },
+      "UST_UYRUK": {
+        "durum": "okunabilir",
+        "deger": "Nijeryalı"
+      },
+      "UST_CINSIYET": {
+        "durum": "okunabilir",
+        "deger": "Erkek"
+      },
+      "OLCEK_01": {
+        "durum": "tek seçim",
+        "deger": "5"
+      },
+      "OLCEK_02": {
+        "durum": "tek seçim",
+        "deger": "1"
+      },
+      "OLCEK_03": {
+        "durum": "tek seçim",
+        "deger": "3"
+      },
+      "OLCEK_04": {
+        "durum": "tek seçim",
+        "deger": "2"
+      },
+      "OLCEK_05": {
+        "durum": "tek seçim",
+        "deger": "4"
+      },
+      "OLCEK_06": {
+        "durum": "tek seçim",
+        "deger": "4"
+      },
+      "OLCEK_07": {
+        "durum": "tek seçim",
+        "deger": "4"
+      },
+      "OLCEK_08": {
+        "durum": "tek seçim",
+        "deger": "3"
+      },
+      "OLCEK_09": {
+        "durum": "tek seçim",
+        "deger": "2"
+      },
+      "OLCEK_10": {
+        "durum": "tek seçim",
+        "deger": "4"
+      },
+      "OLCEK_11": {
+        "durum": "tek seçim",
+        "deger": "1"
+      },
+      "OLCEK_12": {
+        "durum": "tek seçim",
+        "deger": "5"
+      },
+      "OLCEK_13": {
+        "durum": "tek seçim",
+        "deger": "4"
+      },
+      "OLCEK_14": {
+        "durum": "tek seçim",
+        "deger": "2"
+      },
+      "OLCEK_15": {
+        "durum": "tek seçim",
+        "deger": "1"
+      },
+      "OLCEK_16": {
+        "durum": "tek seçim",
+        "deger": "1"
+      },
+      "OLCEK_17": {
+        "durum": "tek seçim",
+        "deger": "2"
+      },
+      "OLCEK_18": {
+        "durum": "tek seçim",
+        "deger": "4"
+      },
+      "OLCEK_19": {
+        "durum": "tek seçim",
+        "deger": "2"
+      },
+      "OLCEK_20": {
+        "durum": "tek seçim",
+        "deger": "5"
+      },
+      "OLCEK_21": {
+        "durum": "tek seçim",
+        "deger": "1"
+      },
+      "OLCEK_22": {
+        "durum": "tek seçim",
+        "deger": "3"
+      },
+      "OLCEK_23": {
+        "durum": "tek seçim",
+        "deger": "5"
+      },
+      "OLCEK_24": {
+        "durum": "tek seçim",
+        "deger": "3"
+      },
+      "OLCEK_25": {
+        "durum": "tek seçim",
+        "deger": "1"
+      },
+      "OLCEK_26": {
+        "durum": "tek seçim",
+        "deger": "3"
+      },
+      "ACIK_01": {
+        "durum": "okunabilir",
+        "deger": "Derin öğrenme dersinin açılmasını isterdim"
+      },
+      "ACIK_02": {
+        "durum": "okunabilir",
+        "deger": "Algoritmalar dersini isterdim"
+      },
+      "ACIK_03": {
+        "durum": "okunabilir",
+        "deger": "Sedat Hakyemez hocayı begeniyorum"
+      },
+      "ACIK_04": {
+        "durum": "okunabilir",
+        "deger": "Yusuf Duman adlı çalışanın davranışlarını beğenmiyorum"
+      },
+      "ACIK_05": {
+        "durum": "okunabilir",
+        "deger": "Baran asarın kovulmasını isterdim"
+      }
+    },
+    "ADAY-03": {
+      "UST_BOLUM": {
+        "durum": "okunabilir",
+        "deger": "Kardelen Su Mühendisliği"
+      },
+      "UST_PROGRAM": {
+        "durum": "okunabilir",
+        "deger": "Anket Tarama"
+      },
+      "UST_UYRUK": {
+        "durum": "okunabilir",
+        "deger": "Aktürk Gofret"
+      },
+      "UST_CINSIYET": {
+        "durum": "okunabilir",
+        "deger": "Erkek"
+      },
+      "OLCEK_01": {
+        "durum": "tek seçim",
+        "deger": "1"
+      },
+      "OLCEK_02": {
+        "durum": "tek seçim",
+        "deger": "2"
+      },
+      "OLCEK_03": {
+        "durum": "tek seçim",
+        "deger": "3"
+      },
+      "OLCEK_04": {
+        "durum": "tek seçim",
+        "deger": "2"
+      },
+      "OLCEK_05": {
+        "durum": "tek seçim",
+        "deger": "1"
+      },
+      "OLCEK_06": {
+        "durum": "tek seçim",
+        "deger": "2"
+      },
+      "OLCEK_07": {
+        "durum": "tek seçim",
+        "deger": "1"
+      },
+      "OLCEK_08": {
+        "durum": "tek seçim",
+        "deger": "3"
+      },
+      "OLCEK_09": {
+        "durum": "çoklu",
+        "deger": "1;5"
+      },
+      "OLCEK_10": {
+        "durum": "tek seçim",
+        "deger": "4"
+      },
+      "OLCEK_11": {
+        "durum": "tek seçim",
+        "deger": "1"
+      },
+      "OLCEK_12": {
+        "durum": "tek seçim",
+        "deger": "2"
+      },
+      "OLCEK_13": {
+        "durum": "tek seçim",
+        "deger": "3"
+      },
+      "OLCEK_14": {
+        "durum": "tek seçim",
+        "deger": "4"
+      },
+      "OLCEK_15": {
+        "durum": "tek seçim",
+        "deger": "2"
+      },
+      "OLCEK_16": {
+        "durum": "çoklu",
+        "deger": "1;3"
+      },
+      "OLCEK_17": {
+        "durum": "çoklu",
+        "deger": "2;4"
+      },
+      "OLCEK_18": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_19": {
+        "durum": "tek seçim",
+        "deger": "5"
+      },
+      "OLCEK_20": {
+        "durum": "tek seçim",
+        "deger": "1"
+      },
+      "OLCEK_21": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_22": {
+        "durum": "boş",
+        "deger": null
+      },
+      "OLCEK_23": {
+        "durum": "tek seçim",
+        "deger": "2"
+      },
+      "OLCEK_24": {
+        "durum": "tek seçim",
+        "deger": "3"
+      },
+      "OLCEK_25": {
+        "durum": "tek seçim",
+        "deger": "4"
+      },
+      "OLCEK_26": {
+        "durum": "tek seçim",
+        "deger": "3"
+      },
+      "ACIK_01": {
+        "durum": "okunabilir",
+        "deger": "Adli Bilişim"
+      },
+      "ACIK_02": {
+        "durum": "okunabilir",
+        "deger": "Bilişim enstitüsü"
+      },
+      "ACIK_03": {
+        "durum": "okunabilir",
+        "deger": "Ne bileyim ne seviyom ne sevmiyom\nbilmiyom, bislemde söylemem."
+      },
+      "ACIK_04": {
+        "durum": "okunabilir",
+        "deger": "ismail, çörüm, Ağ babaşi"
+      },
+      "ACIK_05": {
+        "durum": "okunabilir",
+        "deger": "Bilg. Müh. dersleri ve YL sistemi"
+      }
+    }
+  },
+  "deger_kaynagi": {
+    "ADAY-01": {
+      "UST_BOLUM": "dolduran",
+      "UST_PROGRAM": "dolduran",
+      "UST_UYRUK": "dolduran",
+      "UST_CINSIYET": "dolduran",
+      "OLCEK_01": "gozle",
+      "OLCEK_02": "gozle",
+      "OLCEK_03": "gozle",
+      "OLCEK_04": "gozle",
+      "OLCEK_05": "gozle",
+      "OLCEK_06": "gozle",
+      "OLCEK_07": "gozle",
+      "OLCEK_08": "gozle",
+      "OLCEK_09": "gozle",
+      "OLCEK_10": "gozle",
+      "OLCEK_11": "gozle",
+      "OLCEK_12": "gozle",
+      "OLCEK_13": "gozle",
+      "OLCEK_14": "gozle",
+      "OLCEK_15": "gozle",
+      "OLCEK_16": "gozle",
+      "OLCEK_17": "gozle",
+      "OLCEK_18": "gozle",
+      "OLCEK_19": "gozle",
+      "OLCEK_20": "gozle",
+      "OLCEK_21": "gozle",
+      "OLCEK_22": "gozle",
+      "OLCEK_23": "gozle",
+      "OLCEK_24": "gozle",
+      "OLCEK_25": "gozle",
+      "OLCEK_26": "gozle",
+      "ACIK_01": "dolduran",
+      "ACIK_02": "dolduran",
+      "ACIK_03": "dolduran",
+      "ACIK_04": "dolduran",
+      "ACIK_05": "dolduran"
+    },
+    "ADAY-02": {
+      "UST_BOLUM": "dolduran",
+      "UST_PROGRAM": "dolduran",
+      "UST_UYRUK": "dolduran",
+      "UST_CINSIYET": "dolduran",
+      "OLCEK_01": "gozle",
+      "OLCEK_02": "gozle",
+      "OLCEK_03": "gozle",
+      "OLCEK_04": "gozle",
+      "OLCEK_05": "gozle",
+      "OLCEK_06": "gozle",
+      "OLCEK_07": "gozle",
+      "OLCEK_08": "gozle",
+      "OLCEK_09": "gozle",
+      "OLCEK_10": "gozle",
+      "OLCEK_11": "gozle",
+      "OLCEK_12": "gozle",
+      "OLCEK_13": "gozle",
+      "OLCEK_14": "gozle",
+      "OLCEK_15": "gozle",
+      "OLCEK_16": "gozle",
+      "OLCEK_17": "gozle",
+      "OLCEK_18": "gozle",
+      "OLCEK_19": "gozle",
+      "OLCEK_20": "gozle",
+      "OLCEK_21": "gozle",
+      "OLCEK_22": "gozle",
+      "OLCEK_23": "gozle",
+      "OLCEK_24": "gozle",
+      "OLCEK_25": "gozle",
+      "OLCEK_26": "gozle",
+      "ACIK_01": "dolduran",
+      "ACIK_02": "dolduran",
+      "ACIK_03": "dolduran",
+      "ACIK_04": "dolduran",
+      "ACIK_05": "dolduran"
+    },
+    "ADAY-03": {
+      "UST_BOLUM": "dolduran",
+      "UST_PROGRAM": "dolduran",
+      "UST_UYRUK": "dolduran",
+      "UST_CINSIYET": "dolduran",
+      "OLCEK_01": "gozle",
+      "OLCEK_02": "gozle",
+      "OLCEK_03": "gozle",
+      "OLCEK_04": "gozle",
+      "OLCEK_05": "dolduran",
+      "OLCEK_06": "gozle",
+      "OLCEK_07": "dolduran",
+      "OLCEK_08": "gozle",
+      "OLCEK_09": "gozle",
+      "OLCEK_10": "gozle",
+      "OLCEK_11": "gozle",
+      "OLCEK_12": "gozle",
+      "OLCEK_13": "gozle",
+      "OLCEK_14": "gozle",
+      "OLCEK_15": "gozle",
+      "OLCEK_16": "gozle",
+      "OLCEK_17": "gozle",
+      "OLCEK_18": "gozle",
+      "OLCEK_19": "dolduran",
+      "OLCEK_20": "dolduran",
+      "OLCEK_21": "dolduran",
+      "OLCEK_22": "dolduran",
+      "OLCEK_23": "gozle",
+      "OLCEK_24": "gozle",
+      "OLCEK_25": "gozle",
+      "OLCEK_26": "gozle",
+      "ACIK_01": "dolduran",
+      "ACIK_02": "dolduran",
+      "ACIK_03": "dolduran",
+      "ACIK_04": "dolduran",
+      "ACIK_05": "dolduran"
+    }
+  },
+  "dosyalar": {
+    "ADAY-01": "form-01.pdf",
+    "ADAY-02": "form-02.pdf",
+    "ADAY-03": "form-03.pdf"
+  }
+}
