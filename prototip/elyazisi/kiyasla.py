@@ -208,6 +208,18 @@ def kiyasla(
         tformlar = [(tdir / f"form-{i:02d}.pdf", tbek[f"TARAMA-{i:02d}"], f"TARAMA-{i:02d}") for i in range(1, 7)]
         tarama_hazir = (tmp_td, sablon, hiz, tformlar)
 
+    kor_hazir = None
+    if hedef in {"tarama-2026-12-01", "hepsi"}:
+        # Karar 0004 kör testi (#91): gerçek aday-v1 taramaları; anahtar dolduranlardan alındı ve
+        # hiçbir ayarda kullanılmadı. Bu hedefe bakarak ayar değiştirilirse kör test olmaktan çıkar.
+        kdir = pilot_dir / "tarama-2026-12-01"
+        adir = pilot_dir / "aday-form"
+        kbek = json.loads((kdir / "beklenen.json").read_text(encoding="utf-8"))
+        kor_hazir = (
+            sozlesme_okuyucu.sozlesme_yukle(adir / "aday-form-geometri.json", adir / "aday-form-bos.pdf"),
+            [(kdir / dosya, kbek["referans_formlar"][ad], ad) for ad, dosya in kbek["dosyalar"].items()],
+        )
+
     aday_hazir = None
     if hedef in {"aday-v1", "hepsi"}:
         adir = pilot_dir / "aday-form"
@@ -252,6 +264,30 @@ def kiyasla(
                     form_raporlari.append(m)
                 sonuclar.append({
                     "hedef": "tarama-2026-11-30",
+                    "motor": motor.ad,
+                    "ozet": _topla(form_raporlari),
+                    "formlar": form_raporlari,
+                })
+
+            for hedef_adi, hazir in (("tarama-2026-12-01", kor_hazir),):
+                if hazir is None:
+                    continue
+                sozlesme, kformlar = hazir
+                form_raporlari = []
+                for pdf_yol, ref, ad in kformlar:
+                    kk = (kirpim_klasoru / hedef_adi / motor.ad.replace(":", "_")) if kirpim_klasoru else None
+                    cikti = okuyucu.oku_sozlesme(
+                        pdf_yol,
+                        sozlesme,
+                        motor=motor,
+                        sayfa_gruplamasi="doğrulanmış",
+                        kirpim_klasoru=str(kk) if kk else None,
+                    )
+                    m = _form_metrikleri(cikti, ref, motor_aktif)
+                    m["form"] = ad
+                    form_raporlari.append(m)
+                sonuclar.append({
+                    "hedef": hedef_adi,
                     "motor": motor.ad,
                     "ozet": _topla(form_raporlari),
                     "formlar": form_raporlari,
@@ -317,7 +353,7 @@ def main(argv=None) -> int:
 
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--pilot-dir", type=Path, default=VARSAYILAN_PILOT, help="pilot örnekleri klasörü")
-    ap.add_argument("--hedef", choices=("tarama-2026-11-30", "aday-v1", "hepsi"), default="hepsi")
+    ap.add_argument("--hedef", choices=("tarama-2026-11-30", "tarama-2026-12-01", "aday-v1", "hepsi"), default="hepsi")
     ap.add_argument(
         "--motor",
         action="append",
