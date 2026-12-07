@@ -71,3 +71,54 @@ Aynı ön işlenmiş hücreler üzerinde **Yöntem A (Hücre Doluluk Oranı `%`)
 ```bash
 python docs/arastirma/pilot-ornekleri/isaret-olcumu/isaret_karsilastir.py --cikti olcum-50-isaret.json
 ```
+
+---
+
+## 6. Sözleşme Okuyucusu (`prototip/sozlesme/okuyucu.py`) Eşik Duyarlılığı ve Fiziksel `aday-v1` Gözlemi
+
+Karar `0003` kapsamında `0002` (tek/kompakt iz) ve `#59` (`B3` koridor taşması) denetimleri üretim okuyucusuna ([prototip/sozlesme/okuyucu.py](../../prototip/sozlesme/okuyucu.py)) eklendikten sonra, hem 26 satırlık işaret çeşitliliği matrisinde hem de `main` dalına eklenen 3 fiziksel `aday-v1` taramasında ([tarama-2026-12-01](pilot-ornekleri/tarama-2026-12-01/README.md), 78 ölçek satırı) 6 eşik profili karşılaştırıldı.
+
+### A. Sentetik 26 Satır İşaret Çeşitliliği (`aday-v1` · `[Ölçüm — sentetik]`)
+
+| Profil | Koşul | Doğru Oto. / `26` | Yanlış Oto. / Oto. | İnceleme / `26` | Zor Vaka / `6` | Hafif Kurşun / `3` | Boş / `3` |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `varsayilan` (`0.035 / 0.015 · fark=40 · kor=0.70`) | `300dpi_duz` | `19/26` | **`0/19`** | `7/26` | **`6/6`** | `3/3` | `3/3` |
+| `varsayilan` (`0.035 / 0.015 · fark=40 · kor=0.70`) | `200dpi_golge_leke` | `17/26` | **`0/17`** | `9/26` | **`6/6`** | `3/3` | `3/3` |
+| `gevsek_oran` (`0.020 / 0.008`) | `300dpi_duz` / `200dpi` | `19/26` · `17/26` | `0/19` · `0/17` | `7/26` · `9/26` | `6/6` | `3/3` | `3/3` |
+| `siki_oran` (`0.050 / 0.020`) | `300dpi_duz` / `200dpi` | `19/26` · `17/26` | `0/19` · `0/17` | `7/26` · `9/26` | `6/6` | `3/3` | `3/3` |
+| `hassas_fark` (`FARK_ESIK=25`) | `300dpi_duz` / `200dpi` | `19/26` · `17/26` | `0/19` · `0/17` | `7/26` · `9/26` | `6/6` | `3/3` | `3/3` |
+| `koridor_siki` (`KORIDOR=0.40 mm²`) | `300dpi_duz` / `200dpi` | `19/26` · `17/26` | `0/19` · `0/17` | `7/26` · `9/26` | `6/6` | `3/3` | `3/3` |
+| `koridor_kapali` (`KORIDOR=999 mm²`) | `300dpi_duz` | `19/26` | **`2/21`** | `5/26` | **`4/6`** | `3/3` | `3/3` |
+| `koridor_kapali` (`KORIDOR=999 mm²`) | `200dpi_golge_leke` | `17/26` | **`2/19`** | `7/26` | **`4/6`** | `3/3` | `3/3` |
+
+- **Güvenlik marjı (`varsayilan`):** Otomatik kabul edilen işaretli satırlarda en düşük doluluk `0,1106` (`300dpi_duz`) ve `0,1264` (`200dpi_golge_leke`), boş kontrol satırlarında en yüksek doluluk `0,0000` ölçüldü.
+- **Zorunlu incelemeye giden temiz satırlar:** İçi tamamen dolu kutularda (`OLCEK_13` `300 dpi`’de eşleşme `0,339`; `OLCEK_13/14` `200 dpi`’de `0,305 / 0,310 < 0,35`) çerçeve eşleşmesi `yerel_hizalama_belirsiz` ile güvenli biçimde incelemeye düştü. `200dpi_golge_leke`’de `OLCEK_08` (daire) 5. kutudaki rastgele leke `0,0188` dolulukla `belirsiz_isaret` tarafından yakalandı (`0` yanlış kabul).
+- **Koridor kontrolünün etkisi:** `koridor_kapali` koşulunda `OLCEK_18` (`tasma_2_3`, `koridor_mm2=4,631` / `5,197`) yanlış `tek seçim 2`, `OLCEK_19` (`sinirda_4_5`, `koridor_mm2=11,068` / `11,871`) ise yanlış `boş` olarak otomatik kabul edildi.
+
+### B. Fiziksel `aday-v1` Taramaları (`tarama-2026-12-01`, `78` Ölçek Satırı — `[Gözlem — geliştirme içi fiziksel tarama, kör test değil]`)
+
+| Profil | `form-01` Oto. | `form-02` Oto. | `form-03` Oto. | `form-03` İnceleme Kırılımı |
+| --- | ---: | ---: | ---: | --- |
+| `varsayilan` (`0.035 / 0.015`) | `25/26` (`tek_iz_degil:1`) | `26/26` | `17/26` (`9/26` inc.) | `belirsiz_isaret:1, coklu_isaret:3, koridor_tasma:1, kutuda_iz:3, tek_iz_degil:1` |
+| `gevsek_oran` (`0.020 / 0.008`) | `25/26` | `26/26` | `17/26` (`9/26` inc.) | `belirsiz_isaret:2, coklu_isaret:3, koridor_tasma:1, kutuda_iz:2, tek_iz_degil:1` |
+| `siki_oran` (`0.050 / 0.020`) | `25/26` | `26/26` | **`18/26`** (`8/26` inc.) | `coklu_isaret:3, koridor_tasma:1, kutuda_iz:3, tek_iz_degil:1` |
+| `hassas_fark` (`FARK_ESIK=25`) | `25/26` | `26/26` | `17/26` (`9/26` inc.) | `varsayilan` ile aynı |
+| `koridor_siki` (`KORIDOR=0.40 mm²`) | `25/26` | `26/26` | `17/26` (`9/26` inc.) | `varsayilan` ile aynı |
+| `koridor_kapali` (`KORIDOR=999 mm²`) | `25/26` | `26/26` | **`18/26`** (`8/26` inc.) | `belirsiz_isaret:1, coklu_isaret:3, kutuda_iz:3, tek_iz_degil:1` |
+
+- **Doluluk marjı (`varsayilan`):** Üç fiziksel taramada otomatik kabul edilen işaretlerin en düşük doluluğu `0,0756` (`form-03 / OLCEK_02`; `form-01`'de `0,1575`, `form-02`'de `0,2030`), otomatik kabul edilen boş kutulardaki en yüksek gürültü `0,0020` oldu (`BELIRSIZ_ESIK = 0,015` ile belirgin ayrım).
+- **Kritik eşik gözlemi (`form-03 / OLCEK_05` — niyet anahtarı yok):** 1. kutuda `0,1091` ve 4. kutuda `0,0152` doluluk var. `varsayilan` (`BELIRSIZ_ESIK=0,015`) bu silik ikinci izi **`belirsiz_isaret`** ile incelemeye ayırırken, `siki_oran` (`BELIRSIZ_ESIK=0,020`) `0,0152` izini eşik altında bırakıp satırı otomatik `tek seçim 1` kabul etti. Bu bulgu, `BELIRSIZ_ESIK`'in `0,015` üstüne çıkarılmamasını destekler.
+- **`form-03` niyet anahtarsız 6 satır (`varsayilan`):** `OLCEK_05` (`belirsiz_isaret`), `OLCEK_07` (`koridor_tasma`), `OLCEK_19` (`otomatik kabul · tek seçim 5`), `OLCEK_20` (`tek_iz_degil`), `OLCEK_21` (`kutuda_iz`), `OLCEK_22` (`kutuda_iz`).
+- **Kapanış kapısı (`#50`):** `tarama-2026-12-01` örnekleri `#68` geliştirme sürecinde görüldüğü için kör test değildir. `#50` kapsamındaki nihai karar, geliştirme sırasında görülmemiş yeni yazarlar ve farklı kalemlerden alınan kör fiziksel taramalar gelince doğrulanacaktır.
+
+### Tekrarlama (Windows / macOS / Linux)
+
+```bash
+# macOS / Linux
+python docs/arastirma/pilot-ornekleri/isaret-olcumu/sozlesme_esik_olc.py
+```
+
+```powershell
+# Windows (PowerShell)
+.\.venv\Scripts\python.exe docs\arastirma\pilot-ornekleri\isaret-olcumu\sozlesme_esik_olc.py
+```
