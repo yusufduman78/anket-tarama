@@ -123,7 +123,35 @@ PR #79'daki taban ölçüm sonrasında [Issue #81](https://github.com/yusufduman
 
 ---
 
-## 7. Tekrar üretme komutları
+## 7. Kör test: `tarama-2026-12-01` (`#91`, 2026-12-07)
+
+Karar 0004'teki ayarlar, seçim sırasında hiç kullanılmamış yeni bir küme üzerinde **ayar değiştirilmeden** ölçüldü. Küme `aday-v1` baskısının 3 taramasıdır (`form-01/02/03`). Formlarda 12 kısa alan ve 15 açık uçlu alan var, boş kutu yok; açık uçlu alanlarda toplam 391 grafem bulunuyor. Metin cevap anahtarını (`beklenen.json`) formları dolduranlar yazdı.
+
+**Ortam [Doğrulanmış]:** Windows 11, NVIDIA RTX 4050 Laptop (6 GB), sürücü 621.24, Ollama `0.40.21`. Model özetleri (`/api/tags`, SHA-256):
+- `qwen3.5:4b`: `d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04` (3 324 173 934 bayt)
+- `hf.co/moganai/MoganOCR-TR-1.5-GGUF:Q8_0`: `7bec71fd6bc7f31e993d4c7ff2857ceb0f664199470735369339c21ffab0cc47` (3 220 583 777 bayt)
+
+| Hedef | Motor | Boş halüsinasyon | Kısa tam (Ham / Öneri) | Açık CER / WER | Süre (sn/alan) |
+| --- | --- | --- | --- | --- | --- |
+| `tarama-2026-12-01` (kör) | B. `qwen3.5:4b` | `0` | `6/12` / `7/12` | `0.110` / `0.451` | `0.56` |
+| `tarama-2026-12-01` (kör) | **C. hibrit** | **`0`** | `6/12` / `7/12` | **`0.074`** / `0.451` | `1.46` |
+| `tarama-2026-11-30` (tekrar) | B. `qwen3.5:4b` | `1` | `9/20` / `12/20` | `0.233` / `0.661` | `1.45` |
+| `tarama-2026-11-30` (tekrar) | C. hibrit | `0` | `9/20` / `12/20` | `0.142` / `0.446` | `1.57` |
+| `aday-v1` | B ve C | `0` | `4/4` | `0.000` / `0.000` | `0.52` / `1.47` |
+
+Kör testte C'nin form bazında açık uçlu CER değerleri: `form-01` `1/52`, `form-02` `14/191`, `form-03` `14/148`.
+
+**Bulgular [Doğrulanmış]:**
+- Açık uçlu alanlarda C, kör kümede **%7,4 CER** verdi. Bu değer karar 0004'teki %12,3'ün altında ve yeniden açma eşiği olan %20'nin çok altında. Boş kutu halüsinasyonu ölçülemedi, çünkü bu kümede boş kutu yok.
+- Bu makinede `tarama-2026-11-30` sonuçları kararla aynı çıkmadı. C'nin CER'i `0.142` (karar: `0.123`), B'ninki `0.233` (karar: `0.216`). B, bir boş kutuda halüsinasyon üretti (karar: `0`). Kısa alan sonuçları birebir aynı. Fark büyük olasılıkla Ollama sürümünden (`0.40.19` → `0.40.21`) ve CUDA/Metal çıkarım farklarından kaynaklanıyor [Varsayım].
+- Kısa alanlar zayıf kaldı: `6/12` alan doğru okundu (öneri katmanıyla `7/12`). Hatalar `Kardelen → Kordelen`, `Anket Tarama → Anket Toronun`, `Aktürk Gofret → Atürk GÖRRET` gibi; ayrıca `Örgün` sözcüğünün ilk harfleri düştü. Bu sonuç, kapalı alanları OMR'ye taşıma önerisini destekliyor.
+- Hız: Ölçüm aracı formları tek tek okuduğu ve her formda model değiştirdiği için C'nin süresi `1.46 sn/alan` çıktı. Bu, kararda verilen toplu iki geçişli `0.68 sn/alan` değeriyle karşılaştırılabilir değildir.
+- Ölçüm sırasında GPU belleğinde en çok `3842 MiB` kullanıldı (`nvidia-smi`, 5 sn aralıkla).
+- `form-03` `ACIK_03` alanında anahtar bir satır sonu içeriyor; modeller burada boşluk yazdı. Bu fark CER'e 1 grafem hata olarak yansıyor.
+
+---
+
+## 8. Tekrar üretme komutları
 
 **macOS / Linux:**
 ```bash

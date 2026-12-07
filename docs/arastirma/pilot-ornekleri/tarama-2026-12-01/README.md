@@ -28,7 +28,8 @@ Yeni baskı düzeninin (`aday-v1`: 4 köşe karesi, 16 bitlik sayfa kodu, eşit 
 
 ## Bilinmesi gerekenler
 
-- **Cevap anahtarı yok.** Kararlar #68'de taramaya bakılarak gözle doğrulandı. `form-03`'teki 05, 07, 19, 20, 21 ve 22. satırlarda doldurulanın niyeti bilinmiyor; bir anahtar eklenirse bu satırlar dolduran kişiye sorulmalı.
+- **Cevap anahtarı: `beklenen.json` (#91).** El yazısı metinleri formları dolduranlar yazdı; işaret satırları gözle doğrulandı. `form-03`'teki 05, 07, 19, 20, 21 ve 22. satırların niyeti dolduran kişiye soruldu (05=1, 07=1, 19=5, 20=1, 21 ve 22 boş). Her alanın kaynağı `deger_kaynagi` içinde yazılıdır.
+- **Kör test kümesi.** Bu metinler karar 0004'teki ayarlar seçilirken kullanılmadı. Bu hedefe (`kiyasla --hedef tarama-2026-12-01`) bakılarak istem, eşik veya model ayarı değiştirilirse küme kör test olmaktan çıkar; ayar değişikliği yeni bir kümeyle doğrulanmalıdır.
 - **Kurgu içerik, gerçek adlar.** Bazı açık uçlu alanlarda ekip üyelerinin ve bir öğretim üyesinin adı ile kurgu ifadeler var; ekip isteğiyle olduğu gibi eklendi. Üst bilgi alanlarındaki değerler kurgu. Bu dosyalar gerçek katılımcı verisi içermez; gerçek formlar bu klasöre ve depoya eklenmez.
 - **Yarım ton sayfa kodu.** Yazıcı sayfa kodunun siyah karelerini gri noktalı bastı; sabit eşikli okuma bu sayfaları tanımıyordu (#68). Okuyucu eşiği sayfanın kendi bitlerinden hesaplar.
 - **Ölçek farkı.** Besleyici sayfayı yaklaşık %0,6 büyütüyor ve kutular sayfa boyunca 7 piksele kadar kayıyor; okuyucu her kutuyu ayrıca yerine oturtur.
