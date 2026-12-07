@@ -278,7 +278,7 @@ class OturumYoneticisi:
 
             if geometri_bayt is not None or sablon_pdf_bayt is not None:
                 if not geometri_bayt or not sablon_pdf_bayt:
-                    raise ValueError("Özel şablon için hem `geometri.json` hem boş `sablon.pdf` yüklenmelidir.")
+                    raise ValueError("Özel şablon için hem geometri.json hem boş sablon.pdf yüklenmelidir.")
                 # Geçerli JSON olduğunu doğrula
                 json.loads(geometri_bayt.decode("utf-8"))
                 geom_yol.write_bytes(geometri_bayt)
