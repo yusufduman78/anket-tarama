@@ -289,7 +289,13 @@ python -m prototip.birlesik.calistir docs/arastirma/pilot-ornekleri --cikti cikt
 # Tek bir sentetik PDF üzerinde yerel Ollama motoruyla çalıştır
 python -m prototip.birlesik.calistir --pdf docs/arastirma/pilot-ornekleri/temiz.pdf \
     --sablon docs/arastirma/pilot-ornekleri/temiz.pdf --gruplama doğrulanmış \
-    --motor ollama --model qwen2.5vl:3b --cikti cikti_tek
+    --motor ollama --model qwen3.5:4b --cikti cikti_tek
+
+# Sözleşmeli formda hibrit el yazısı motoru (kısa alan: qwen3.5:4b + açık uçlu: MoganOCR-TR-1.5) ile çalıştır
+python -m prototip.birlesik.calistir --pdf docs/arastirma/pilot-ornekleri/aday-form/aday-form-sentetik.pdf \
+    --geometri docs/arastirma/pilot-ornekleri/aday-form/aday-form-geometri.json \
+    --sablon docs/arastirma/pilot-ornekleri/aday-form/aday-form-bos.pdf --gruplama doğrulanmış \
+    --motor hibrit --son-duzeltme --cikti cikti_sozlesme
 ```
 
 `--cikti` verildiğinde dört dosya yazılır:

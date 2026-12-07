@@ -254,6 +254,8 @@ def sozlesme_form_oku(
     form_id: str,
     sayfa_gruplamasi: str | None = None,
     kirpim_klasoru: str | Path | None = None,
+    motor: MetinMotoru | None = None,
+    sozlukler: dict[str, list[str]] | None = None,
 ) -> dict:
     """Bir anket PDF'ini `geometri.json` sözleşmesi ve sözleşme okuyucusu ile okuyup Katman A üret."""
     sonuc = sozlesme_okuyucu.oku(
@@ -265,6 +267,7 @@ def sozlesme_form_oku(
     sablon_surumu = str(sozlesme.geometri.get("sablon_surumu") or "sozlesme")
     kaynak_ref = Path(pdf).name
     notlar = [f"sozlesme: {n}" for n in sonuc.get("notlar", [])]
+    motor_etiketi = f"sozlesme+{motor.ad}" if motor is not None else "sozlesme"
 
     if sonuc.get("birlesik_form_sayisi", 0) == 0:
         gerekce = sonuc.get("inceleme_gerekcesi") or "belirsiz_eslesme"
@@ -290,7 +293,7 @@ def sozlesme_form_oku(
             "form_id": form_id,
             "girdi": kaynak_ref,
             "sablon_surumu": sablon_surumu,
-            "motor": "sozlesme",
+            "motor": motor_etiketi,
             "birlesik_form_sayisi": 0,
             "sayfa_sira_hatasi": False,
             "eksik_sayfalar": [],
@@ -306,6 +309,20 @@ def sozlesme_form_oku(
     eksik_sayfalar = sorted(set(sonuc.get("eksik_sayfalar", [])))
     eksik_sayfa_kumesi = set(eksik_sayfalar)
 
+    el_harita: dict[str, dict] = {}
+    if motor is not None:
+        el_sonuc = elyazisi_okuyucu.oku_sozlesme(
+            pdf,
+            sozlesme,
+            motor=motor,
+            sayfa_gruplamasi="doğrulanmış",
+            sozlukler=sozlukler,
+            kirpim_klasoru=None,
+            hizali_sayfalar=hizali_sayfalar,
+        )
+        notlar.extend(f"elyazisi: {n}" for n in el_sonuc.get("notlar", []))
+        el_harita = {a["alan_kodu"]: a for a in el_sonuc.get("alanlar", [])}
+
     sirali_kodlar = list(alan_meta.keys()) + [
         kod for kod in okunan_harita if kod not in alan_meta
     ]
@@ -316,12 +333,12 @@ def sozlesme_form_oku(
         sayfa_no = meta.get("sayfa")
         if sayfa_no not in hizali_sayfalar:
             continue
-        if kod in okunan_harita:
-            a = okunan_harita[kod]
+        kaynak_kayit = okunan_harita.get(kod) or el_harita.get(kod)
+        if kaynak_kayit is not None:
             if (
-                a.get("inceleme_karari") != KABUL
-                and a.get("durum") != "görüntü eksik"
-                and a.get("inceleme_gerekcesi") != "eksik_sayfa"
+                kaynak_kayit.get("inceleme_karari") != KABUL
+                and kaynak_kayit.get("durum") != "görüntü eksik"
+                and kaynak_kayit.get("inceleme_gerekcesi") != "eksik_sayfa"
             ):
                 kirpim_adaylari.add(kod)
         elif sayfa_no not in eksik_sayfa_kumesi:
@@ -348,13 +365,26 @@ def sozlesme_form_oku(
             a = okunan_harita[kod]
             karar = a["inceleme_karari"]
             ham = a.get("deger")
+            norm = None
             son = ham if karar == KABUL else None
             gerekce = a.get("inceleme_gerekcesi")
             durum = "görüntü eksik" if gerekce == "eksik_sayfa" else a["durum"]
+            guven = None
+        elif kod in el_harita:
+            a = el_harita[kod]
+            karar = a["inceleme_karari"]
+            ham = a.get("ham_deger")
+            norm = a.get("norm_deger")
+            son = a.get("deger") if karar == KABUL else None
+            gerekce = a.get("inceleme_gerekcesi")
+            durum = "görüntü eksik" if gerekce == "eksik_sayfa" else a["durum"]
+            guven = a.get("guven_puani")
         else:
             karar = "insan incelemesi gerekli"
             ham = None
+            norm = None
             son = None
+            guven = None
             if sayfa_no in eksik_sayfa_kumesi:
                 durum = "görüntü eksik"
                 gerekce = "eksik_sayfa"
@@ -369,10 +399,10 @@ def sozlesme_form_oku(
             "bolum": bolum,
             "alan_kodu": kod,
             "ham_deger": ham,
-            "norm_deger": None,
+            "norm_deger": norm,
             "son_deger": son,
             "durum": durum,
-            "guven_puani": None,
+            "guven_puani": guven,
             "inceleme_karari": karar,
             "inceleme_gerekcesi": gerekce,
             "duzelten_kullanici": None,
@@ -385,7 +415,7 @@ def sozlesme_form_oku(
         "form_id": form_id,
         "girdi": kaynak_ref,
         "sablon_surumu": sablon_surumu,
-        "motor": "sozlesme",
+        "motor": motor_etiketi,
         "birlesik_form_sayisi": 1,
         "sayfa_sira_hatasi": bool(sonuc.get("sayfa_sira_hatasi")),
         "eksik_sayfalar": eksik_sayfalar,

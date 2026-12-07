@@ -6,6 +6,7 @@ import io
 from pathlib import Path
 import tempfile
 import unittest
+from unittest import mock
 
 from fastapi.testclient import TestClient
 
@@ -189,6 +190,48 @@ class WebUygulamaTestleri(unittest.TestCase):
             veri = oku.json()
             self.assertEqual(veri["oturum"]["sablon_id"], "ozel")
             self.assertEqual(veri["oturum"]["birlesik_form_sayisi"], 1)
+
+    def test_elyazisi_durum_ve_motor_secimi(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            app = uygulama_olustur(oturum_koku=Path(tmp) / "oturumlar", web_dist=Path(tmp) / "bos_dist")
+            client = TestClient(app, base_url="http://127.0.0.1")
+
+            saglik = client.get("/api/saglik").json()
+            self.assertIn("prototip.elyazisi", saglik["moduller"])
+
+            with mock.patch(
+                "uygulama.api.sunucu.ollama_modellerini_listele",
+                return_value=(True, ["qwen3.5:4b", "hf.co/moganai/MoganOCR-TR-1.5-GGUF:Q8_0"]),
+            ):
+                durum = client.get("/api/elyazisi/durum")
+            self.assertEqual(durum.status_code, 200)
+            durum_veri = durum.json()
+            self.assertTrue(durum_veri["ollama_erisilebilir"])
+            self.assertIn("hibrit", durum_veri["motorlar"])
+            self.assertIn("qwen3.5:4b", durum_veri["kurulu_modeller"])
+
+            gecersiz = client.post(
+                "/api/oturumlar/oku",
+                data={"form_id": "KOTU-M", "el_yazisi_motoru": "bulut_api"},
+                files={"pdf": ("aday-form-zor.pdf", ADAY_ZOR_PDF.read_bytes(), "application/pdf")},
+            )
+            self.assertEqual(gecersiz.status_code, 400)
+
+            oku = client.post(
+                "/api/oturumlar/oku",
+                data={"form_id": "EL-KIRPMA", "el_yazisi_motoru": "kirpma"},
+                files={"pdf": ("aday-form-zor.pdf", ADAY_ZOR_PDF.read_bytes(), "application/pdf")},
+            )
+            self.assertEqual(oku.status_code, 200, oku.text)
+            oturum = oku.json()["oturum"]
+            self.assertEqual(oturum["el_yazisi_motoru"], "kirpma")
+            self.assertEqual(oturum["motor"], "sozlesme+kirpma")
+
+            yeniden = client.post(f"/api/oturumlar/{oturum['oturum_id']}/tek-kisi-olarak-oku")
+            self.assertEqual(yeniden.status_code, 200, yeniden.text)
+            yeni_oturum = yeniden.json()["oturum"]
+            self.assertEqual(yeni_oturum["el_yazisi_motoru"], "kirpma")
+            self.assertEqual(yeni_oturum["motor"], "sozlesme+kirpma")
 
 
 if __name__ == "__main__":

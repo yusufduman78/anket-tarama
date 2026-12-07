@@ -12,7 +12,9 @@ import unittest
 from fastapi.testclient import TestClient
 import pymupdf
 
+from prototip.elyazisi import MotorSonucu
 from prototip.sablon import studyo
+from uygulama.api.oturum import OturumYoneticisi
 from uygulama.api.sunucu import uygulama_olustur
 
 ADAY = Path("docs") / "arastirma" / "pilot-ornekleri" / "aday-form"
@@ -143,6 +145,31 @@ class WebGorselTesti(unittest.TestCase):
             return len(self.c.get(f"/api/oturumlar/{o}/onizleme").json()["sayfalar"])
         with ThreadPoolExecutor(6) as havuz:
             self.assertEqual(set(havuz.map(istek, range(12))), {2})
+
+    def test_onizleme_elyazisi_ham_ve_norm_deger_aktarir(self):
+        class _SahteOnizlemeMotoru:
+            ad = "sahte-onizleme"
+
+            def oku_kirpim(self, goruntu, alan_kodu: str, bolum: str) -> MotorSonucu:
+                if alan_kodu == "UST_BOLUM":
+                    return MotorSonucu(metin="Mihendislik", oneri="Mühendislik", guven=None)
+                return MotorSonucu(metin=f"Metin-{alan_kodu}", guven=None)
+
+        yonetici = OturumYoneticisi(self.tmp / "oturumlar")
+        sonuc = yonetici.oturum_olustur_ve_oku(
+            pdf_adi="aday-form-sentetik.pdf",
+            pdf_bayt=(ADAY / "aday-form-sentetik.pdf").read_bytes(),
+            form_id="ONZ-EL-1",
+            sayfa_gruplamasi="doğrulanmış",
+            yerlesik_sablon="aday-v1",
+            el_yazisi_motoru="kirpma",
+            motor_nesnesi=_SahteOnizlemeMotoru(),
+        )
+        oturum_id = sonuc["oturum"]["oturum_id"]
+        alan_map = self.alanlar(oturum_id)
+        self.assertEqual(alan_map["UST_BOLUM"]["ham_deger"], "Mihendislik")
+        self.assertEqual(alan_map["UST_BOLUM"]["norm_deger"], "Mühendislik")
+        self.assertEqual(alan_map["UST_BOLUM"]["sinif"], "inceleme")
 
 
 if __name__ == "__main__":

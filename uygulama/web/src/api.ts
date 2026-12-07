@@ -29,7 +29,17 @@ export interface OturumMeta {
   sayfa_sira_hatasi: boolean;
   eksik_sayfalar: number[];
   notlar: string[];
+  motor?: string | null;
+  el_yazisi_motoru?: string | null;
   ozet?: IncelemeOzeti;
+}
+
+export interface ElYazisiDurum {
+  ollama_erisilebilir: boolean;
+  kurulu_modeller: string[];
+  varsayilan_kisa_model: string;
+  varsayilan_acik_model: string;
+  motorlar: string[];
 }
 
 export interface SecenekTanimi {
@@ -102,6 +112,10 @@ async function jsonIstek<T>(url: string, init?: RequestInit): Promise<T> {
 
 export function saglikGetir(): Promise<SaglikYaniti> {
   return jsonIstek<SaglikYaniti>("/api/saglik");
+}
+
+export function elYazisiDurumuGetir(): Promise<ElYazisiDurum> {
+  return jsonIstek<ElYazisiDurum>("/api/elyazisi/durum");
 }
 
 export function sablonlariGetir(): Promise<{ sablonlar: SablonBilgisi[] }> {

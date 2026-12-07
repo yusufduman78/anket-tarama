@@ -2,7 +2,7 @@
 
 Bu modül, Anket Tarama projesinin **#75 (1/2)** yerel web uygulaması çekirdeğini ve **#76 (2/2)** ekranlarını içerir:
 
-- **Backend (`uygulama/api/`):** Yalnızca `127.0.0.1` üzerinde çalışan `FastAPI + Uvicorn` sunucusu. Mevcut `prototip/sozlesme/`, `prototip/birlesik/` (`sozlesme_form_oku`, `disa_aktar`) ve `prototip/inceleme/` (`IncelemeDeposu`) modüllerini doğrudan çağırır.
+- **Backend (`uygulama/api/`):** Yalnızca `127.0.0.1` üzerinde çalışan `FastAPI + Uvicorn` sunucusu. Mevcut `prototip/sozlesme/`, `prototip/elyazisi/` (opsiyonel yerel Ollama / hibrit el yazısı), `prototip/birlesik/` (`sozlesme_form_oku`, `disa_aktar`) ve `prototip/inceleme/` (`IncelemeDeposu`) modüllerini doğrudan çağırır.
 - **Frontend (`uygulama/web/`):** Çevrimdışı çalışan (`http/https` haricî CDN yok) `React + TypeScript + Vite + Tailwind CSS` arayüzü.
 - **Gizlilik (#19):** Sunucu yalnızca loopback (`127.0.0.1`, `localhost`, `::1`) arayüzünü ve `TrustedHostMiddleware` üzerinden yalnızca bu `Host` başlıklarını kabul eder. Tarama oturumları bulut eşitlemesinden (OneDrive/iCloud) kaçınmak için depo dışında yerel uygulama verisi klasöründe (Windows: `%LOCALAPPDATA%\anket-tarama\oturumlar`, macOS: `~/Library/Application Support/anket-tarama/oturumlar`; `--oturum-klasoru` ile değiştirilebilir) tutulur ve kurum dışına gönderilmez.
 
@@ -75,8 +75,10 @@ cd uygulama/web && npm run dev
 ## API
 
 - **`GET /api/saglik`:** Sunucu durumu ve ekran listesi.
+- **`GET /api/elyazisi/durum`:** Yerel `127.0.0.1:11434` Ollama erişilebilirliğini, kurulu modelleri ve varsayılan kısa/açık-uçlu modelleri döndürür.
 - **`GET /api/sablonlar`:** Depodaki yerleşik `geometri.json` + boş şablon PDF çiftleri (`aday-v1`, `turler-ornek-v1`).
-- **`POST /api/oturumlar/oku` & `DELETE /api/oturumlar/{id}`:** PDF + sözleşme yükleyip `sozlesme_form_oku` ve `disa_aktar` çalıştırır (varsayılan `sayfa_gruplamasi=None`); yerel oturumu diskten siler.
+- **`POST /api/oturumlar/oku` & `DELETE /api/oturumlar/{id}`:** PDF + sözleşme yükleyip `sozlesme_form_oku` (isteğe bağlı `el_yazisi_motoru=kapali|hibrit|ollama|kirpma|tesseract`, `el_yazisi_model`, `el_yazisi_acik_model`, `el_yazisi_son_duzeltme`) ve `disa_aktar` çalıştırır (varsayılan `sayfa_gruplamasi=None`); yerel oturumu diskten siler.
+- **İnceleme ekranı ve el yazısı önerisi:** `kisa_yazi` / `acik_uclu` alanlarında `ham_deger` korunur; varsa 2. katman önerisi (`norm_deger`) tek tıkla **"Öneriyi Onayla"** düğmesiyle onaylanabilir.
 - **`POST /api/oturumlar/{id}/tek-kisi-olarak-oku`:** Yalnız sayfa onayı eksik olduğu için okunmamış oturumu, kullanıcının onayıyla yeniden okur; yeni oturum eskisinin yerini alır.
 - **`GET /api/oturumlar/{id}/kuyruk` & `POST /api/oturumlar/{id}/karar`:** İnceleme kuyruğu ve `IncelemeDeposu.karar_kaydet`.
 - **`GET /api/oturumlar/{id}/sonuclar` & `GET /api/oturumlar/{id}/indir/{dosya}`:** `Katman B` tablosu ve `katman_a.csv`, `katman_b.csv`, `katman_a.jsonl`, `inceleme_kuyrugu.csv` indirme.

@@ -96,7 +96,7 @@ export function OkumaOnizleme({ oturumId, onIncelemeyeGit, onYenidenOkundu }: Pr
   return (
     <div className="space-y-4">
       {!veri.form_okundu && (
-        <FormOkunmadi oturumId={oturumId} gerekce={veri.inceleme_gerekcesi} onYenidenOkundu={onYenidenOkundu} />
+        <FormOkunmadi key={oturumId} oturumId={oturumId} gerekce={veri.inceleme_gerekcesi} onYenidenOkundu={onYenidenOkundu} />
       )}
       {veri.form_okundu && veri.eksik_sayfalar.length > 0 && (
         <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">

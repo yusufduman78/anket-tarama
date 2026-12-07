@@ -1,6 +1,7 @@
 import { Check, CheckCircle2, HelpCircle, ImageOff, RefreshCw, Slash } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { type IncelemeOzeti, kararGonder, kuyrukGetir, type KuyrukKarti, type OturumMeta } from "../api";
+import { gerekceMetni } from "../gerekceler";
 import { FormOkunmadi } from "./FormOkunmadi";
 
 interface Props {
@@ -68,7 +69,7 @@ export function IncelemeEkrani({
       setCokluSecim([]);
       return;
     }
-    const baslangic = kart.ham_deger ?? "";
+    const baslangic = kart.norm_deger ?? kart.ham_deger ?? "";
     setMetinDeger(baslangic);
     if (COKLU_TURLER.has(kart.soru_turu) && baslangic) {
       setCokluSecim(baslangic.split(";").map((s) => s.trim()).filter(Boolean));
@@ -314,11 +315,16 @@ export function IncelemeEkrani({
 
             <div className="mb-3 flex flex-wrap gap-3 text-xs text-slate-600">
               <span>
-                <strong>Gerekçe:</strong> {kart.inceleme_gerekcesi ?? "-"}
+                <strong>Gerekçe:</strong> {gerekceMetni(kart.inceleme_gerekcesi) ?? "-"}
               </span>
               <span>
                 <strong>Ham değer:</strong> {kart.ham_deger ?? "(boş)"}
               </span>
+              {kart.norm_deger && (
+                <span>
+                  <strong>Öneri:</strong> {kart.norm_deger}
+                </span>
+              )}
               <span>
                 <strong>Durum:</strong> {kart.durum}
               </span>
@@ -449,6 +455,17 @@ export function IncelemeEkrani({
                   />
                 )}
                 <div className="flex flex-wrap gap-2">
+                  {kart.norm_deger && kart.norm_deger !== kart.ham_deger && (
+                    <button
+                      type="button"
+                      disabled={kaydediliyor}
+                      onClick={() => gonderKarar("duzelt", kart.norm_deger)}
+                      className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-teal-600 bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-900 hover:bg-teal-100"
+                    >
+                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                      Öneriyi Onayla ({kart.norm_deger})
+                    </button>
+                  )}
                   {kart.ham_deger && (
                     <button
                       type="button"
@@ -457,7 +474,7 @@ export function IncelemeEkrani({
                       className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-emerald-600 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
                     >
                       <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                      Onayla
+                      Ham Değeri Onayla
                     </button>
                   )}
                   <button

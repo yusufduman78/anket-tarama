@@ -15,7 +15,12 @@ import json
 import os
 import sys
 
-from prototip.elyazisi.motor import MetinMotoru, OllamaMotoru, SadeceKirpmaMotoru, TesseractMotoru
+from prototip.elyazisi.motor import (
+    VARSAYILAN_ACIK_MODEL,
+    VARSAYILAN_KISA_MODEL,
+    MetinMotoru,
+    motor_olustur,
+)
 from prototip.olcek import okuyucu as olcek_okuyucu
 from prototip.sozlesme import okuyucu as sozlesme_okuyucu
 
@@ -30,13 +35,14 @@ from .akisi import (
 
 
 def _motor_sec(args: argparse.Namespace) -> MetinMotoru:
-    if args.motor == "kirpma":
-        return SadeceKirpmaMotoru()
-    if args.motor == "tesseract":
-        return TesseractMotoru(dil=args.dil)
-    if args.motor == "ollama":
-        return OllamaMotoru(model=args.model, url=args.ollama_url)
-    raise ValueError(f"Desteklenmeyen motor: {args.motor}")
+    return motor_olustur(
+        args.motor or "kirpma",
+        model=args.model,
+        acik_model=args.acik_model,
+        url=args.ollama_url,
+        dil=args.dil,
+        son_duzeltme=args.son_duzeltme,
+    )
 
 
 def rapor_olustur(form_sonuclari: list[dict], motor_adi: str) -> str:
@@ -76,9 +82,11 @@ def main(argv=None) -> int:
     ap.add_argument("--geometri", default=None, help="geometri.json sözleşmesi yolu (--pdf ve boş --sablon ile)")
     ap.add_argument("--gruplama", default=None, help="tek PDF için sayfa gruplaması (ör. doğrulanmış)")
     ap.add_argument("--form-id", default="ANK-SENTETIK-0001", help="tek PDF için form kimliği")
-    ap.add_argument("--motor", choices=("kirpma", "tesseract", "ollama"), default="kirpma",
-                    help="el yazısı okuma motoru (varsayılan: kirpma)")
-    ap.add_argument("--model", default="qwen2.5vl:3b", help="Ollama model adı")
+    ap.add_argument("--motor", choices=("kirpma", "tesseract", "ollama", "hibrit"), default=None,
+                    help="el yazısı okuma motoru (--geometri dışında varsayılan: kirpma)")
+    ap.add_argument("--model", default=VARSAYILAN_KISA_MODEL, help="Ollama kısa alan / tekil model adı")
+    ap.add_argument("--acik-model", default=VARSAYILAN_ACIK_MODEL, help="Hibrit modda açık uçlu Ollama model adı")
+    ap.add_argument("--son-duzeltme", action="store_true", help="Kısa alanlarda 2. katman Türkçe öneri üret")
     ap.add_argument("--ollama-url", default="http://127.0.0.1:11434", help="yerel Ollama sunucu adresi")
     ap.add_argument("--dil", default="tur", help="Tesseract dil kodu")
     ap.add_argument("--cikti", default=None, help="Katman A/B ve inceleme kuyruğunun yazılacağı klasör")
@@ -95,14 +103,16 @@ def main(argv=None) -> int:
         if not args.pdf or not args.sablon:
             ap.error("--geometri ile birlikte --pdf ve boş şablon için --sablon belirtilmelidir")
         sozlesme = sozlesme_okuyucu.sozlesme_yukle(args.geometri, args.sablon)
+        motor = _motor_sec(args) if args.motor is not None else None
         form_sonuclari.append(sozlesme_form_oku(
             args.pdf,
             sozlesme,
             form_id=args.form_id,
             sayfa_gruplamasi=args.gruplama,
             kirpim_klasoru=args.kirpim_klasoru,
+            motor=motor,
         ))
-        rapor_motor_adi = "sozlesme"
+        rapor_motor_adi = f"sozlesme+{motor.ad}" if motor is not None else "sozlesme"
     elif args.klasor:
         motor = _motor_sec(args)
         rapor_motor_adi = motor.ad
