@@ -40,7 +40,7 @@ Tablodaki ölçüm değerleri `tarama-2026-11-30/` (54 kutu, veri sızıntısı 
 2. **Kısa bilgi alanları (`kisa_yazi`):** `ollama:qwen3.5:4b` ile alan başlığı bağlamı (`ALAN_BAGLAMI`) ve isteğe bağlı muhafazakâr 2. katman Türkçe düzeltme (`--son-duzeltme` / web onay kutusu) kullanılsın; ham VLM çıktısı (`ham_deger`) her zaman korunup öneri yalnızca `norm_deger` alanında gösterilsin (`#17`, `#87`).
 3. **Açık uçlu alanlar (`acik_uclu`):** Türkçe belge OCR ince ayarlı `hf.co/moganai/MoganOCR-TR-1.5-GGUF:Q8_0` (`<figure/>` temizliğiyle %12,3 CER, 0 boş halüsinasyon) kullanılsın. Toplu taramada 4 GB VRAM'de model değişimini teke indirmek için `toplu_kirpim_oku` ile önce kısa alanlar (1. geçiş), ardından açık uçlu alanlar (2. geçiş) okunsun (`#81`, `#87`).
 4. **Otomatik kabul ve insan incelemesi (#17, #18):** Yalnız belirgin boş kutular (`bos_mu=True` ve `supheli_iz=False`) otomatik boş kabul edilsin; tüm dolu el yazısı kutuları insan incelemesi kuyruğuna gitsin ve operatör tek tıkla **"Öneriyi Onayla"** ya da **"Ham Değeri Onayla"** seçebilsin (`PR #88`).
-5. **Form tasarımı iyileştirmesi (`0003` devamı):** Yeni hazırlanacak şablonlarda `Cinsiyet`, `Programı` ve `Uyruk` gibi kapalı/yarı-kapalı alanların el yazısı yerine işaretleme kutusuna (`tek_secim` / OMR) taşınması kısa alan el yazısı hatasını sıfırlayacaktır.
+5. **Form tasarımı iyileştirmesi (`0003` devamı):** Yeni hazırlanacak şablonlarda yalnız `Cinsiyet` alanı el yazısı yerine işaretleme kutusuna (`tek_secim` / OMR) taşınması için kuruma önerilir (#14). `Uyruk` ve `Programı` serbest yazı olarak kalmalıdır; bu alanlarda el yazısı okuma hatası (kör testte kısa alanlar `7/12`) model ve ön işleme iyileştirmeleriyle azaltılır, okunan değer her durumda operatör onayından geçer. Bu zayıflık, daha iyi model veya yöntem arayışının gerekçelerinden biridir.
 
 ## Kör test ve 4 GB Windows doğrulaması
 
@@ -56,7 +56,7 @@ Karar, seçim sırasında hiç kullanılmamış `tarama-2026-12-01` kümesinde (
 - **[Doğrulanmış]** Açık uçlu alanlarda C, kör kümede **%7,4 CER** verdi; kararın %12,3'ünün ve %20 yeniden açma eşiğinin altında. 4 GB kartta sonuç aynı çıktı (`29/391` grafem hata).
 - **[Doğrulanmış]** 4 GB kartta C, 27 alanın tamamını motor hatası veya kesilme olmadan işledi (iki geçişte toplam `49,38 sn`). Ollama iki modelin bir bölümünü sistem belleğinde tuttu.
 - **[Doğrulanmış]** 30 Kasım taramalarında C ile 4 GB kartta `8/9` boş alan doğru sınıflandı; `0/9` boş alanda uydurma metin ve `0/45` yanlış boş kabul gözlendi.
-- **[Doğrulanmış]** Kısa alanlar zayıf kaldı (`7/12`, ör. `Anket Tarama → Anket Toronun`). Bu, 5. maddedeki kapalı alanları işaretleme kutusuna taşıma önerisini destekliyor.
+- **[Doğrulanmış]** Kısa alanlar zayıf kaldı (`7/12`, ör. `Anket Tarama → Anket Toronun`). `Cinsiyet` 5. madde uyarınca işaretleme kutusuna taşınabilir; serbest yazı kalan `Uyruk` ve `Programı` için okuma iyileştirmesi gerekiyor.
 - **[Doğrulanmış]** `tarama-2026-11-30` tekrar ölçümü kararla birebir aynı çıkmadı (C: `0.142`, karar `0.123`; B bir boş kutuda uydurma metin üretti). Fark büyük olasılıkla Ollama sürümü (`0.40.19` → `0.40.21`) ve CUDA/Metal farkından kaynaklanıyor [Varsayım]. Bu yüzden kurulumda Ollama sürümü sabitlenmelidir.
 
 ### Model kaynağı
