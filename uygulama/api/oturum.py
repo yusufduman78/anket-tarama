@@ -127,6 +127,7 @@ class OturumYoneticisi:
                 "sablon_surumu": geom.get("sablon_surumu", tanim["id"]),
                 "toplam_sayfa": geom.get("toplam_sayfa"),
                 "alan_sayisi": alan_sayisi,
+                "nusha_kodlu": bool(geom.get("nusha_kodu")),
             })
         return sonuc
 

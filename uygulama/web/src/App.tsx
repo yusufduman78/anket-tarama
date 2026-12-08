@@ -9,6 +9,7 @@ import {
   type SablonBilgisi,
   sablonlariGetir,
 } from "./api";
+import { BaskiEkrani } from "./components/BaskiEkrani";
 import { IncelemeEkrani } from "./components/IncelemeEkrani";
 import { OkumaOnizleme } from "./components/OkumaOnizleme";
 import { SablonStudyosu } from "./components/SablonStudyosu";
@@ -202,6 +203,10 @@ export default function App() {
 
             <TabsContent value="sablon-studyosu">
               <SablonStudyosu onSablonKaydedildi={handleSablonKaydedildi} />
+            </TabsContent>
+
+            <TabsContent value="form-bas">
+              <BaskiEkrani sablonlar={sablonlar} />
             </TabsContent>
 
             <TabsContent value="okuma-onizleme">

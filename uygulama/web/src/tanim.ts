@@ -16,6 +16,7 @@ const KOD_ONEKLERI: Record<string, string> = {
 
 const BOS_FORM: Omit<FormTanimi, "sablon_kodu"> = {
   sablon_surumu: "yeni-form",
+  nusha_kodu: true,
   baslik: "",
   yonerge: "Her soru için size en uygun kutuyu X ile işaretleyiniz.",
   ust_alanlar: [],
@@ -35,6 +36,8 @@ export function taslakAc(kaynak: Partial<FormTanimi> | null, kod: number): FormT
     ...structuredClone(kaynak ?? {}),
     sablon_surumu: kaynak?.sablon_surumu ? `${kaynak.sablon_surumu}-yeni` : BOS_FORM.sablon_surumu,
     sablon_kodu: kod,
+    // Yeni formlar varsayılan olarak nüsha numaralı: karışık taramalar formlara ayrılabilsin (#105, #106).
+    nusha_kodu: kaynak?.nusha_kodu ?? true,
   };
 }
 
