@@ -47,6 +47,9 @@ ONCELIK_1_GEREKCELERI = {
     "kose_bulunamadi",
     "kose_tutarsiz",
     "optik_kod_okunamadi",
+    "nusha_kodu_okunamadi",
+    "farkli_nusha_kodlari",
+    "tekrarlanan_nusha",
 }
 
 KATMAN_B_SUTUNLARI = (
@@ -604,9 +607,6 @@ class IncelemeDeposu:
                     f"{alan_kodu} son karardan sonra değişmiş; geri alma güvenli değil, alanı yeniden inceleyin"
                 )
 
-            for k in KARAR_DURUM_ALANLARI:
-                hedef[k] = son["onceki"].get(k)
-            self._disa_aktar_kilitli()
             self._gunluge_yaz({
                 "tur": "geri_al",
                 "form_id": form_id,
@@ -615,6 +615,8 @@ class IncelemeDeposu:
                 "zaman_utc": _utc_metin(_utc_simdi()),
                 "geri_alinan_kapanis_utc": son.get("kapanis_utc"),
             })
+            hedef.update({k: son["onceki"].get(k) for k in KARAR_DURUM_ALANLARI})
+            self._disa_aktar_kilitli()
             return dict(hedef)
 
     def goruntu_yolu_dogrula(self, referans: str) -> Path | None:

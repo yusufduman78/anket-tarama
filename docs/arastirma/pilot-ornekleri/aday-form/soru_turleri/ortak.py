@@ -85,13 +85,14 @@ def yazi_tipi_bul() -> tuple[str, str]:
             "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
         ),
         # Linux TrueType yazı tipleri
-        (
-            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-        ),
+        # Liberation Sans, Arial ile aynı ölçülere sahip; Linux'ta üretilen PDF Windows/macOS ile aynı yerleşimi verir.
         (
             "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
             "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+        ),
+        (
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
         ),
     ]
     for reg, bold in adaylar:
