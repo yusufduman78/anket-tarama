@@ -81,7 +81,6 @@ export interface EklentiTanimi {
   id: string;
   baslik: string;
   issue: number;
-  sorumlu: string;
   durum: string;
   aciklama: string;
 }

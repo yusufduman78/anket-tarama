@@ -35,7 +35,6 @@ EKLENTI_SOZLESMESI = [
         "id": "sablon-studyosu",
         "baslik": "Şablon Stüdyosu",
         "issue": 76,
-        "sorumlu": "BaranMata",
         "durum": "hazir",
         "aciklama": "aday-v1 ve 7 soru türü ile canlı PDF + geometri.json oluşturma alanı.",
     },
@@ -43,7 +42,6 @@ EKLENTI_SOZLESMESI = [
         "id": "okuma-onizleme",
         "baslik": "Okuma Önizleme",
         "issue": 76,
-        "sorumlu": "BaranMata",
         "durum": "hazir",
         "aciklama": "Hizalanmış form görüntüsü üzerinde renkli kutu ve ölçüm inceleme katmanı.",
     },
@@ -54,7 +52,7 @@ class KararIstegi(BaseModel):
     form_id: str
     alan_kodu: str
     islem: str
-    operator: str = "yerel_kullanici"
+    operator: str = "yerel_operator"
     son_deger: str | None = None
 
 
