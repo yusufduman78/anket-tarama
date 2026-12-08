@@ -11,6 +11,7 @@ Okunur etiket (`N-000037`) şeridin soluna basılır ve katılımcı kimliği ta
 from __future__ import annotations
 
 import copy
+import math
 from pathlib import Path
 from typing import Sequence
 
@@ -82,6 +83,90 @@ def nusha_crc5(
         if ust ^ bit:
             kaydirici ^= polinom
     return (kaydirici ^ son_xor) & maske
+
+
+def _sonlu_sayi(deger: object, ad: str) -> float:
+    if isinstance(deger, bool) or not isinstance(deger, (int, float)) or not math.isfinite(float(deger)):
+        raise ValueError(f"nusha_kodu.{ad} sonlu bir sayı olmalı: {deger!r}")
+    return float(deger)
+
+
+def _tam_sayi(deger: object, ad: str, en_az: int = 1, en_cok: int | None = None) -> int:
+    if isinstance(deger, bool) or not isinstance(deger, int):
+        raise ValueError(f"nusha_kodu.{ad} tam sayı olmalı: {deger!r}")
+    if deger < en_az or (en_cok is not None and deger > en_cok):
+        raise ValueError(f"nusha_kodu.{ad} geçersiz aralıkta ({deger})")
+    return deger
+
+
+def _bit_listesi(deger: object, ad: str) -> list[int]:
+    if not isinstance(deger, list) or not deger:
+        raise ValueError(f"nusha_kodu.{ad} boş olmayan 0/1 listesi olmalı: {deger!r}")
+    if any(isinstance(b, bool) or b not in (0, 1) for b in deger):
+        raise ValueError(f"nusha_kodu.{ad} yalnızca 0 veya 1 içermeli: {deger!r}")
+    return list(deger)
+
+
+def nusha_kodu_sozlesmesini_dogrula(geometri: dict) -> dict | None:
+    """`geometri.json` içindeki `nusha_kodu` tanımını doğrular.
+
+    `aday-v1` gibi nüsha kodsuz şablonlarda (`nusha_kodu` anahtarı yoksa ve sürüm
+    `aday-v2` değilse) `None` döner. `aday-v2` sözleşmelerinde veya `nusha_kodu`
+    anahtarı verilmişse eksik/boş/geçersiz tanım `ValueError` ile reddedilir.
+    """
+    if not isinstance(geometri, dict):
+        raise ValueError("Sözleşme geometrisi bir sözlük olmalı.")
+    surum = str(geometri.get("sablon_surumu") or "").strip().lower()
+    v2_zorunlu = surum == "aday-v2" or surum.startswith("aday-v2-") or surum.startswith("aday-v2.")
+    anahtar_var = "nusha_kodu" in geometri
+    if not v2_zorunlu and not anahtar_var:
+        return None
+
+    nc = geometri.get("nusha_kodu")
+    if not isinstance(nc, dict) or not nc:
+        raise ValueError("Sözleşmede geçerli ve boş olmayan 'nusha_kodu' tanımı zorunludur.")
+
+    x0_mm = _sonlu_sayi(nc.get("x0_mm"), "x0_mm")
+    y0_mm = _sonlu_sayi(nc.get("y0_mm"), "y0_mm")
+    boyut_mm = _sonlu_sayi(nc.get("boyut_mm"), "boyut_mm")
+    adim_mm = _sonlu_sayi(nc.get("adim_mm"), "adim_mm")
+    if boyut_mm <= 0:
+        raise ValueError(f"nusha_kodu.boyut_mm pozitif olmalı: {boyut_mm}")
+    if adim_mm < boyut_mm:
+        raise ValueError(f"nusha_kodu.adim_mm ({adim_mm}) boyut_mm ({boyut_mm}) değerinden küçük olamaz.")
+
+    bas = _bit_listesi(nc.get("baslangic_bitler"), "baslangic_bitler")
+    son = _bit_listesi(nc.get("bitis_bitler"), "bitis_bitler")
+    if set(bas + son) != {0, 1}:
+        raise ValueError("nusha_kodu çerçeve bitleri hem 0 hem 1 içermeli.")
+
+    nb = _tam_sayi(nc.get("nusha_bit_sayisi"), "nusha_bit_sayisi", en_az=1, en_cok=32)
+    db = _tam_sayi(nc.get("denetim_bit_sayisi"), "denetim_bit_sayisi", en_az=1)
+    bit_sayisi = _tam_sayi(nc.get("bit_sayisi"), "bit_sayisi", en_az=1)
+    beklenen_bit = len(bas) + nb + db + len(son)
+    if bit_sayisi != beklenen_bit:
+        raise ValueError(f"nusha_kodu.bit_sayisi ({bit_sayisi}) beklenen toplamla ({beklenen_bit}) uyuşmuyor.")
+
+    _tam_sayi(nc.get("max_nusha_no"), "max_nusha_no", en_az=1, en_cok=(1 << nb) - 1)
+
+    denetim = str(nc.get("hata_denetimi") or "").strip().lower()
+    if denetim == "crc5":
+        _tam_sayi(nc.get("crc_polinom", NUSHA_CRC_POLINOM), "crc_polinom", en_az=1)
+    elif denetim == "parite":
+        if db != 1:
+            raise ValueError(f"parite denetimi için denetim_bit_sayisi=1 olmalı: {db}")
+    else:
+        raise ValueError(f"Desteklenmeyen nusha_kodu.hata_denetimi: {denetim!r}")
+
+    sb = geometri.get("sayfa_boyutu_mm") or {}
+    sw = _sonlu_sayi(sb.get("w", 210.0), "sayfa_boyutu_mm.w")
+    sh = _sonlu_sayi(sb.get("h", 297.0), "sayfa_boyutu_mm.h")
+    x_son = x0_mm + (bit_sayisi - 1) * adim_mm + boyut_mm
+    y_son = y0_mm + boyut_mm
+    if x0_mm < 0 or y0_mm < 0 or x_son > sw or y_son > sh:
+        raise ValueError(f"nusha_kodu konumu sayfa sınırları ({sw}x{sh} mm) dışına taşıyor.")
+
+    return nc
 
 
 def nusha_kodu_sozlesmesi() -> dict:

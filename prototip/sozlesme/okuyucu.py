@@ -28,7 +28,7 @@ import cv2
 import numpy as np
 import pymupdf
 
-from .nusha_kodu import nusha_bitlerini_coz, nusha_kodu_etiketi
+from .nusha_kodu import nusha_bitlerini_coz, nusha_kodu_etiketi, nusha_kodu_sozlesmesini_dogrula
 
 DPI = 300                    # şablonun ve ölçümün çözünürlüğü
 A4_MM = (210.0, 297.0)
@@ -89,6 +89,9 @@ class Sozlesme:
     kaynak: str = ""
     _sablon_dengeli: dict[int, np.ndarray] = field(default_factory=dict, repr=False)
     _sablon_maske: dict[int, np.ndarray] = field(default_factory=dict, repr=False)
+
+    def __post_init__(self) -> None:
+        nusha_kodu_sozlesmesini_dogrula(self.geometri)
 
     @property
     def boyut(self) -> tuple[int, int]:
@@ -259,7 +262,7 @@ def optik_kod_coz(duz: np.ndarray, s: Sozlesme) -> tuple[int | None, list[int], 
 
 def nusha_kodu_coz(duz: np.ndarray, s: Sozlesme) -> tuple[int | None, list[int], str | None]:
     """Düzleştirilmiş sayfadaki alt nüsha kodunu çöz: (nüsha no, bitler, hata gerekçesi)."""
-    nc = s.geometri.get("nusha_kodu")
+    nc = nusha_kodu_sozlesmesini_dogrula(s.geometri)
     if not nc:
         return None, [], None
     boyut_mm = float(nc["boyut_mm"])
@@ -313,7 +316,7 @@ def sayfa_hizala(gri: np.ndarray, s: Sozlesme) -> Hizalama:
     hedef = np.float32([s.mm_px(m["x_mm"], m["y_mm"]) for m in s.geometri["kose_isaretleri"]["merkezler_mm"]])
     w, h = s.boyut
     notlar = []
-    nc = s.geometri.get("nusha_kodu")
+    nc = nusha_kodu_sozlesmesini_dogrula(s.geometri)
     for ters, h_noktalar in ((False, hedef), (True, np.roll(hedef, 2, axis=0))):
         H = cv2.getPerspectiveTransform(np.float32(kose), h_noktalar)
         ham = cv2.warpPerspective(gri, H, (w, h), flags=cv2.INTER_LINEAR, borderValue=255)
@@ -810,7 +813,7 @@ def oku(
         sonuc.update(birlesik_form_sayisi=0, inceleme_karari=INCELEME, inceleme_gerekcesi=basarisiz[0].gerekce)
         return sonuc
     nusha_eslesti = False
-    if g.get("nusha_kodu"):
+    if nusha_kodu_sozlesmesini_dogrula(g):
         nusha_nolari = [h.nusha_no for h in hizalamalar]
         if len(set(nusha_nolari)) > 1:
             sonuc["notlar"].append(f"farklı nüsha kodları bir arada: {nusha_nolari}")

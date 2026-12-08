@@ -1,8 +1,10 @@
 """aday-v2 nüsha numarası yerel okuma, CRC-5 hata denetimi ve sentetik testleri (#105)."""
 from __future__ import annotations
 
+import copy
 from itertools import combinations
 import json
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -201,6 +203,51 @@ class NushaKoduTesti(unittest.TestCase):
         self.assertTrue(yeni.issubset(akisi.ONCELIK_1_GEREKCELERI))
         for g in yeni:
             self.assertEqual(depo._oncelik_hesapla({"bolum": "ust_bilgi", "inceleme_gerekcesi": g}), 1)
+
+    def test_gecersiz_veya_eksik_nusha_kodu_sozlesmesi_reddedilir(self) -> None:
+        v1_geo = self.s_v1.geometri
+        v2_geo = self.s_v2.geometri
+        bos_pdf = ADAY / "aday-form-bos.pdf"
+
+        gecersizler: list[tuple[str, dict]] = [
+            ("v2_bos_dict", {**copy.deepcopy(v2_geo), "nusha_kodu": {}}),
+            ("v2_none", {**copy.deepcopy(v2_geo), "nusha_kodu": None}),
+            ("v2_liste", {**copy.deepcopy(v2_geo), "nusha_kodu": []}),
+            ("v2_eksik_anahtar", {k: v for k, v in copy.deepcopy(v2_geo).items() if k != "nusha_kodu"}),
+            ("v2_hatali_bit_sayisi", {**copy.deepcopy(v2_geo), "nusha_kodu": {**copy.deepcopy(self.nc), "bit_sayisi": 16}}),
+            ("v2_bilinmeyen_denetim", {**copy.deepcopy(v2_geo), "nusha_kodu": {**copy.deepcopy(self.nc), "hata_denetimi": "yok"}}),
+            ("v2_sayfa_disi", {**copy.deepcopy(v2_geo), "nusha_kodu": {**copy.deepcopy(self.nc), "x0_mm": 190.0}}),
+            ("v2_max_sifir", {**copy.deepcopy(v2_geo), "nusha_kodu": {**copy.deepcopy(self.nc), "max_nusha_no": 0}}),
+            ("v1_bos_nusha_kodu", {**copy.deepcopy(v1_geo), "nusha_kodu": {}}),
+            ("v1_none_nusha_kodu", {**copy.deepcopy(v1_geo), "nusha_kodu": None}),
+        ]
+
+        with tempfile.TemporaryDirectory() as td:
+            td_p = Path(td)
+            for idx, (etiket, geo) in enumerate(gecersizler):
+                with self.subTest(senaryo=etiket):
+                    yol = td_p / f"gecersiz_{idx}.json"
+                    yol.write_text(json.dumps(geo, ensure_ascii=False), encoding="utf-8")
+                    with self.assertRaises(ValueError):
+                        o.sozlesme_yukle(yol, bos_pdf)
+                    with self.assertRaises(ValueError):
+                        o.Sozlesme(geo, self.s_v1.sablonlar)
+
+            v1_yol = td_p / "v1.json"
+            v1_yol.write_text(json.dumps(v1_geo, ensure_ascii=False), encoding="utf-8")
+            s_v1_yuklu = o.sozlesme_yukle(v1_yol, bos_pdf)
+            self.assertEqual(o.oku(self.v1_sentetik, s_v1_yuklu, "doğrulanmış")["birlesik_form_sayisi"], 1)
+
+        # Necmettin'in 37/38 regresyon senaryosu: doğrulama devre dışı bırakılamamalı
+        v2_38 = nk.nusha_kodlu_goruntuler(ADAY / "aday-form-sentetik.pdf", 38, self.nc)
+        c_gecerli = o.oku([self.v2_37[0], v2_38[1]], self.s_v2, "doğrulanmış")
+        self.assertEqual((c_gecerli["birlesik_form_sayisi"], c_gecerli["inceleme_gerekcesi"]), (0, "farkli_nusha_kodlari"))
+        self.assertEqual(c_gecerli["alanlar"], [])
+
+        bozulmus_s = o.Sozlesme(copy.deepcopy(v2_geo), self.s_v1.sablonlar)
+        bozulmus_s.geometri["nusha_kodu"] = {}
+        with self.assertRaises(ValueError):
+            o.oku([self.v2_37[0], v2_38[1]], bozulmus_s, "doğrulanmış")
 
 
 if __name__ == "__main__":
