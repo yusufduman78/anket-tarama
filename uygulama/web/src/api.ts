@@ -39,12 +39,15 @@ export interface OturumMeta {
   /** #106: bir oturumda birden çok form; eski oturumlarda yoktur. */
   form_sayisi?: number;
   formlar?: OturumFormu[];
+  /** #118: çok formlu oturumda okuması hatayla biten form sayısı. */
+  hatali_form_sayisi?: number;
 }
 
 export interface OturumFormu {
   form_id: string;
   girdi_dosyasi: string;
   okuma_durumu?: string;
+  okuma_hatasi?: string | null;
   birlesik_form_sayisi: number;
   inceleme_gerekcesi: string | null;
 }
@@ -121,6 +124,9 @@ export interface SonuclarYaniti {
 export interface FormOzeti {
   form_id: string;
   girdi_dosyasi: string | null;
+  /** #118: "hata" ise form okunamadı; kuyrukta ve dışa aktarımda yoktur. */
+  okuma_durumu?: string;
+  okuma_hatasi?: string | null;
   birlesik_form_sayisi: number;
   inceleme_gerekcesi: string | null;
   toplam: number;

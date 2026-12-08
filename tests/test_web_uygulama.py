@@ -431,6 +431,94 @@ class WebUygulamaTestleri(unittest.TestCase):
             tek_kisi = client.post(f"/api/oturumlar/{oturum_id}/tek-kisi-olarak-oku")
             self.assertEqual(tek_kisi.status_code, 400)
 
+    def test_buyuk_kucuk_harf_farkli_ayni_adli_dosyalar_ayri_kalir(self):
+        """#118: Windows/macOS'ta anket.pdf ile ANKET.pdf aynı dosyadır; biri ötekini ezmemeli."""
+        from uygulama.api.oturum import _benzersiz
+
+        kullanilan: set[str] = set()
+        self.assertEqual(
+            [_benzersiz(a, kullanilan) for a in ("anket.pdf", "ANKET.pdf", "Anket.PDF", "anket-2.pdf")],
+            ["anket.pdf", "ANKET-2.pdf", "Anket-3.PDF", "anket-2-2.pdf"],
+        )
+        bayt_a = ADAY_ZOR_PDF.read_bytes()
+        bayt_b = (ADAY_ZOR_PDF.parent / "aday-form-sentetik.pdf").read_bytes()
+        with tempfile.TemporaryDirectory() as tmp:
+            client = TestClient(uygulama_olustur(oturum_koku=Path(tmp) / "oturumlar", web_dist=Path(tmp) / "bos_dist"),
+                                base_url="http://127.0.0.1")
+            oku = client.post(
+                "/api/oturumlar/oku",
+                data={"sayfa_gruplamasi": "doğrulanmış", "yerlesik_sablon": "aday-v1"},
+                files=[
+                    ("pdf", ("anket.pdf", bayt_a, "application/pdf")),
+                    ("pdf", ("ANKET.pdf", bayt_b, "application/pdf")),
+                ],
+            )
+            self.assertEqual(oku.status_code, 200, oku.text)
+            formlar = oku.json()["oturum"]["formlar"]
+            self.assertEqual([f["form_id"] for f in formlar], ["anket", "ANKET-2"])
+            girdi = Path(tmp) / "oturumlar" / oku.json()["oturum"]["oturum_id"] / "girdi"
+            self.assertEqual((girdi / formlar[0]["girdi_dosyasi"]).read_bytes(), bayt_a)
+            self.assertEqual((girdi / formlar[1]["girdi_dosyasi"]).read_bytes(), bayt_b)
+            self.assertEqual(len(list(girdi.iterdir())), 2)
+
+    def test_cok_formda_bir_formun_hatasi_digerlerini_dusurmez(self):
+        """#118: hatalı form işaretlenir; diğer formlar okunur, kuyruğa ve dışa aktarıma girer."""
+        from uygulama.api import oturum as oturum_modulu
+
+        gercek = oturum_modulu.sozlesme_form_oku
+
+        def bazen_hata(*args, **kwargs):
+            if kwargs.get("form_id") == "kisi-b":
+                raise RuntimeError("deneme zaman aşımı")
+            return gercek(*args, **kwargs)
+
+        bayt = ADAY_ZOR_PDF.read_bytes()
+        with tempfile.TemporaryDirectory() as tmp:
+            app = uygulama_olustur(oturum_koku=Path(tmp) / "oturumlar", web_dist=Path(tmp) / "bos_dist")
+            client = TestClient(app, base_url="http://127.0.0.1")
+            dosyalar = [("pdf", (f"kisi-{h}.pdf", bayt, "application/pdf")) for h in "abc"]
+            with mock.patch("uygulama.api.oturum.sozlesme_form_oku", side_effect=bazen_hata):
+                oku = client.post(
+                    "/api/oturumlar/oku",
+                    data={"sayfa_gruplamasi": "doğrulanmış", "yerlesik_sablon": "aday-v1", "arka_planda": "true"},
+                    files=dosyalar,
+                )
+                self.assertEqual(oku.status_code, 200, oku.text)
+                oturum_id = oku.json()["oturum"]["oturum_id"]
+                app.state.yonetici.okumayi_bekle(oturum_id, 120)
+            oturum = client.get(f"/api/oturumlar/{oturum_id}/durum").json()["oturum"]
+            self.assertEqual(oturum["okuma_durumu"], "tamam")
+            self.assertEqual(oturum["hatali_form_sayisi"], 1)
+            durumlar = {f["form_id"]: f["okuma_durumu"] for f in oturum["formlar"]}
+            self.assertEqual(durumlar, {"kisi-a": "tamam", "kisi-b": "hata", "kisi-c": "tamam"})
+            self.assertIn("deneme zaman aşımı", oturum["formlar"][1]["okuma_hatasi"])
+
+            kuyruk = client.get(f"/api/oturumlar/{oturum_id}/kuyruk").json()["kuyruk"]
+            self.assertEqual({k["form_id"] for k in kuyruk}, {"kisi-a", "kisi-c"})
+            sonuc = client.get(f"/api/oturumlar/{oturum_id}/sonuclar").json()
+            self.assertEqual(len(sonuc["katman_b_satirlari"]), 2)
+            ozet_b = next(f for f in sonuc["form_ozetleri"] if f["form_id"] == "kisi-b")
+            self.assertEqual((ozet_b["okuma_durumu"], ozet_b["toplam"]), ("hata", 0))
+
+            onizleme = client.get(f"/api/oturumlar/{oturum_id}/onizleme").json()
+            self.assertEqual(onizleme["formlar"], ["kisi-a", "kisi-c"])
+            hatali = client.get(f"/api/oturumlar/{oturum_id}/onizleme", params={"form_id": "kisi-b"})
+            self.assertEqual(hatali.status_code, 400)
+            self.assertEqual(client.get(f"/api/oturumlar/{oturum_id}/onizleme/sayfa-1.png?form=1").status_code, 400)
+
+            # Hiçbir form okunamazsa oturum hata durumunda kalır.
+            with mock.patch("uygulama.api.oturum.sozlesme_form_oku", side_effect=RuntimeError("hep hata")):
+                oku = client.post(
+                    "/api/oturumlar/oku",
+                    data={"yerlesik_sablon": "aday-v1", "arka_planda": "true"},
+                    files=dosyalar[:2],
+                )
+                hepsi_id = oku.json()["oturum"]["oturum_id"]
+                app.state.yonetici.okumayi_bekle(hepsi_id, 60)
+            hepsi = client.get(f"/api/oturumlar/{hepsi_id}/durum").json()["oturum"]
+            self.assertEqual(hepsi["okuma_durumu"], "hata")
+            self.assertIn("Hiçbir form okunamadı", hepsi["okuma_hatasi"])
+
     def test_cok_pdf_bozuk_dosya_tum_yuklemeyi_reddeder(self):
         with tempfile.TemporaryDirectory() as tmp:
             oturum_koku = Path(tmp) / "oturumlar"
