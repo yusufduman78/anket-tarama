@@ -11,6 +11,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 
@@ -105,6 +106,29 @@ class IncelemeTestleri(unittest.TestCase):
                 b_satirlar = {r["form_id"]: r for r in csv.DictReader(f)}
             self.assertEqual(b_satirlar["F-001"]["UST_BOLUM"], "Bilişim")
             self.assertEqual(b_satirlar["F-001"]["OLCEK_02"], "2")
+
+    def test_gunluk_yazma_hatasi_karari_yayinlamaz(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cikti_dir, kirpim_dir = self._ornek_uretim(Path(tmp))
+            depo = IncelemeDeposu(cikti_dir, goruntu_kokleri=[kirpim_dir])
+            onceki_kuyruk = depo.kuyruk()
+            onceki_ozet = depo.ozet()
+            dosyalar = {yol.name: yol.read_bytes() for yol in cikti_dir.iterdir() if yol.is_file()}
+
+            with patch.object(depo, "_gunluge_yaz", side_effect=OSError("günlük yazılamadı")):
+                with self.assertRaises(OSError):
+                    depo.karar_kaydet("F-001", "OLCEK_02", "duzelt", operator="op_01", son_deger="2")
+
+            self.assertEqual(depo.kuyruk(), onceki_kuyruk)
+            self.assertEqual(depo.ozet(), onceki_ozet)
+            self.assertEqual({yol.name: yol.read_bytes() for yol in cikti_dir.iterdir() if yol.is_file()}, dosyalar)
+            self.assertEqual(depo.gunluk(), [])
+
+            karar = depo.karar_kaydet("F-001", "OLCEK_02", "duzelt", operator="op_01", son_deger="2")
+            self.assertEqual(karar["son_deger"], "2")
+            self.assertEqual(len(depo.gunluk()), 1)
+            depo.karar_geri_al("F-001", "OLCEK_02", operator="op_01")
+            self.assertEqual(depo.kuyruk(), onceki_kuyruk)
 
     def test_karar_suresi_gunluge_yazilir_ve_geri_alinir(self):
         from datetime import datetime, timedelta, timezone
