@@ -5,7 +5,6 @@ Kullanım:
 
 `--kaydet` ile her alanın model çıktısı (ham ve öneri metni) ve ölçüm ortamı (Ollama sürümü,
 model SHA-256 özetleri, commit) `docs/arastirma/olcum-ciktilari/` altına JSON olarak yazılır.
-Yalnız depodaki pilot ve sentetik örnekler için kullanılır; kurumun gerçek formları depoya girmez (#19).
 """
 from __future__ import annotations
 

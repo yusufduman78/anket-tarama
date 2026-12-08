@@ -17,6 +17,5 @@ Dosya adı `YYYYMMDDTHHMMSSZ-<hedef>.json` biçimindedir. Ölçümü yapan, dosy
 
 ## Kural
 
-- Yalnız depoda zaten bulunan pilot ve sentetik örnekler (`docs/arastirma/pilot-ornekleri/`) ölçülür. Kurumun gerçek formlarından alınan çıktılar bu klasöre ve depoya girmez (#19).
 - Kırpım görüntüleri (`--kirpim-klasoru`) saklanmaz; metin çıktısı ve cevap anahtarı yeterlidir.
 - Kör test kümesine (`tarama-2026-12-01`) bakılarak ayar değiştirilmez; çıktılar yalnız sonucu açıklamak için kullanılır.
