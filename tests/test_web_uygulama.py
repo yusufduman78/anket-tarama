@@ -158,6 +158,33 @@ class WebUygulamaTestleri(unittest.TestCase):
             self.assertEqual(karar.status_code, 200, karar.text)
             self.assertEqual(karar.json()["satir"]["son_deger"], "3")
 
+            # Geri alma: alan incelemeye döner, ikinci geri alma 409 verir (#103).
+            geri = client.post(
+                f"/api/oturumlar/{oturum_id}/karar/geri-al",
+                json={"form_id": "WEB-ZOR-1", "alan_kodu": "OLCEK_02", "operator": "op_web"},
+            )
+            self.assertEqual(geri.status_code, 200, geri.text)
+            self.assertEqual(geri.json()["satir"]["inceleme_karari"], "insan incelemesi gerekli")
+            self.assertEqual(geri.json()["ozet"]["bekleyen"], oku_veri["ozet"]["bekleyen"])
+            tekrar = client.post(
+                f"/api/oturumlar/{oturum_id}/karar/geri-al",
+                json={"form_id": "WEB-ZOR-1", "alan_kodu": "OLCEK_02", "operator": "op_web"},
+            )
+            self.assertEqual(tekrar.status_code, 409)
+
+            karar = client.post(
+                f"/api/oturumlar/{oturum_id}/karar",
+                json={
+                    "form_id": "WEB-ZOR-1",
+                    "alan_kodu": "OLCEK_02",
+                    "islem": "duzelt",
+                    "operator": "op_web",
+                    "son_deger": "3",
+                    "acilis_utc": "2026-12-08T09:00:00Z",
+                },
+            )
+            self.assertEqual(karar.status_code, 200, karar.text)
+
             sonuclar = client.get(f"/api/oturumlar/{oturum_id}/sonuclar")
             self.assertEqual(sonuclar.status_code, 200)
             s_veri = sonuclar.json()

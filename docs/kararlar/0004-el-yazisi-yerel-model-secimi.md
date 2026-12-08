@@ -1,10 +1,10 @@
 # 0004 — El yazısı okuma için yerel model seçimi ve hibrit akış
 
-- **Durum** — Öneri
-- **Tarih** — 2026-12-07
-- **Dayanak** — #91 (ekip karar konusu), #3 (Türkçe el yazısı araştırması), #4 (başarı ölçütleri), #17 (çıktı biçimi), #18 (insan incelemesi), #19 (yerel veri işleme ve 4 GB VRAM kısıtı), #34 (uçtan uca prototip), #74 (ilk model kıyası), #81 (doğruluk artırma ve hibrit deneyler), #87 (sözleşme ve web entegrasyonu), [el yazısı model ölçüm raporu](../arastirma/el-yazisi-model-olcumu.md), [0003 sözleşme kararı](0003-soru-turu-kutuphanesi.md)
+- **Durum** — Kabul edildi (kurum donanımı doğrulaması kurulum öncesi koşul olarak açık)
+- **Tarih** — 2026-12-07 (öneri ve kabul)
+- **Dayanak** — #91 (ekip karar konusu), #3 (Türkçe el yazısı araştırması), #4 (başarı ölçütleri), #17 (çıktı biçimi), #18 (insan incelemesi), #19 (yerel veri işleme ve 4 GB VRAM kısıtı), #34 (uçtan uca prototip), #74 (ilk model kıyası), #81 (doğruluk artırma ve hibrit deneyler), #87 (sözleşme ve web entegrasyonu), #102 (kör test), [el yazısı model ölçüm raporu](../arastirma/el-yazisi-model-olcumu.md), [0003 sözleşme kararı](0003-soru-turu-kutuphanesi.md)
 
-İşaretler: **[Doğrulanmış]** depo test ve ölçüm çıktılarında gözlenen bulgu; **[Varsayım]** henüz kurum bilgisayarında doğrulanmamış donanım/hacim kabulü; **[Öneri]** ekip kararı için önerilen seçim.
+İşaretler: **[Doğrulanmış]** depo test ve ölçüm çıktılarında gözlenen bulgu; **[Varsayım]** henüz kurum bilgisayarında doğrulanmamış donanım/hacim kabulü; **[Karar]** ekip onayıyla kabul edilen seçim.
 
 ## Bağlam ve ölçütler
 
@@ -34,22 +34,58 @@ Tablodaki ölçüm değerleri `tarama-2026-11-30/` (54 kutu, veri sızıntısı 
 
 ## Karar ve gerekçe
 
-**[Öneri] Birincil kurulum olarak Seçenek C (iki geçişli hibrit yerel akış), tek-model sade kurulum olarak Seçenek B (`ollama:qwen3.5:4b`), GPU'suz veya sıkışık donanım için geri dönüş olarak Seçenek A (`kirpma`) seçilsin.**
+**[Karar] Birincil kurulum olarak Seçenek C (iki geçişli hibrit yerel akış), tek-model sade kurulum olarak Seçenek B (`ollama:qwen3.5:4b`), GPU'suz veya sıkışık donanım için geri dönüş olarak Seçenek A (`kirpma`) seçildi.** Dolu el yazısı alanlarında operatör onayı sürer.
 
 1. **Ortak ön filtre, ön işleme ve güvenlik zinciri:** Tüm el yazısı okumalarında şablon farkı boş ön filtresi (`Bos_mu`), zayıf iz ara bandı (`supheli_zayif_iz`), `done_reason == "length"` (`yanit_kesildi`) tespiti ve `on_isle_el_yazisi` (sıkı mürekkep kırpımı + `gamma=1.65` + büyütme + beyaz kenar) aktif olsun (`#81`, `PR #84`).
 2. **Kısa bilgi alanları (`kisa_yazi`):** `ollama:qwen3.5:4b` ile alan başlığı bağlamı (`ALAN_BAGLAMI`) ve isteğe bağlı muhafazakâr 2. katman Türkçe düzeltme (`--son-duzeltme` / web onay kutusu) kullanılsın; ham VLM çıktısı (`ham_deger`) her zaman korunup öneri yalnızca `norm_deger` alanında gösterilsin (`#17`, `#87`).
 3. **Açık uçlu alanlar (`acik_uclu`):** Türkçe belge OCR ince ayarlı `hf.co/moganai/MoganOCR-TR-1.5-GGUF:Q8_0` (`<figure/>` temizliğiyle %12,3 CER, 0 boş halüsinasyon) kullanılsın. Toplu taramada 4 GB VRAM'de model değişimini teke indirmek için `toplu_kirpim_oku` ile önce kısa alanlar (1. geçiş), ardından açık uçlu alanlar (2. geçiş) okunsun (`#81`, `#87`).
 4. **Otomatik kabul ve insan incelemesi (#17, #18):** Yalnız belirgin boş kutular (`bos_mu=True` ve `supheli_iz=False`) otomatik boş kabul edilsin; tüm dolu el yazısı kutuları insan incelemesi kuyruğuna gitsin ve operatör tek tıkla **"Öneriyi Onayla"** ya da **"Ham Değeri Onayla"** seçebilsin (`PR #88`).
-5. **Form tasarımı iyileştirmesi (`0003` devamı):** Yeni hazırlanacak şablonlarda `Cinsiyet`, `Programı` ve `Uyruk` gibi kapalı/yarı-kapalı alanların el yazısı yerine işaretleme kutusuna (`tek_secim` / OMR) taşınması kısa alan el yazısı hatasını sıfırlayacaktır.
+5. **Form tasarımı iyileştirmesi (`0003` devamı):** Yeni hazırlanacak şablonlarda yalnız `Cinsiyet` alanı el yazısı yerine işaretleme kutusuna (`tek_secim` / OMR) taşınması için kuruma önerilir (#14). `Uyruk` ve `Programı` serbest yazı olarak kalmalıdır; bu alanlarda el yazısı okuma hatası (kör testte kısa alanlar `7/12`) model ve ön işleme iyileştirmeleriyle azaltılır, okunan değer her durumda operatör onayından geçer. Bu zayıflık, daha iyi model veya yöntem arayışının gerekçelerinden biridir.
 
-<!-- Ekip kararı verildiğinde ilgili issue yorumunu bağla. -->
+## Kör test ve 4 GB Windows doğrulaması
+
+Karar, seçim sırasında hiç kullanılmamış `tarama-2026-12-01` kümesinde (3 `aday-v1` formu; 12 kısa + 15 açık uçlu alan, 391 grafem, boş kutu yok) **ayar değiştirilmeden** ölçüldü. Cevap anahtarını formları dolduranlar yazdı (#102, [ölçüm raporu §7](../arastirma/el-yazisi-model-olcumu.md)).
+
+| Ortam | Seçenek | Açık CER / WER | Kısa tam (Ham / Öneri) | Boş halüsinasyon | GPU bellek tepesi |
+|---|---|---|---|---|---|
+| Windows 11, RTX 4050 Laptop 6 GB, Ollama `0.40.21` | B. `qwen3.5:4b` | `0.110` / `0.451` | `6/12` / `7/12` | ölçülmedi¹ | — |
+| Windows 11, RTX 4050 Laptop 6 GB, Ollama `0.40.21` | **C. hibrit** | **`0.074`** / `0.451` | `6/12` / `7/12` | ölçülmedi¹ | `3842 MiB` |
+| Windows 11 Pro, RTX 3050 Ti Laptop **4 GB**, Ollama `0.40.21` | B. `qwen3.5:4b` | `0.102` / `0.451` | `5/12` / `6/12` | ölçülmedi¹ | `2569 MiB` |
+| Windows 11 Pro, RTX 3050 Ti Laptop **4 GB**, Ollama `0.40.21` | **C. hibrit** (iki geçiş) | **`0.074`** / `0.451` | `6/12` / `7/12` | ölçülmedi¹ | `2571 MiB` |
+
+¹ Kör kümede boş kutu yok; boş kutu davranışı aşağıda 30 Kasım kümesi için ayrıca verilmiştir.
+
+- **[Doğrulanmış]** Açık uçlu alanlarda C, kör kümede **%7,4 CER** verdi; kararın %12,3'ünün ve %20 yeniden açma eşiğinin altında. 4 GB kartta sonuç aynı çıktı (`29/391` grafem hata).
+- **[Doğrulanmış]** 4 GB kartta C, 27 alanın tamamını motor hatası veya kesilme olmadan işledi (iki geçişte toplam `49,38 sn`). Ollama iki modelin bir bölümünü sistem belleğinde tuttu.
+- **[Doğrulanmış] Boş kutu davranışı (30 Kasım kümesi, 9 boş + 45 dolu alan):** 4 GB kartta C ile `8/9` boş alan doğru sınıflandı; `0/9` boş alanda uydurma metin ve `0/45` yanlış boş kabul gözlendi. Kör kümede boş kutu bulunmadığı için bu davranış orada ölçülemedi.
+- **[Doğrulanmış]** Kısa alanlar zayıf kaldı (`7/12`, ör. `Anket Tarama → Anket Toronun`). `Cinsiyet` 5. madde uyarınca işaretleme kutusuna taşınabilir; serbest yazı kalan `Uyruk` ve `Programı` için okuma iyileştirmesi gerekiyor.
+- **[Doğrulanmış]** `tarama-2026-11-30` tekrar ölçümü kararla birebir aynı çıkmadı (C: `0.142`, karar `0.123`; B bir boş kutuda uydurma metin üretti). Fark büyük olasılıkla Ollama sürümü (`0.40.19` → `0.40.21`) ve CUDA/Metal farkından kaynaklanıyor [Varsayım]. Bu yüzden kurulumda Ollama sürümü sabitlenmelidir.
+
+### Model kaynağı
+
+İki model de Apache-2.0 lisanslıdır. Kurulumda yalnız aşağıdaki özetlerle eşleşen ağırlıklar kullanılır (Ollama `/api/tags`, SHA-256; 6 GB ve 4 GB Windows makinelerinde aynı çıktı):
+
+| Model | SHA-256 | Boyut |
+|---|---|---|
+| `qwen3.5:4b` | `d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04` | 3 324 173 934 bayt |
+| `hf.co/moganai/MoganOCR-TR-1.5-GGUF:Q8_0` | `7bec71fd6bc7f31e993d4c7ff2857ceb0f664199470735369339c21ffab0cc47` | 3 220 583 777 bayt |
+
+### Ekip kararı
+
+- Baran: kabul ölçütü olarak kör testi önerdi; sonuç kayıttaki %12,3'e yakın ya da daha iyi çıkarsa karar olduğu gibi kabul edilecekti ([yorum](https://github.com/yusufduman78/anket-tarama/issues/91#issuecomment-7480540240)). Kör testi yaptı ve sonuçları paylaştı ([yorum](https://github.com/yusufduman78/anket-tarama/issues/91#issuecomment-7481321136)).
+- Yusuf: kabul yönünde görüş ([yorum](https://github.com/yusufduman78/anket-tarama/issues/91#issuecomment-7482327661)).
+- Necmettin: C'yi kurum pilotunun birincil adayı olarak onayladı ve 4 GB Windows ölçümünü ekledi ([yorum](https://github.com/yusufduman78/anket-tarama/issues/91#issuecomment-7482696654)).
 
 ## Etkiler ve yeniden değerlendirme koşulları
 
-- **[Varsayım — Kurum donanımı doğrulama kapısı]:** M5 16 GB makinedeki `3.2–3.4 GB` ağırlık ölçümleri 4 GB VRAM sınıfına sığmayı işaret etse de, kurumun Windows + GPU bilgisayarına kurulumda `qwen3.5:4b` ve `MoganOCR-TR-1.5-GGUF:Q8_0` için gerçek VRAM tepe kullanımı (KV önbelleği dahil), OOM olasılığı, 200 form çalışma süresi ve `tesseract` (`tur`) başarımı bizzat ölçülmeden saha kurulumu kesinleştirilmemelidir.
+- **Kurum donanımı doğrulama kapısı (kurulum öncesi koşul):** 4 GB bir dizüstü kartta akış çalıştı, ancak kurumun kendi bilgisayarında ölçülmeden saha kurulumu kesinleşmez. Pilot öncesinde ([Necmettin'in listesi](https://github.com/yusufduman78/anket-tarama/issues/91#issuecomment-7482696654)):
+  1. Hedef Windows bilgisayarında aynı Ollama sürümü ve yukarıdaki model özetleriyle soğuk başlangıç, tepe VRAM ve RAM kullanımı, CPU'ya aktarım ve bellek yetersizliğinde geri dönüş ölçülür. `tesseract` (`tur`) aynı örneklerle karşılaştırılır.
+  2. Kurumun kullanacağı uygulama akışında 200 form iki geçişte çalıştırılır; toplam süre ve model geçişleri kaydedilir. Operatörün form başına inceleme süresi ve önerilerin düzeltme yükü ayrıca ölçülür.
+  3. Üretim tarayıcısından çıkan boş, lekeli ve silik yazılı alanlarda boş alana metin üretme, dolu alanı yanlışlıkla boş kabul etme ve incelemeye yönlendirme sonuçları ayrı sayılır.
 - **Yeniden değerlendirme koşulları:**
   - Kurum 4 GB VRAM GPU'sunda `Q8_0` (`3.2 GB`) OOM verirse `MoganOCR-TR-1.5`'in daha düşük nicelemeli (ör. `Q4_K_M`) sürümü denenir veya tüm el yazısı tekil `qwen3.5:4b` (Seçenek B) / motorsuz kırpım (Seçenek A) akışına çekilir.
   - Kurumda ayrık GPU bulunmazsa (`CPU` üzeri VLM hızı operatör süresini geçerse) varsayılan kurulum Seçenek A (`kirpma`) + `tesseract` (`tur`) kıyaslamasına göre güncellenir.
+  - **Daha iyi bir model veya yöntem çıkarsa:** Bu karar seçilen modeli ve hibrit yapıyı kalıcı kılmaz. Yeni aday (başka bir model, istem, eşik, farklı ön işleme veya geçiş düzeni) mevcut kümelerde (`tarama-2026-11-30`, `tarama-2026-12-01`) aynı ölçütlerle (açık uçlu CER, kısa alan tam eşleşme, boş kutu halüsinasyonu, 4 GB VRAM'e sığma, süre) karşılaştırılabilir; bu kümeler artık karşılaştırma ölçümüdür. Seçim veya ayar bu sonuçlara bakılarak yapılırsa son doğrulama, seçimde ve ayarda hiç kullanılmamış **yeni bir kör kümeyle** yapılır. Belirgin üstünlük bu kümede de görülürse yeni bir karar kaydı açılır ve bu kayıt `Yerine yeni karar alındı` durumuna getirilir. Uygulama motor seçimini zaten ayar olarak aldığı için değişiklik kod yapısını bozmaz.
   - Gerçek kurum taramalarından oluşan kör test kümesinde açık uçlu CER `%20`'nin üstüne çıkar veya boş kutularda halüsinasyon gözlenirse prompt, eşik ve model seçimi bu karara ek ölçümle yeniden açılır.
 - **Ekip görüşü:**
   - `@BaranMata`: Şablon tasarımında kısa alanların OMR (`tek_secim`) seçeneğine taşınması ve okuma önizleme akışıyla uyum.
@@ -68,4 +104,4 @@ python -m prototip.elyazisi.kiyasla --hedef hepsi --motor kirpma --motor ollama:
 .\.venv\Scripts\python.exe -m prototip.elyazisi.kiyasla --hedef hepsi --motor kirpma --motor ollama:qwen3.5:4b --motor "hibrit:ollama:qwen3.5:4b+ollama:hf.co/moganai/MoganOCR-TR-1.5-GGUF:Q8_0" --son-duzeltme --json olcum.json
 ```
 
-YZ katkısı: taslak Antigravity / Gemini ile hazırlandı.
+YZ katkısı: taslak Antigravity / Gemini ile hazırlandı; kabul güncellemesi (kör test, model özetleri, ekip kararı ve kurulum öncesi koşullar) Claude Code (Claude) ile yazıldı.

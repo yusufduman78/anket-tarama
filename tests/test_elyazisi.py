@@ -78,6 +78,14 @@ class ElYazisiTestleri(unittest.TestCase):
         self.assertEqual(cer("Metin", ""), 1.0)
         self.assertEqual(cer("a", "a👩‍🔬"), 0.5)
 
+    def test_satir_sonu_bosluk_gibi_sayilir(self):
+        # Cevap anahtarında satır sonu olabilir (tarama-2026-12-01 ADAY-03 ACIK_03); model aynı yere
+        # boşluk yazarsa hata sayılmamalı. Sözcükler bitişik yazılırsa 1 grafem hata sayılır.
+        anahtar = "ne sevmiyom\nbilmiyom, söylemem."
+        self.assertEqual(cer("ne sevmiyom bilmiyom, söylemem.", anahtar), 0.0)
+        self.assertEqual(wer("ne sevmiyom bilmiyom, söylemem.", anahtar), 0.0)
+        self.assertAlmostEqual(cer("ne sevmiyombilmiyom, söylemem.", anahtar), 1 / 31)
+
     def test_olcum_ham_metni_ve_toplu_referans_uzunlugunu_kullanir(self):
         uzun = "b c d e f g h i 👩‍🔬"
         referans = {
@@ -346,6 +354,39 @@ class ElYazisiTestleri(unittest.TestCase):
                     cwd=str(KOK),
                 )
                 self.assertEqual(proc.returncode, 0, proc.stderr)
+
+    def test_kiyasla_kor_test_hedefi_motorsuz(self):
+        # Karar 0004 kör test hedefi (#91, #102): 3 form x 9 el yazısı kutusu eksiksiz kırpılmalı,
+        # dolu kutular boş sayılmamalı ve form adları cevap anahtarıyla eşleşmeli.
+        from prototip.elyazisi import kiyasla as kiyasla_modulu
+
+        sonuc = kiyasla_modulu.kiyasla(KOK / PILOT_KLASOR, "tarama-2026-12-01", ["kirpma"])
+        self.assertEqual(len(sonuc), 1)
+        self.assertEqual(sonuc[0]["hedef"], "tarama-2026-12-01")
+        ozet = sonuc[0]["ozet"]
+        self.assertEqual(ozet["beklenen_kutu"], 27)
+        self.assertEqual(ozet["kirpilan"], 27)
+        self.assertEqual(ozet["dolu_ref"], 27)
+        self.assertEqual(ozet["kisa_ref"], 12)
+        self.assertEqual(ozet["yanlis_bos"], 0)
+        self.assertEqual(ozet["bos_halusinasyon"], 0)
+        self.assertEqual([f["form"] for f in sonuc[0]["formlar"]], ["ADAY-01", "ADAY-02", "ADAY-03"])
+
+        # Her alanın çıktısı, hata olmasa da saklanır (sonradan model çalıştırmadan inceleme için).
+        for form in sonuc[0]["formlar"]:
+            self.assertEqual(len(form["alan_ciktilari"]), 9)
+        acik_03 = next(a for a in sonuc[0]["formlar"][2]["alan_ciktilari"] if a["alan_kodu"] == "ACIK_03")
+        self.assertIn("\n", acik_03["beklenen"])
+
+        ortam = kiyasla_modulu.ortam_bilgisi(["kirpma"])
+        self.assertIsNone(ortam["ollama_surumu"])  # Ollama motoru yoksa yerel sunucuya hiç gidilmez
+        self.assertEqual(ortam["motorlar"], ["kirpma"])
+        with tempfile.TemporaryDirectory() as td:
+            yol = kiyasla_modulu.cikti_kaydet(sonuc, ortam, "tarama-2026-12-01", Path(td))
+            self.assertTrue(yol.name.endswith("-tarama-2026-12-01.json"))
+            kayit = json.loads(yol.read_text(encoding="utf-8"))
+            self.assertEqual(set(kayit), {"ortam", "sonuclar"})
+            self.assertEqual(kayit["sonuclar"][0]["ozet"]["kirpilan"], 27)
 
     def test_on_isle_el_yazisi_siki_kirpma_ve_buyutme(self):
         # 40x900 ince kutuda yazı sadece solda [20..180]; sağdaki boşluk kırpılmalı ve yükseklik büyütülmeli.
