@@ -55,6 +55,8 @@ anket-tanimi.json  ──▶  sablon_uret()  ──▶  1) Baskıya hazır PDF (
 | [aday-form-geometri.json](aday-form-geometri.json) | `aday-v1` için v2 şemalı (`sema_surumu: "2.0"`) köşe kareleri, 16-bit optik kod, 4 üst kutu, 130 ölçek kutusu ve 5 açık uçlu kutu sözleşmesi. |
 | [aday-form-sentetik.pdf](aday-form-sentetik.pdf) | `../beklenen.json` (`PILOT-A`) ile birebir aynı 35 sentetik yanıtı içeren dolu aday PDF. |
 | [aday-form-sentetik-150dpi.pdf](aday-form-sentetik-150dpi.pdf) | Kaynak çözünürlüğünü `../temiz.pdf` (150 dpi) ile eşitleyen adil kıyas kontrol kopyası. |
+| [aday-form-v2-tanim.json](aday-form-v2-tanim.json) · [aday-form-v2-bos.pdf](aday-form-v2-bos.pdf) · [aday-form-v2-geometri.json](aday-form-v2-geometri.json) | `aday-v2`: `aday-v1` ile aynı sorular ve yerleşim, şablon kodu `63`. Alt bilgideki isteğe bağlı nüsha kutusu kaldırıldı; geometride `nusha_kodu` sözleşmesi var (#105). |
+| [aday-form-v2-nushalar-ornek.pdf](aday-form-v2-nushalar-ornek.pdf) | `N-000001`–`N-000003` numaralı 3 nüshanın (6 sayfa) arka arkaya basıldığı örnek baskı dosyası. |
 | [turler-ornek-tanim.json](turler-ornek-tanim.json) | Desteklenen 7 soru türünün tamamını içeren örnek anket tanım dosyası. |
 | [turler-ornek-bos.pdf](turler-ornek-bos.pdf) · [turler-ornek-sentetik.pdf](turler-ornek-sentetik.pdf) | `turler-ornek-tanim.json` için 2 sayfalık boş ve sentetik doldurulmuş örnek PDF çifti. |
 | [turler-ornek-geometri.json](turler-ornek-geometri.json) · [turler-ornek-beklenen.json](turler-ornek-beklenen.json) | Yeni soru türleri örneğinin v2 geometri sözleşmesi ve beklenen sentetik yanıtları (`TURLER-A`). |
@@ -79,6 +81,17 @@ python docs/arastirma/pilot-ornekleri/aday-form/aday_form_uret.py \
   --sentetik-referans ozel-beklenen.json \
   --cikti-sentetik ozel-sentetik.pdf
 ```
+
+Numaralı `aday-v2` nüshaları basmak için (ör. 200 kişilik pilot):
+
+```bash
+python docs/arastirma/pilot-ornekleri/aday-form/aday_form_uret.py \
+  --tanim docs/arastirma/pilot-ornekleri/aday-form/aday-form-v2-tanim.json \
+  --cikti-pdf aday-v2-bos.pdf --cikti-geometri aday-v2-geometri.json \
+  --nushalar 1-200 --cikti-nushalar aday-v2-nushalar-1-200.pdf
+```
+
+Her nüshanın sayfalarının altında `N-000037` etiketi ve 24 bitlik nüsha kodu bulunur. Formlar **fotokopiyle çoğaltılmamalı**, hepsi bu PDF'ten basılmalıdır: aynı numaralı iki form okuyucuda incelemeye düşer.
 
 Üretici, `aday-v1` koordinat eşitliği ve v2 şema testlerini çalıştırmak için:
 
