@@ -90,6 +90,7 @@ cd uygulama/web && npm run dev
 - **İnceleme ekranı ve el yazısı önerisi:** `kisa_yazi` / `acik_uclu` alanlarında `ham_deger` korunur; varsa 2. katman önerisi (`norm_deger`) tek tıkla **"Öneriyi Onayla"** düğmesiyle onaylanabilir.
 - **`POST /api/oturumlar/{id}/tek-kisi-olarak-oku`:** Yalnız sayfa onayı eksik olduğu için okunmamış oturumu, kullanıcının onayıyla yeniden okur; yeni oturum eskisinin yerini alır.
 - **`GET /api/oturumlar/{id}/kuyruk` & `POST /api/oturumlar/{id}/karar`:** İnceleme kuyruğu ve `IncelemeDeposu.karar_kaydet`.
+- **`POST /api/oturumlar/{id}/karar/geri-al`:** Alanın son kararını geri alır (`IncelemeDeposu.karar_geri_al`). Her karar, kartın açılış ve kapanış zamanı ve karar süresiyle (`sure_sn`) birlikte oturumun `cikti/inceleme_gunlugu.jsonl` dosyasına yazılır; Katman A/B sütunları değişmez (#103, #50).
 - **`GET /api/oturumlar/{id}/sonuclar` & `GET /api/oturumlar/{id}/indir/{dosya}`:** `Katman B` tablosu ve `katman_a.csv`, `katman_b.csv`, `katman_a.jsonl`, `inceleme_kuyrugu.csv` indirme.
 - **`GET /api/oturumlar/{id}/onizleme` & `/onizleme/sayfa-N.png`:** Okuma Önizleme verisi ve sayfa görüntüleri. İlk istekte üretilir, oturum klasöründe tutulur; operatörün güncel kararları her istekte üstüne işlenir.
 - **`GET /api/studyo`:** Soru türleri, hazır tanımlar, kayıtlı şablonlar ve boş şablon kodu.
