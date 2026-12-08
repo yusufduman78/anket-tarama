@@ -39,6 +39,7 @@ ONCELIK_1_GEREKCELERI = {
     "optik_kod_okunamadi",
     "nusha_kodu_okunamadi",
     "farkli_nusha_kodlari",
+    "tekrarlanan_nusha",
 }
 
 KATMAN_B_SUTUNLARI = (
