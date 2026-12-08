@@ -1,0 +1,1975 @@
+{
+  "sema_surumu": "2.0",
+  "sablon_surumu": "aday-v2",
+  "sablon_kodu": 63,
+  "tanim_ozeti": "72bae3c9b698",
+  "toplam_sayfa": 2,
+  "olcek_secenek_sayisi": 5,
+  "olcek_kutu_boyut_mm": 5.0,
+  "sayfa_boyutu_mm": {
+    "w": 210.0,
+    "h": 297.0
+  },
+  "guvenli_icerik_y_mm": {
+    "ust": 20.0,
+    "alt": 276.0
+  },
+  "kose_isaretleri": {
+    "boyut_mm": 4.5,
+    "merkezler_mm": [
+      {
+        "ad": "sol_ust",
+        "x_mm": 12.0,
+        "y_mm": 12.0
+      },
+      {
+        "ad": "sag_ust",
+        "x_mm": 198.0,
+        "y_mm": 12.0
+      },
+      {
+        "ad": "sag_alt",
+        "x_mm": 198.0,
+        "y_mm": 285.0
+      },
+      {
+        "ad": "sol_alt",
+        "x_mm": 12.0,
+        "y_mm": 285.0
+      }
+    ]
+  },
+  "optik_kod": {
+    "x0_mm": 118.0,
+    "y0_mm": 10.4,
+    "boyut_mm": 3.2,
+    "adim_mm": 4.2,
+    "bit_sayisi": 16,
+    "baslangic_bitler": [
+      1,
+      1
+    ],
+    "bitis_bitler": [
+      0
+    ],
+    "sablon_kodu_bit_sayisi": 6,
+    "sayfa_bit_sayisi": 6,
+    "max_sablon_kodu": 63,
+    "max_sayfa": 63,
+    "sayfalar": {
+      "1": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "2": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        1,
+        0
+      ]
+    }
+  },
+  "ust_alanlar": [
+    {
+      "alan_kodu": "UST_BOLUM",
+      "soru_turu": "kisa_yazi",
+      "etiket": "Bölümü",
+      "metin": "Bölümü",
+      "secenekler": [],
+      "sayfa": 1,
+      "x_mm": 16.0,
+      "y_mm": 44.0,
+      "w_mm": 85.0,
+      "h_mm": 10.5
+    },
+    {
+      "alan_kodu": "UST_PROGRAM",
+      "soru_turu": "kisa_yazi",
+      "etiket": "Programı",
+      "metin": "Programı",
+      "secenekler": [],
+      "sayfa": 1,
+      "x_mm": 109.0,
+      "y_mm": 44.0,
+      "w_mm": 85.0,
+      "h_mm": 10.5
+    },
+    {
+      "alan_kodu": "UST_UYRUK",
+      "soru_turu": "kisa_yazi",
+      "etiket": "Uyruk",
+      "metin": "Uyruk",
+      "secenekler": [],
+      "sayfa": 1,
+      "x_mm": 16.0,
+      "y_mm": 60.5,
+      "w_mm": 85.0,
+      "h_mm": 10.5
+    },
+    {
+      "alan_kodu": "UST_CINSIYET",
+      "soru_turu": "kisa_yazi",
+      "etiket": "Cinsiyet",
+      "metin": "Cinsiyet",
+      "secenekler": [],
+      "sayfa": 1,
+      "x_mm": 109.0,
+      "y_mm": 60.5,
+      "w_mm": 85.0,
+      "h_mm": 10.5
+    }
+  ],
+  "olcek_satirlari": [
+    {
+      "alan_kodu": "OLCEK_01",
+      "soru_turu": "olcek",
+      "metin": "Kendimi Enstitünün bir parçası olarak görüyorum.",
+      "secenekler": [
+        {
+          "kod": "1",
+          "etiket": "Kesinlikle katılıyorum"
+        },
+        {
+          "kod": "2",
+          "etiket": "Katılıyorum"
+        },
+        {
+          "kod": "3",
+          "etiket": "Fikrim yok"
+        },
+        {
+          "kod": "4",
+          "etiket": "Katılmıyorum"
+        },
+        {
+          "kod": "5",
+          "etiket": "Kesinlikle katılmıyorum"
+        }
+      ],
+      "sayfa": 1,
+      "satir_y0_mm": 92.0,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 95.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 95.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 95.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 95.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 95.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_02",
+      "soru_turu": "olcek",
+      "metin": "Kendimi Enstitümde değerli hissediyorum",
+      "secenekler": [
+        {
+          "kod": "1",
+          "etiket": "Kesinlikle katılıyorum"
+        },
+        {
+          "kod": "2",
+          "etiket": "Katılıyorum"
+        },
+        {
+          "kod": "3",
+          "etiket": "Fikrim yok"
+        },
+        {
+          "kod": "4",
+          "etiket": "Katılmıyorum"
+        },
+        {
+          "kod": "5",
+          "etiket": "Kesinlikle katılmıyorum"
+        }
+      ],
+      "sayfa": 1,
+      "satir_y0_mm": 103.6,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 106.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 106.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 106.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 106.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 106.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_03",
+      "soru_turu": "olcek",
+      "metin": "Enstitüme değer katmak için yeterli çabayı gösterdiğime inanıyorum.",
+      "secenekler": [
+        {
+          "kod": "1",
+          "etiket": "Kesinlikle katılıyorum"
+        },
+        {
+          "kod": "2",
+          "etiket": "Katılıyorum"
+        },
+        {
+          "kod": "3",
+          "etiket": "Fikrim yok"
+        },
+        {
+          "kod": "4",
+          "etiket": "Katılmıyorum"
+        },
+        {
+          "kod": "5",
+          "etiket": "Kesinlikle katılmıyorum"
+        }
+      ],
+      "sayfa": 1,
+      "satir_y0_mm": 115.2,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 118.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 118.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 118.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 118.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 118.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_04",
+      "soru_turu": "olcek",
+      "metin": "Enstitüm saygın bir konumdadır.",
+      "secenekler": [
+        {
+          "kod": "1",
+          "etiket": "Kesinlikle katılıyorum"
+        },
+        {
+          "kod": "2",
+          "etiket": "Katılıyorum"
+        },
+        {
+          "kod": "3",
+          "etiket": "Fikrim yok"
+        },
+        {
+          "kod": "4",
+          "etiket": "Katılmıyorum"
+        },
+        {
+          "kod": "5",
+          "etiket": "Kesinlikle katılmıyorum"
+        }
+      ],
+      "sayfa": 1,
+      "satir_y0_mm": 126.8,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 130.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 130.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 130.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 130.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 130.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_05",
+      "soru_turu": "olcek",
+      "metin": "Enstitüm iyi yönetilmektedir.",
+      "secenekler": [
+        {
+          "kod": "1",
+          "etiket": "Kesinlikle katılıyorum"
+        },
+        {
+          "kod": "2",
+          "etiket": "Katılıyorum"
+        },
+        {
+          "kod": "3",
+          "etiket": "Fikrim yok"
+        },
+        {
+          "kod": "4",
+          "etiket": "Katılmıyorum"
+        },
+        {
+          "kod": "5",
+          "etiket": "Kesinlikle katılmıyorum"
+        }
+      ],
+      "sayfa": 1,
+      "satir_y0_mm": 138.4,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 141.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 141.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 141.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 141.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 141.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_06",
+      "soru_turu": "olcek",
+      "metin": "Öğrencilere yönelik kurumsal aidiyet duygusunu güçlendirecek etkinlikler yeterlidir.",
+      "secenekler": [
+        {
+          "kod": "1",
+          "etiket": "Kesinlikle katılıyorum"
+        },
+        {
+          "kod": "2",
+          "etiket": "Katılıyorum"
+        },
+        {
+          "kod": "3",
+          "etiket": "Fikrim yok"
+        },
+        {
+          "kod": "4",
+          "etiket": "Katılmıyorum"
+        },
+        {
+          "kod": "5",
+          "etiket": "Kesinlikle katılmıyorum"
+        }
+      ],
+      "sayfa": 1,
+      "satir_y0_mm": 150.0,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 153.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 153.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 153.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 153.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 153.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_07",
+      "soru_turu": "olcek",
+      "metin": "Enstitüde kalite çalışmaları etkin biçimde yürütülmektedir.",
+      "secenekler": [
+        {
+          "kod": "1",
+          "etiket": "Kesinlikle katılıyorum"
+        },
+        {
+          "kod": "2",
+          "etiket": "Katılıyorum"
+        },
+        {
+          "kod": "3",
+          "etiket": "Fikrim yok"
+        },
+        {
+          "kod": "4",
+          "etiket": "Katılmıyorum"
+        },
+        {
+          "kod": "5",
+          "etiket": "Kesinlikle katılmıyorum"
+        }
+      ],
+      "sayfa": 1,
+      "satir_y0_mm": 161.6,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 164.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 164.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 164.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 164.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 164.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_08",
+      "soru_turu": "olcek",
+      "metin": "Öğrenciler karar alma süreçlerine dahil edilmektedir.",
+      "secenekler": [
+        {
+          "kod": "1",
+          "etiket": "Kesinlikle katılıyorum"
+        },
+        {
+          "kod": "2",
+          "etiket": "Katılıyorum"
+        },
+        {
+          "kod": "3",
+          "etiket": "Fikrim yok"
+        },
+        {
+          "kod": "4",
+          "etiket": "Katılmıyorum"
+        },
+        {
+          "kod": "5",
+          "etiket": "Kesinlikle katılmıyorum"
+        }
+      ],
+      "sayfa": 1,
+      "satir_y0_mm": 173.2,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 176.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 176.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 176.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 176.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 176.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_09",
+      "soru_turu": "olcek",
+      "metin": "Öğrenciler ile Enstitü yönetimi arasında iyi bir iş birliği vardır.",
+      "secenekler": [
+        {
+          "kod": "1",
+          "etiket": "Kesinlikle katılıyorum"
+        },
+        {
+          "kod": "2",
+          "etiket": "Katılıyorum"
+        },
+        {
+          "kod": "3",
+          "etiket": "Fikrim yok"
+        },
+        {
+          "kod": "4",
+          "etiket": "Katılmıyorum"
+        },
+        {
+          "kod": "5",
+          "etiket": "Kesinlikle katılmıyorum"
+        }
+      ],
+      "sayfa": 1,
+      "satir_y0_mm": 184.8,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 188.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 188.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 188.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 188.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 188.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_10",
+      "soru_turu": "olcek",
+      "metin": "Enstitü öğrencileri arasında iyi bir işbirliği vardır.",
+      "secenekler": [
+        {
+          "kod": "1",
+          "etiket": "Kesinlikle katılıyorum"
+        },
+        {
+          "kod": "2",
+          "etiket": "Katılıyorum"
+        },
+        {
+          "kod": "3",
+          "etiket": "Fikrim yok"
+        },
+        {
+          "kod": "4",
+          "etiket": "Katılmıyorum"
+        },
+        {
+          "kod": "5",
+          "etiket": "Kesinlikle katılmıyorum"
+        }
+      ],
+      "sayfa": 1,
+      "satir_y0_mm": 196.4,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 199.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 199.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 199.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 199.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 199.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_11",
+      "soru_turu": "olcek",
+      "metin": "Öğrenciler ile Enstitü personeli arasında iyi bir iş birliği vardır.",
+      "secenekler": [
+        {
+          "kod": "1",
+          "etiket": "Kesinlikle katılıyorum"
+        },
+        {
+          "kod": "2",
+          "etiket": "Katılıyorum"
+        },
+        {
+          "kod": "3",
+          "etiket": "Fikrim yok"
+        },
+        {
+          "kod": "4",
+          "etiket": "Katılmıyorum"
+        },
+        {
+          "kod": "5",
+          "etiket": "Kesinlikle katılmıyorum"
+        }
+      ],
+      "sayfa": 1,
+      "satir_y0_mm": 208.0,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 211.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 211.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 211.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 211.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 211.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_12",
+      "soru_turu": "olcek",
+      "metin": "Akademik danışmanlık hizmetleri yeterlidir.",
+      "secenekler": [
+        {
+          "kod": "1",
+          "etiket": "Kesinlikle katılıyorum"
+        },
+        {
+          "kod": "2",
+          "etiket": "Katılıyorum"
+        },
+        {
+          "kod": "3",
+          "etiket": "Fikrim yok"
+        },
+        {
+          "kod": "4",
+          "etiket": "Katılmıyorum"
+        },
+        {
+          "kod": "5",
+          "etiket": "Kesinlikle katılmıyorum"
+        }
+      ],
+      "sayfa": 1,
+      "satir_y0_mm": 219.6,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 222.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 222.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 222.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 222.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 222.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_13",
+      "soru_turu": "olcek",
+      "metin": "Eğitim ve öğretim hizmetleri yeterlidir.",
+      "secenekler": [
+        {
+          "kod": "1",
+          "etiket": "Kesinlikle katılıyorum"
+        },
+        {
+          "kod": "2",
+          "etiket": "Katılıyorum"
+        },
+        {
+          "kod": "3",
+          "etiket": "Fikrim yok"
+        },
+        {
+          "kod": "4",
+          "etiket": "Katılmıyorum"
+        },
+        {
+          "kod": "5",
+          "etiket": "Kesinlikle katılmıyorum"
+        }
+      ],
+      "sayfa": 1,
+      "satir_y0_mm": 231.2,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 234.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 234.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 234.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 234.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 234.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_14",
+      "soru_turu": "olcek",
+      "metin": "Uzaktan eğitim programlarında verilen teknik/destek hizmetleri yeterlidir.",
+      "secenekler": [
+        {
+          "kod": "1",
+          "etiket": "Kesinlikle katılıyorum"
+        },
+        {
+          "kod": "2",
+          "etiket": "Katılıyorum"
+        },
+        {
+          "kod": "3",
+          "etiket": "Fikrim yok"
+        },
+        {
+          "kod": "4",
+          "etiket": "Katılmıyorum"
+        },
+        {
+          "kod": "5",
+          "etiket": "Kesinlikle katılmıyorum"
+        }
+      ],
+      "sayfa": 1,
+      "satir_y0_mm": 242.8,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 246.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 246.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 246.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 246.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 246.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_15",
+      "soru_turu": "olcek",
+      "metin": "İdari hizmetler yeterlidir.",
+      "secenekler": [
+        {
+          "kod": "1",
+          "etiket": "Kesinlikle katılıyorum"
+        },
+        {
+          "kod": "2",
+          "etiket": "Katılıyorum"
+        },
+        {
+          "kod": "3",
+          "etiket": "Fikrim yok"
+        },
+        {
+          "kod": "4",
+          "etiket": "Katılmıyorum"
+        },
+        {
+          "kod": "5",
+          "etiket": "Kesinlikle katılmıyorum"
+        }
+      ],
+      "sayfa": 1,
+      "satir_y0_mm": 254.4,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 257.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 257.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 257.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 257.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 257.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_16",
+      "soru_turu": "olcek",
+      "metin": "Bilgi işlem hizmetleri yeterlidir (internet. yazılım. donım vb.).",
+      "secenekler": [
+        {
+          "kod": "1",
+          "etiket": "Kesinlikle katılıyorum"
+        },
+        {
+          "kod": "2",
+          "etiket": "Katılıyorum"
+        },
+        {
+          "kod": "3",
+          "etiket": "Fikrim yok"
+        },
+        {
+          "kod": "4",
+          "etiket": "Katılmıyorum"
+        },
+        {
+          "kod": "5",
+          "etiket": "Kesinlikle katılmıyorum"
+        }
+      ],
+      "sayfa": 2,
+      "satir_y0_mm": 37.0,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 40.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 40.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 40.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 40.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 40.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_17",
+      "soru_turu": "olcek",
+      "metin": "Temizlik hizmetleri yeterlidir.",
+      "secenekler": [
+        {
+          "kod": "1",
+          "etiket": "Kesinlikle katılıyorum"
+        },
+        {
+          "kod": "2",
+          "etiket": "Katılıyorum"
+        },
+        {
+          "kod": "3",
+          "etiket": "Fikrim yok"
+        },
+        {
+          "kod": "4",
+          "etiket": "Katılmıyorum"
+        },
+        {
+          "kod": "5",
+          "etiket": "Kesinlikle katılmıyorum"
+        }
+      ],
+      "sayfa": 2,
+      "satir_y0_mm": 48.6,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 51.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 51.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 51.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 51.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 51.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_18",
+      "soru_turu": "olcek",
+      "metin": "Uzaktan Öğretim Sistemi yeterlidir.",
+      "secenekler": [
+        {
+          "kod": "1",
+          "etiket": "Kesinlikle katılıyorum"
+        },
+        {
+          "kod": "2",
+          "etiket": "Katılıyorum"
+        },
+        {
+          "kod": "3",
+          "etiket": "Fikrim yok"
+        },
+        {
+          "kod": "4",
+          "etiket": "Katılmıyorum"
+        },
+        {
+          "kod": "5",
+          "etiket": "Kesinlikle katılmıyorum"
+        }
+      ],
+      "sayfa": 2,
+      "satir_y0_mm": 60.2,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 63.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 63.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 63.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 63.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 63.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_19",
+      "soru_turu": "olcek",
+      "metin": "Kamuoyunu bilgilendirme hizmetleri (internet sayfası. sosyal medya vb.) yeterlidir.",
+      "secenekler": [
+        {
+          "kod": "1",
+          "etiket": "Kesinlikle katılıyorum"
+        },
+        {
+          "kod": "2",
+          "etiket": "Katılıyorum"
+        },
+        {
+          "kod": "3",
+          "etiket": "Fikrim yok"
+        },
+        {
+          "kod": "4",
+          "etiket": "Katılmıyorum"
+        },
+        {
+          "kod": "5",
+          "etiket": "Kesinlikle katılmıyorum"
+        }
+      ],
+      "sayfa": 2,
+      "satir_y0_mm": 71.8,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 75.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 75.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 75.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 75.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 75.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_20",
+      "soru_turu": "olcek",
+      "metin": "Enstitü öğrenci sorunları karşı duyarlıdır.",
+      "secenekler": [
+        {
+          "kod": "1",
+          "etiket": "Kesinlikle katılıyorum"
+        },
+        {
+          "kod": "2",
+          "etiket": "Katılıyorum"
+        },
+        {
+          "kod": "3",
+          "etiket": "Fikrim yok"
+        },
+        {
+          "kod": "4",
+          "etiket": "Katılmıyorum"
+        },
+        {
+          "kod": "5",
+          "etiket": "Kesinlikle katılmıyorum"
+        }
+      ],
+      "sayfa": 2,
+      "satir_y0_mm": 83.4,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 86.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 86.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 86.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 86.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 86.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_21",
+      "soru_turu": "olcek",
+      "metin": "Dezavantajlı gruplar ve özel gereksinimli bireylere yönelik hizmetler yeterlidir.",
+      "secenekler": [
+        {
+          "kod": "1",
+          "etiket": "Kesinlikle katılıyorum"
+        },
+        {
+          "kod": "2",
+          "etiket": "Katılıyorum"
+        },
+        {
+          "kod": "3",
+          "etiket": "Fikrim yok"
+        },
+        {
+          "kod": "4",
+          "etiket": "Katılmıyorum"
+        },
+        {
+          "kod": "5",
+          "etiket": "Kesinlikle katılmıyorum"
+        }
+      ],
+      "sayfa": 2,
+      "satir_y0_mm": 95.0,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 98.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 98.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 98.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 98.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 98.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_22",
+      "soru_turu": "olcek",
+      "metin": "Üniversitem araştırmacı öğrenciyi teşvik eder.",
+      "secenekler": [
+        {
+          "kod": "1",
+          "etiket": "Kesinlikle katılıyorum"
+        },
+        {
+          "kod": "2",
+          "etiket": "Katılıyorum"
+        },
+        {
+          "kod": "3",
+          "etiket": "Fikrim yok"
+        },
+        {
+          "kod": "4",
+          "etiket": "Katılmıyorum"
+        },
+        {
+          "kod": "5",
+          "etiket": "Kesinlikle katılmıyorum"
+        }
+      ],
+      "sayfa": 2,
+      "satir_y0_mm": 106.6,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 109.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 109.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 109.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 109.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 109.9,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_23",
+      "soru_turu": "olcek",
+      "metin": "Üniversitem girişimci ve yenilikçi öğrenciyi teşvik eder.",
+      "secenekler": [
+        {
+          "kod": "1",
+          "etiket": "Kesinlikle katılıyorum"
+        },
+        {
+          "kod": "2",
+          "etiket": "Katılıyorum"
+        },
+        {
+          "kod": "3",
+          "etiket": "Fikrim yok"
+        },
+        {
+          "kod": "4",
+          "etiket": "Katılmıyorum"
+        },
+        {
+          "kod": "5",
+          "etiket": "Kesinlikle katılmıyorum"
+        }
+      ],
+      "sayfa": 2,
+      "satir_y0_mm": 118.2,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 121.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 121.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 121.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 121.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 121.5,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_24",
+      "soru_turu": "olcek",
+      "metin": "Enstitüde aldığım eğitim beklentilerimi karşılamaktadır.",
+      "secenekler": [
+        {
+          "kod": "1",
+          "etiket": "Kesinlikle katılıyorum"
+        },
+        {
+          "kod": "2",
+          "etiket": "Katılıyorum"
+        },
+        {
+          "kod": "3",
+          "etiket": "Fikrim yok"
+        },
+        {
+          "kod": "4",
+          "etiket": "Katılmıyorum"
+        },
+        {
+          "kod": "5",
+          "etiket": "Kesinlikle katılmıyorum"
+        }
+      ],
+      "sayfa": 2,
+      "satir_y0_mm": 129.8,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 133.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 133.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 133.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 133.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 133.1,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_25",
+      "soru_turu": "olcek",
+      "metin": "Kayıtlı olduğum lisansüstü programdan memnunum",
+      "secenekler": [
+        {
+          "kod": "1",
+          "etiket": "Kesinlikle katılıyorum"
+        },
+        {
+          "kod": "2",
+          "etiket": "Katılıyorum"
+        },
+        {
+          "kod": "3",
+          "etiket": "Fikrim yok"
+        },
+        {
+          "kod": "4",
+          "etiket": "Katılmıyorum"
+        },
+        {
+          "kod": "5",
+          "etiket": "Kesinlikle katılmıyorum"
+        }
+      ],
+      "sayfa": 2,
+      "satir_y0_mm": 141.4,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 144.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 144.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 144.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 144.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 144.7,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    },
+    {
+      "alan_kodu": "OLCEK_26",
+      "soru_turu": "olcek",
+      "metin": "Enstitümden memnunum",
+      "secenekler": [
+        {
+          "kod": "1",
+          "etiket": "Kesinlikle katılıyorum"
+        },
+        {
+          "kod": "2",
+          "etiket": "Katılıyorum"
+        },
+        {
+          "kod": "3",
+          "etiket": "Fikrim yok"
+        },
+        {
+          "kod": "4",
+          "etiket": "Katılmıyorum"
+        },
+        {
+          "kod": "5",
+          "etiket": "Kesinlikle katılmıyorum"
+        }
+      ],
+      "sayfa": 2,
+      "satir_y0_mm": 153.0,
+      "satir_h_mm": 11.6,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 110.5,
+          "y_mm": 156.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 128.5,
+          "y_mm": 156.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 146.5,
+          "y_mm": 156.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 4,
+          "x_mm": 164.5,
+          "y_mm": 156.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 5,
+          "x_mm": 182.5,
+          "y_mm": 156.3,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    }
+  ],
+  "acik_uclu_alanlar": [
+    {
+      "alan_kodu": "ACIK_01",
+      "soru_turu": "acik_uclu",
+      "metin": "Enstitüde öğrenim gördüğünüz programda hangi dersin açılmasını istersiniz?",
+      "secenekler": [],
+      "sayfa": 2,
+      "x_mm": 83.0,
+      "y_mm": 176.0,
+      "w_mm": 111.0,
+      "h_mm": 17.2
+    },
+    {
+      "alan_kodu": "ACIK_02",
+      "soru_turu": "acik_uclu",
+      "metin": "Bilişim Enstitüsü altında açılmasını istediğiniz bir program var mı?",
+      "secenekler": [],
+      "sayfa": 2,
+      "x_mm": 83.0,
+      "y_mm": 195.8,
+      "w_mm": 111.0,
+      "h_mm": 17.2
+    },
+    {
+      "alan_kodu": "ACIK_03",
+      "soru_turu": "acik_uclu",
+      "metin": "Bilişim Enstitüsü ile ilgili en çok neyi beğeniyorsunuz?",
+      "secenekler": [],
+      "sayfa": 2,
+      "x_mm": 83.0,
+      "y_mm": 215.6,
+      "w_mm": 111.0,
+      "h_mm": 17.2
+    },
+    {
+      "alan_kodu": "ACIK_04",
+      "soru_turu": "acik_uclu",
+      "metin": "Bilişim Enstitüsü ile ilgili en çok neyi beğenmiyorsunuz?",
+      "secenekler": [],
+      "sayfa": 2,
+      "x_mm": 83.0,
+      "y_mm": 235.4,
+      "w_mm": 111.0,
+      "h_mm": 17.2
+    },
+    {
+      "alan_kodu": "ACIK_05",
+      "soru_turu": "acik_uclu",
+      "metin": "Bilişim Enstitüsünde en çok neyi değiştirmek istersiniz?",
+      "secenekler": [],
+      "sayfa": 2,
+      "x_mm": 83.0,
+      "y_mm": 255.2,
+      "w_mm": 111.0,
+      "h_mm": 17.2
+    }
+  ],
+  "alanlar": [],
+  "nusha_kodu": {
+    "x0_mm": 102.0,
+    "y0_mm": 283.7,
+    "boyut_mm": 2.6,
+    "adim_mm": 3.4,
+    "bit_sayisi": 24,
+    "baslangic_bitler": [
+      1,
+      1
+    ],
+    "bitis_bitler": [
+      0
+    ],
+    "nusha_bit_sayisi": 16,
+    "max_nusha_no": 65535,
+    "hata_denetimi": "crc5",
+    "denetim_bit_sayisi": 5,
+    "crc_polinom": 5,
+    "crc_baslangic": 31,
+    "crc_son_xor": 31,
+    "etiket_oneki": "N-",
+    "etiket_basamak": 6,
+    "etiket_x_mm": 83.0,
+    "etiket_y_mm": 286.2
+  }
+}

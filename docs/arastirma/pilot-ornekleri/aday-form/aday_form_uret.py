@@ -17,6 +17,13 @@ for _yol in (KOK, ADAY_DIR):
         sys.path.insert(0, str(_yol))
 
 from prototip.olcek import okuyucu  # noqa: E402
+from prototip.sozlesme.nusha_kodu import (  # noqa: E402
+    MAX_NUSHA_NO,
+    nusha_kodu_ciz,
+    nusha_kodu_etiketi,
+    nusha_kodu_sozlesmesi,
+    nusha_kodu_sozlesmesini_dogrula,
+)
 from soru_turleri import (  # noqa: E402
     DESTEKLENEN_TURLER,
     EK_SORU_DOGRULAYICILAR,
@@ -166,6 +173,7 @@ def _ciz_kose_ve_ust_alt(
     sayfa_no: int,
     toplam_sayfa: int,
     bold_font: pymupdf.Font | None = None,
+    nusha_kodlu: bool = False,
 ) -> list[int]:
     # 4 köşe hizalama karesi
     for cx, cy in KOSE_MERKEZLERI_MM:
@@ -203,6 +211,10 @@ def _ciz_kose_ve_ust_alt(
         fontsize=7.2,
         color=(0.35, 0.35, 0.35),
     )
+    if nusha_kodlu:
+        # aday-v2: nüsha kodu şeridi (102–183 mm) ve `N-000037` etiketi her nüshaya
+        # `numarali_nushalar_uret` ile basılır; boş şablonda bu bölge boş kalır (#105).
+        return bitler
     page.insert_text(
         pymupdf.Point(132.0 * MM, 286.2 * MM),
         "Nüsha Kodu (isteğe bağlı):",
@@ -217,6 +229,76 @@ def _ciz_kose_ve_ust_alt(
         width=0.5,
     )
     return bitler
+
+
+def nusha_kodlu_mu(tanim: dict) -> bool:
+    """Tanım `"nusha_kodu": true` diyorsa ya da sürümü `aday-v2` ailesindense nüsha kodlu üretilir."""
+    surum = str(tanim.get("sablon_surumu") or "").strip().lower()
+    return bool(tanim.get("nusha_kodu")) or surum == "aday-v2" or surum.startswith(("aday-v2-", "aday-v2."))
+
+
+def nusha_araligi_coz(metin: str) -> list[int]:
+    """`"1-200"`, `"37"` ya da `"1-3,10"` biçimindeki nüsha numaralarını sıralı listeye çevir."""
+    nolar: list[int] = []
+    for parca in str(metin).split(","):
+        parca = parca.strip()
+        if not parca:
+            continue
+        if "-" in parca:
+            bas, son = (int(x) for x in parca.split("-", 1))
+            if son < bas:
+                raise ValueError(f"Nüsha aralığı ters: {parca}")
+            nolar.extend(range(bas, son + 1))
+        else:
+            nolar.append(int(parca))
+    if not nolar:
+        raise ValueError("En az bir nüsha numarası verilmeli.")
+    if len(set(nolar)) != len(nolar):
+        raise ValueError("Aynı nüsha numarası birden çok kez verilmiş; her nüshanın numarası tek olmalı.")
+    for no in nolar:
+        if not 1 <= no <= MAX_NUSHA_NO:
+            raise ValueError(f"Nüsha numarası 1..{MAX_NUSHA_NO} aralığında olmalı: {no}")
+    return nolar
+
+
+def numarali_nushalar_uret(
+    bos_pdf: Path,
+    geometri: dict,
+    nusha_nolari: list[int],
+    hedef_pdf: Path,
+) -> list[dict]:
+    """Boş aday-v2 şablonundan her nüshaya ayrı numara basılmış tek bir baskı PDF'i üretir (#105).
+
+    Nüshalar sırayla arka arkaya gelir: nüsha 1'in bütün sayfaları, sonra nüsha 2'nin...
+    Formlar fotokopiyle çoğaltılmamalı; her nüsha bu PDF'ten basılmalıdır, çünkü aynı
+    numaralı iki form okuyucuda tekrarlanan sayfa olarak incelemeye düşer.
+    """
+    nc = nusha_kodu_sozlesmesini_dogrula(geometri)
+    if not nc:
+        raise ValueError("Geometri nüsha kodlu değil; önce tanımı aday-v2 / nusha_kodu ile üretin.")
+    if len(set(nusha_nolari)) != len(nusha_nolari):
+        raise ValueError("Nüsha numaraları tekrar etmemeli.")
+    hedef = pymupdf.open()
+    liste = []
+    with pymupdf.open(bos_pdf) as kaynak:
+        sayfa_sayisi = len(kaynak)
+        if sayfa_sayisi != geometri["toplam_sayfa"]:
+            raise ValueError(f"Boş PDF {sayfa_sayisi} sayfa, geometri {geometri['toplam_sayfa']} sayfa diyor.")
+        for no in nusha_nolari:
+            ilk = len(hedef)
+            hedef.insert_pdf(kaynak)
+            for i in range(ilk, ilk + sayfa_sayisi):
+                nusha_kodu_ciz(hedef[i], no, nc)
+            liste.append({"nusha_no": no, "etiket": nusha_kodu_etiketi(no), "ilk_sayfa": ilk + 1,
+                          "son_sayfa": ilk + sayfa_sayisi})
+    hedef.set_metadata({
+        "title": f"{geometri['sablon_surumu']} — {len(nusha_nolari)} numaralı nüsha",
+        "subject": "Issue #105: her nüshaya benzersiz nüsha kodu",
+    })
+    hedef_pdf.parent.mkdir(parents=True, exist_ok=True)
+    hedef.save(hedef_pdf, garbage=4, deflate=True)
+    hedef.close()
+    return liste
 
 
 def sablon_uret(tanim: dict, hedef_pdf: Path, geometri_json: Path) -> dict:
@@ -234,6 +316,7 @@ def sablon_uret(tanim: dict, hedef_pdf: Path, geometri_json: Path) -> dict:
     reg_font = pymupdf.Font(fontfile=reg_font_path)
     bold_font = pymupdf.Font(fontfile=bold_font_path)
     sablon_surumu = str(tanim["sablon_surumu"])
+    nusha_kodlu = nusha_kodlu_mu(tanim)
 
     doc = pymupdf.open()
     ilk_sayfa = _yeni_sayfa_ac(doc, reg_font_path, bold_font_path)
@@ -338,7 +421,7 @@ def sablon_uret(tanim: dict, hedef_pdf: Path, geometri_json: Path) -> dict:
     sayfa_bitleri = {}
     for s_no, p in enumerate(doc, start=1):
         sayfa_bitleri[str(s_no)] = _ciz_kose_ve_ust_alt(
-            p, sablon_surumu, sablon_kodu, s_no, toplam_sayfa, bold_font=bold_font
+            p, sablon_surumu, sablon_kodu, s_no, toplam_sayfa, bold_font=bold_font, nusha_kodlu=nusha_kodlu
         )
 
     hedef_pdf.parent.mkdir(parents=True, exist_ok=True)
@@ -389,6 +472,9 @@ def sablon_uret(tanim: dict, hedef_pdf: Path, geometri_json: Path) -> dict:
         "acik_uclu_alanlar": acik_kutular,
         "alanlar": ek_alanlar,
     }
+    if nusha_kodlu:
+        geometri["nusha_kodu"] = nusha_kodu_sozlesmesi()
+        nusha_kodu_sozlesmesini_dogrula(geometri)
     geometri_json.parent.mkdir(parents=True, exist_ok=True)
     geometri_json.write_text(json.dumps(geometri, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return geometri
@@ -555,6 +641,17 @@ def main() -> None:
         default=None,
         help="Sentetik doldurulmuş PDF çıktı yolu",
     )
+    parser.add_argument(
+        "--nushalar",
+        default=None,
+        help="aday-v2 tanımı için basılacak nüsha numaraları (ör. 1-200 ya da 1-3,10)",
+    )
+    parser.add_argument(
+        "--cikti-nushalar",
+        type=Path,
+        default=None,
+        help="Numaralı nüsha baskı PDF'inin yolu",
+    )
     args = parser.parse_args()
 
     if args.tanim is not None:
@@ -569,6 +666,11 @@ def main() -> None:
             hedef_sen = args.cikti_sentetik or hedef_pdf.with_name(f"{hedef_pdf.stem}-sentetik.pdf")
             _sentetik_pdf_uret(hedef_pdf, geo, ref_veri, hedef_sen)
         print(f"Üretildi ({geo['toplam_sayfa']} sayfa): {hedef_pdf} & {hedef_geo}")
+        if args.nushalar is not None:
+            nolar = nusha_araligi_coz(args.nushalar)
+            hedef_nusha = args.cikti_nushalar or hedef_pdf.with_name(f"{hedef_pdf.stem}-nushalar.pdf")
+            liste = numarali_nushalar_uret(hedef_pdf, geo, nolar, hedef_nusha)
+            print(f"Numaralı nüshalar ({len(liste)} nüsha, {liste[0]['etiket']}–{liste[-1]['etiket']}): {hedef_nusha}")
         return
 
     tanim = json.loads((aday_dir / "aday-form-tanim.json").read_text(encoding="utf-8"))
@@ -586,6 +688,14 @@ def main() -> None:
     _raster_kopya(sentetik_pdf, sentetik_150_pdf, dpi=150)
 
     stres_ciftleri_uret(bos_pdf, geometri, pilot_a, pilot_dir / "temiz.pdf", aday_dir)
+
+    # aday-v2: aynı form, her nüshaya benzersiz nüsha kodu (#105). Örnek olarak 3 numaralı nüsha.
+    v2_tanim_yol = aday_dir / "aday-form-v2-tanim.json"
+    if v2_tanim_yol.is_file():
+        v2_tanim = json.loads(v2_tanim_yol.read_text(encoding="utf-8"))
+        v2_bos_pdf = aday_dir / "aday-form-v2-bos.pdf"
+        v2_geo = sablon_uret(v2_tanim, v2_bos_pdf, aday_dir / "aday-form-v2-geometri.json")
+        numarali_nushalar_uret(v2_bos_pdf, v2_geo, [1, 2, 3], aday_dir / "aday-form-v2-nushalar-ornek.pdf")
 
     turler_tanim_yol = aday_dir / "turler-ornek-tanim.json"
     turler_beklenen_yol = aday_dir / "turler-ornek-beklenen.json"
