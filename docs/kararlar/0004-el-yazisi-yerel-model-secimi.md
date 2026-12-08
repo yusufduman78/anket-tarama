@@ -48,14 +48,16 @@ Karar, seçim sırasında hiç kullanılmamış `tarama-2026-12-01` kümesinde (
 
 | Ortam | Seçenek | Açık CER / WER | Kısa tam (Ham / Öneri) | Boş halüsinasyon | GPU bellek tepesi |
 |---|---|---|---|---|---|
-| Windows 11, RTX 4050 Laptop 6 GB, Ollama `0.40.21` | B. `qwen3.5:4b` | `0.110` / `0.451` | `6/12` / `7/12` | `0` | — |
-| Windows 11, RTX 4050 Laptop 6 GB, Ollama `0.40.21` | **C. hibrit** | **`0.074`** / `0.451` | `6/12` / `7/12` | `0` | `3842 MiB` |
-| Windows 11 Pro, RTX 3050 Ti Laptop **4 GB**, Ollama `0.40.21` | B. `qwen3.5:4b` | `0.102` / `0.451` | `5/12` / `6/12` | — | `2569 MiB` |
-| Windows 11 Pro, RTX 3050 Ti Laptop **4 GB**, Ollama `0.40.21` | **C. hibrit** (iki geçiş) | **`0.074`** / `0.451` | `6/12` / `7/12` | — | `2571 MiB` |
+| Windows 11, RTX 4050 Laptop 6 GB, Ollama `0.40.21` | B. `qwen3.5:4b` | `0.110` / `0.451` | `6/12` / `7/12` | ölçülmedi¹ | — |
+| Windows 11, RTX 4050 Laptop 6 GB, Ollama `0.40.21` | **C. hibrit** | **`0.074`** / `0.451` | `6/12` / `7/12` | ölçülmedi¹ | `3842 MiB` |
+| Windows 11 Pro, RTX 3050 Ti Laptop **4 GB**, Ollama `0.40.21` | B. `qwen3.5:4b` | `0.102` / `0.451` | `5/12` / `6/12` | ölçülmedi¹ | `2569 MiB` |
+| Windows 11 Pro, RTX 3050 Ti Laptop **4 GB**, Ollama `0.40.21` | **C. hibrit** (iki geçiş) | **`0.074`** / `0.451` | `6/12` / `7/12` | ölçülmedi¹ | `2571 MiB` |
+
+¹ Kör kümede boş kutu yok; boş kutu davranışı aşağıda 30 Kasım kümesi için ayrıca verilmiştir.
 
 - **[Doğrulanmış]** Açık uçlu alanlarda C, kör kümede **%7,4 CER** verdi; kararın %12,3'ünün ve %20 yeniden açma eşiğinin altında. 4 GB kartta sonuç aynı çıktı (`29/391` grafem hata).
 - **[Doğrulanmış]** 4 GB kartta C, 27 alanın tamamını motor hatası veya kesilme olmadan işledi (iki geçişte toplam `49,38 sn`). Ollama iki modelin bir bölümünü sistem belleğinde tuttu.
-- **[Doğrulanmış]** 30 Kasım taramalarında C ile 4 GB kartta `8/9` boş alan doğru sınıflandı; `0/9` boş alanda uydurma metin ve `0/45` yanlış boş kabul gözlendi.
+- **[Doğrulanmış] Boş kutu davranışı (30 Kasım kümesi, 9 boş + 45 dolu alan):** 4 GB kartta C ile `8/9` boş alan doğru sınıflandı; `0/9` boş alanda uydurma metin ve `0/45` yanlış boş kabul gözlendi. Kör kümede boş kutu bulunmadığı için bu davranış orada ölçülemedi.
 - **[Doğrulanmış]** Kısa alanlar zayıf kaldı (`7/12`, ör. `Anket Tarama → Anket Toronun`). `Cinsiyet` 5. madde uyarınca işaretleme kutusuna taşınabilir; serbest yazı kalan `Uyruk` ve `Programı` için okuma iyileştirmesi gerekiyor.
 - **[Doğrulanmış]** `tarama-2026-11-30` tekrar ölçümü kararla birebir aynı çıkmadı (C: `0.142`, karar `0.123`; B bir boş kutuda uydurma metin üretti). Fark büyük olasılıkla Ollama sürümü (`0.40.19` → `0.40.21`) ve CUDA/Metal farkından kaynaklanıyor [Varsayım]. Bu yüzden kurulumda Ollama sürümü sabitlenmelidir.
 
@@ -83,7 +85,7 @@ Karar, seçim sırasında hiç kullanılmamış `tarama-2026-12-01` kümesinde (
 - **Yeniden değerlendirme koşulları:**
   - Kurum 4 GB VRAM GPU'sunda `Q8_0` (`3.2 GB`) OOM verirse `MoganOCR-TR-1.5`'in daha düşük nicelemeli (ör. `Q4_K_M`) sürümü denenir veya tüm el yazısı tekil `qwen3.5:4b` (Seçenek B) / motorsuz kırpım (Seçenek A) akışına çekilir.
   - Kurumda ayrık GPU bulunmazsa (`CPU` üzeri VLM hızı operatör süresini geçerse) varsayılan kurulum Seçenek A (`kirpma`) + `tesseract` (`tur`) kıyaslamasına göre güncellenir.
-  - **Daha iyi bir model veya yöntem çıkarsa:** Bu karar seçilen modeli ve hibrit yapıyı kalıcı kılmaz. Yeni aday (başka bir model, farklı ön işleme, farklı geçiş düzeni) önce aynı kör kümede (`tarama-2026-12-01`) ve boş kutulu `tarama-2026-11-30` kümesinde, aynı ölçütlerle (açık uçlu CER, kısa alan tam eşleşme, boş kutu halüsinasyonu, 4 GB VRAM'e sığma, süre) ölçülür. Belirgin üstünlük gösterirse yeni bir karar kaydı açılır ve bu kayıt `Yerine yeni karar alındı` durumuna getirilir. Uygulama motor seçimini zaten ayar olarak aldığı için değişiklik kod yapısını bozmaz.
+  - **Daha iyi bir model veya yöntem çıkarsa:** Bu karar seçilen modeli ve hibrit yapıyı kalıcı kılmaz. Yeni aday (başka bir model, istem, eşik, farklı ön işleme veya geçiş düzeni) mevcut kümelerde (`tarama-2026-11-30`, `tarama-2026-12-01`) aynı ölçütlerle (açık uçlu CER, kısa alan tam eşleşme, boş kutu halüsinasyonu, 4 GB VRAM'e sığma, süre) karşılaştırılabilir; bu kümeler artık karşılaştırma ölçümüdür. Seçim veya ayar bu sonuçlara bakılarak yapılırsa son doğrulama, seçimde ve ayarda hiç kullanılmamış **yeni bir kör kümeyle** yapılır. Belirgin üstünlük bu kümede de görülürse yeni bir karar kaydı açılır ve bu kayıt `Yerine yeni karar alındı` durumuna getirilir. Uygulama motor seçimini zaten ayar olarak aldığı için değişiklik kod yapısını bozmaz.
   - Gerçek kurum taramalarından oluşan kör test kümesinde açık uçlu CER `%20`'nin üstüne çıkar veya boş kutularda halüsinasyon gözlenirse prompt, eşik ve model seçimi bu karara ek ölçümle yeniden açılır.
 - **Ekip görüşü:**
   - `@BaranMata`: Şablon tasarımında kısa alanların OMR (`tek_secim`) seçeneğine taşınması ve okuma önizleme akışıyla uyum.
