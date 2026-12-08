@@ -10,6 +10,8 @@ import cv2
 import numpy as np
 import pymupdf
 
+from prototip.birlesik import akisi
+from prototip.inceleme import depo
 from prototip.sozlesme import nusha_kodu as nk
 from prototip.sozlesme import okuyucu as o
 from prototip.sozlesme import olc
@@ -192,6 +194,13 @@ class NushaKoduTesti(unittest.TestCase):
         self.assertEqual((c["birlesik_form_sayisi"], c["inceleme_gerekcesi"]), (0, "belirsiz_eslesme"))
         self.assertIsNone(c["hizalama"][0]["nusha_no"])
         self.assertIsNone(c["hizalama"][0]["nusha_kodu"])
+
+    def test_nusha_kodu_gerekceleri_birinci_oncelikte_yer_alir(self) -> None:
+        yeni = {"nusha_kodu_okunamadi", "farkli_nusha_kodlari"}
+        self.assertTrue(yeni.issubset(depo.ONCELIK_1_GEREKCELERI))
+        self.assertTrue(yeni.issubset(akisi.ONCELIK_1_GEREKCELERI))
+        for g in yeni:
+            self.assertEqual(depo._oncelik_hesapla({"bolum": "ust_bilgi", "inceleme_gerekcesi": g}), 1)
 
 
 if __name__ == "__main__":

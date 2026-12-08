@@ -37,6 +37,8 @@ ONCELIK_1_GEREKCELERI = {
     "kose_bulunamadi",
     "kose_tutarsiz",
     "optik_kod_okunamadi",
+    "nusha_kodu_okunamadi",
+    "farkli_nusha_kodlari",
 }
 
 KATMAN_B_SUTUNLARI = (
