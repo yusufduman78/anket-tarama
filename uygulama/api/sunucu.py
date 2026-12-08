@@ -24,8 +24,9 @@ from prototip.elyazisi.motor import (
     ollama_modellerini_listele,
 )
 
+from .baski import BaskiDefteri, BaskiHatasi
 from .gorsel import gorsel_yonlendirici
-from .oturum import DEPO_KOKU, EL_YAZISI_MOTORLARI, OkumaHazirDegil, OturumYoneticisi
+from .oturum import DEPO_KOKU, EL_YAZISI_MOTORLARI, PDF_KILIDI, OkumaHazirDegil, OturumYoneticisi
 
 YEREL_HOSTLAR = {"127.0.0.1", "localhost", "::1"}
 VARSAYILAN_WEB_DIST = DEPO_KOKU / "uygulama" / "web" / "dist"
@@ -35,7 +36,6 @@ EKLENTI_SOZLESMESI = [
         "id": "sablon-studyosu",
         "baslik": "Şablon Stüdyosu",
         "issue": 76,
-        "sorumlu": "BaranMata",
         "durum": "hazir",
         "aciklama": "aday-v1 ve 7 soru türü ile canlı PDF + geometri.json oluşturma alanı.",
     },
@@ -43,7 +43,6 @@ EKLENTI_SOZLESMESI = [
         "id": "okuma-onizleme",
         "baslik": "Okuma Önizleme",
         "issue": 76,
-        "sorumlu": "BaranMata",
         "durum": "hazir",
         "aciklama": "Hizalanmış form görüntüsü üzerinde renkli kutu ve ölçüm inceleme katmanı.",
     },
@@ -54,9 +53,14 @@ class KararIstegi(BaseModel):
     form_id: str
     alan_kodu: str
     islem: str
-    operator: str = "yerel_kullanici"
+    operator: str = "yerel_operator"
     son_deger: str | None = None
     acilis_utc: str | None = None
+
+
+class BaskiIstegi(BaseModel):
+    sablon_id: str
+    adet: int
 
 
 class GeriAlIstegi(BaseModel):
@@ -103,6 +107,9 @@ def uygulama_olustur(
     def okuma_hazir_degil(_istek: Request, exc: OkumaHazirDegil):
         # Okuması süren veya başarısız oturumun inceleme/sonuç uçları (#106)
         return JSONResponse(status_code=409, content={"detail": str(exc)})
+
+    # Basılan nüsha numaraları oturumların yanında, depo dışında tutulur (#105).
+    defter = BaskiDefteri(yonetici.kok_dizin.parent)
     dist_dizini = Path(web_dist) if web_dist is not None else VARSAYILAN_WEB_DIST
 
     @app.get("/api/saglik")
@@ -130,6 +137,34 @@ def uygulama_olustur(
     @app.get("/api/sablonlar")
     def sablonlar():
         return {"sablonlar": yonetici.yerlesik_sablonlar()}
+
+    @app.get("/api/baskilar")
+    def baskilar():
+        return {"sonraki_no": defter.sonraki_no(), "baskilar": defter.listele()}
+
+    @app.post("/api/baskilar", status_code=201)
+    async def baski_olustur(istek: BaskiIstegi):
+        try:
+            tanim = yonetici._yerlesik_sablon_bul(istek.sablon_id)
+        except (FileNotFoundError, ValueError) as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        try:
+            kayit = await run_in_threadpool(
+                defter.bas, istek.sablon_id, tanim["geometri"], tanim["sablon_pdf"], istek.adet, PDF_KILIDI
+            )
+        except BaskiHatasi as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return {"baski": kayit, "sonraki_no": defter.sonraki_no()}
+
+    @app.get("/api/baskilar/{baski_id}/pdf")
+    def baski_pdf(baski_id: int):
+        kayit = defter.getir(baski_id)
+        if kayit is None:
+            raise HTTPException(status_code=404, detail="Baskı bulunamadı.")
+        yol = defter.pdf_yolu(kayit)
+        if not yol.is_file():
+            raise HTTPException(status_code=404, detail="Baskı dosyası silinmiş; numaralar yine de kullanılmış sayılır.")
+        return FileResponse(str(yol), media_type="application/pdf", filename=kayit["dosya"])
 
     @app.get("/api/oturumlar")
     def oturumlar():

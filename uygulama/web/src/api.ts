@@ -5,6 +5,7 @@ export interface SablonBilgisi {
   sablon_surumu: string;
   toplam_sayfa: number | null;
   alan_sayisi: number;
+  nusha_kodlu?: boolean;
 }
 
 export interface IncelemeOzeti {
@@ -94,7 +95,6 @@ export interface EklentiTanimi {
   id: string;
   baslik: string;
   issue: number;
-  sorumlu: string;
   durum: string;
   aciklama: string;
 }
@@ -133,6 +133,36 @@ export function elYazisiDurumuGetir(): Promise<ElYazisiDurum> {
 
 export function sablonlariGetir(): Promise<{ sablonlar: SablonBilgisi[] }> {
   return jsonIstek<{ sablonlar: SablonBilgisi[] }>("/api/sablonlar");
+}
+
+export interface BaskiKaydi {
+  id: number;
+  sablon_id: string;
+  sablon_surumu: string;
+  ilk_no: number;
+  son_no: number;
+  adet: number;
+  sayfa_sayisi: number;
+  dosya: string;
+  olusturma_utc: string;
+  ilk_etiket: string;
+  son_etiket: string;
+}
+
+export function baskilariGetir(): Promise<{ sonraki_no: number; baskilar: BaskiKaydi[] }> {
+  return jsonIstek<{ sonraki_no: number; baskilar: BaskiKaydi[] }>("/api/baskilar");
+}
+
+export function baskiOlustur(sablonId: string, adet: number): Promise<{ baski: BaskiKaydi; sonraki_no: number }> {
+  return jsonIstek<{ baski: BaskiKaydi; sonraki_no: number }>("/api/baskilar", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sablon_id: sablonId, adet }),
+  });
+}
+
+export function baskiPdfUrl(id: number): string {
+  return `/api/baskilar/${id}/pdf`;
 }
 
 export function oturumlariGetir(): Promise<{ oturumlar: OturumMeta[] }> {
@@ -305,6 +335,7 @@ export interface Soru {
 export interface FormTanimi {
   sablon_surumu: string;
   sablon_kodu: number;
+  nusha_kodu?: boolean;
   baslik: string;
   yonerge: string;
   ust_alanlar: Soru[];

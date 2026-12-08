@@ -48,6 +48,7 @@ class WebUygulamaTestleri(unittest.TestCase):
             sablon_idleri = {s["id"] for s in sablonlar.json()["sablonlar"]}
             self.assertIn("aday-v1", sablon_idleri)
             self.assertIn("turler-ornek-v1", sablon_idleri)
+            self.assertIn("aday-v2", sablon_idleri)
 
             # DNS rebinding koruması: yabancı Host başlığı reddedilmeli
             yabanci = client.get("/api/saglik", headers={"Host": "evil.example"})

@@ -54,6 +54,13 @@ YERLESIK_SABLON_TANIMLARI = (
         "sablon_pdf": ADAY_FORM_KLASORU / "aday-form-bos.pdf",
     },
     {
+        "id": "aday-v2",
+        "ad": "Aday Form v2 (nüsha numaralı)",
+        "aciklama": "aday-v1 ile aynı form; her nüshanın altında benzersiz nüsha kodu var (#105)",
+        "geometri": ADAY_FORM_KLASORU / "aday-form-v2-geometri.json",
+        "sablon_pdf": ADAY_FORM_KLASORU / "aday-form-v2-bos.pdf",
+    },
+    {
         "id": "turler-ornek-v1",
         "ad": "Soru Türleri Örneği v1 (7 Tür)",
         "aciklama": "7 soru türünü gösteren örnek sözleşme (turler-ornek-geometri.json + turler-ornek-bos.pdf)",
@@ -185,6 +192,7 @@ class OturumYoneticisi:
                 "sablon_surumu": geom.get("sablon_surumu", tanim["id"]),
                 "toplam_sayfa": geom.get("toplam_sayfa"),
                 "alan_sayisi": alan_sayisi,
+                "nusha_kodlu": bool(geom.get("nusha_kodu")),
             })
         return sonuc
 

@@ -29,6 +29,7 @@ import pymupdf
 
 from prototip.birlesik.sozlesme_kirpici import sozlesme_alan_haritasi
 from prototip.sozlesme import okuyucu as o
+from prototip.sozlesme.nusha_kodu import nusha_kodu_ciz, nusha_kodu_sozlesmesini_dogrula
 
 URETICI_KLASORU = Path(__file__).resolve().parents[2] / "docs" / "arastirma" / "pilot-ornekleri" / "aday-form"
 if str(URETICI_KLASORU) not in sys.path:
@@ -343,7 +344,13 @@ def _okuma_sorunlari(pdf: Path, geometri_json: Path, geometri: dict) -> list[dic
                 "deger": "".join(str((i + h) % 10) for h in range(alan["hane_sayisi"])),
             }
     sorunlar = []
+    nc = nusha_kodu_sozlesmesini_dogrula(geometri)
     with pymupdf.open(pdf) as doc:
+        if nc:
+            # Nüsha kodlu form numarasız okunamaz; deneme okuması için geçici bir numara basılır
+            # (kaydedilen boş şablon numarasız kalır, numaralar baskı sırasında verilir).
+            for sayfa in doc:
+                nusha_kodu_ciz(sayfa, 1, nc)
         for ad, beklenen in (("Boş", {}), ("İşaretli", isaretli)):
             if beklenen:
                 uretici.formu_sentetik_doldur(doc, geometri, beklenen)

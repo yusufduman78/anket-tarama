@@ -18,6 +18,7 @@ import numpy as np
 import pymupdf
 
 from prototip.sozlesme import okuyucu as o
+from prototip.sozlesme.nusha_kodu import aday_v2_sentetik_sozlesme, nusha_bitleri_uret, nusha_kodlu_goruntuler
 
 MM = 72.0 / 25.4
 # docs/arastirma/pilot-ornekleri/tarama_taklidi.py profilleriyle aynı koşullar
@@ -73,6 +74,25 @@ def kodu_gri_bas(g: np.ndarray, s: o.Sozlesme, yarim_ton: bool) -> np.ndarray:
     koyu = bolge < 128
     if yarim_ton:
         rng = np.random.default_rng(68)
+        bolge[koyu] = np.where(rng.random(int(koyu.sum())) < 0.4, 40, 235).astype(np.uint8)
+    else:
+        bolge[koyu] = 155
+    return g
+
+
+def nusha_kodunu_gri_bas(g: np.ndarray, s: o.Sozlesme, yarim_ton: bool) -> np.ndarray:
+    """Nüsha kodu karelerini gerçek baskıdaki gibi yarım ton veya düz gri bas (şablon boyutlu sayfada)."""
+    g = g.copy()
+    nc = s.geometri["nusha_kodu"]
+    x0, y0 = s.mm_px(nc["x0_mm"] - 1, nc["y0_mm"] - 1)
+    x1, y1 = s.mm_px(
+        nc["x0_mm"] + nc["bit_sayisi"] * nc["adim_mm"] + 1,
+        nc["y0_mm"] + nc["boyut_mm"] + 1,
+    )
+    bolge = g[int(y0):int(y1), int(x0):int(x1)]
+    koyu = bolge < 128
+    if yarim_ton:
+        rng = np.random.default_rng(105)
         bolge[koyu] = np.where(rng.random(int(koyu.sum())) < 0.4, 40, 235).astype(np.uint8)
     else:
         bolge[koyu] = 155
@@ -398,6 +418,92 @@ def calistir(klasor: Path) -> list[dict]:
         oteki = [a for kod, a in alanlar.items() if kod not in tz_beklenen
                  and not (a["inceleme_karari"] == o.KABUL and a["durum"] == "boş")]
         kontrol(b, "öteki boş alanlar boş otomatik kabul", not oteki, ", ".join(a["alan_kodu"] for a in oteki))
+
+    # 7. aday-v2 sentetik nüsha kodu (#105)
+    s_v2 = o.Sozlesme(aday_v2_sentetik_sozlesme(s.geometri), s.sablonlar, kaynak=s.kaynak)
+    v2_sayfalar = nusha_kodlu_goruntuler(aday / "aday-form-sentetik.pdf", 37, s_v2.geometri["nusha_kodu"])
+    ref_v2 = olcek(pilot_a)
+    for kosul, goruntuler, ters_beklenen in (
+        ("düz", v2_sayfalar, []),
+        ("300 dpi", tarama_taklidi(v2_sayfalar, "300 dpi"), []),
+        ("200 dpi", tarama_taklidi(v2_sayfalar, "200 dpi"), []),
+        ("300 dpi + %1,2 dikey esneme", tarama_taklidi([dikey_esneme(g) for g in v2_sayfalar], "300 dpi"), []),
+        ("180° ters (300 dpi)", [cv2.rotate(g, cv2.ROTATE_180) for g in tarama_taklidi(v2_sayfalar, "300 dpi")], [1, 2]),
+        ("180° ters (200 dpi)", [cv2.rotate(g, cv2.ROTATE_180) for g in tarama_taklidi(v2_sayfalar, "200 dpi")], [1, 2]),
+        ("yarım ton gri baskı", [kodu_gri_bas(nusha_kodunu_gri_bas(g, s_v2, True), s_v2, True) for g in v2_sayfalar], []),
+        ("düz gri baskı", [kodu_gri_bas(nusha_kodunu_gri_bas(g, s_v2, False), s_v2, False) for g in v2_sayfalar], []),
+    ):
+        b = bolum(f"aday-v2 nüsha kodu: {kosul}")
+        c = o.oku(goruntuler, s_v2)  # sayfa_gruplamasi olmadan nüsha koduyla birleşmeli
+        k = form_karsilastir(c, ref_v2)
+        b["ozet"] = k
+        kontrol(b, "nüsha kodu N-000037 okundu ve form birleşti",
+                k["birlesik"] == 1 and c.get("nusha_no") == 37 and c.get("nusha_kodu") == "N-000037",
+                f"nusha={c.get('nusha_kodu')} gerekce={c.get('inceleme_gerekcesi')} {c.get('notlar')}")
+        if ters_beklenen:
+            kontrol(b, "180° ters sayfalar düzeltildi", c.get("ters_sayfalar") == ters_beklenen, str(c.get("ters_sayfalar")))
+        kontrol(b, "yanlış otomatik kabul yok", not k["yanlis"], ", ".join(k["yanlis"]))
+        kontrol(b, "tek seçim ve boş satırların hepsi otomatik kabul",
+                k["otomatik"] == tekil(ref_v2), f"{k['otomatik']}/{tekil(ref_v2)}")
+
+    b = bolum("aday-v2 nüsha kodu hata denetimi")
+    c_kodsuz = o.oku([sentetik[0]], s_v2)
+    kontrol(b, "nüsha kodsuz aday-v1 sayfası reddedildi",
+            c_kodsuz.get("birlesik_form_sayisi") == 0 and c_kodsuz.get("inceleme_gerekcesi") == "nusha_kodu_okunamadi",
+            str(c_kodsuz.get("inceleme_gerekcesi")))
+    nc_v2 = s_v2.geometri["nusha_kodu"]
+    bitler_37 = nusha_bitleri_uret(37, nc_v2)
+    dolu_idx = next(i for i in range(2, 23) if bitler_37[i] == 1)
+    bozuk_1 = v2_sayfalar[0].copy()
+    bx0, by0, bx1, by1 = s_v2.kutu_px(
+        {"x_mm": nc_v2["x0_mm"] + dolu_idx * nc_v2["adim_mm"], "y_mm": nc_v2["y0_mm"],
+         "w_mm": nc_v2["boyut_mm"], "h_mm": nc_v2["boyut_mm"]}, pay_mm=-0.3)
+    bozuk_1[by0:by1, bx0:bx1] = 255
+    c_bozuk1 = o.oku([bozuk_1], s_v2)
+    kontrol(b, "1 bit bozuk nüsha kodu reddedildi",
+            c_bozuk1.get("birlesik_form_sayisi") == 0 and c_bozuk1.get("inceleme_gerekcesi") == "nusha_kodu_okunamadi",
+            str(c_bozuk1.get("notlar")))
+    v2_38 = nusha_kodlu_goruntuler(aday / "aday-form-sentetik.pdf", 38, nc_v2)
+    c_farkli = o.oku([v2_sayfalar[0], v2_38[1]], s_v2)
+    kontrol(b, "farklı nüsha kodları birleştirilmedi",
+            c_farkli.get("birlesik_form_sayisi") == 0 and c_farkli.get("inceleme_gerekcesi") == "farkli_nusha_kodlari",
+            str(c_farkli.get("inceleme_gerekcesi")))
+    c_tekrar = o.oku([v2_sayfalar[0], v2_sayfalar[0]], s_v2)
+    kontrol(b, "aynı nüsha kodlu tekrarlanan sayfa reddedildi",
+            c_tekrar.get("birlesik_form_sayisi") == 0 and c_tekrar.get("inceleme_gerekcesi") == "tekrarlanan_sayfa",
+            str(c_tekrar.get("inceleme_gerekcesi")))
+
+    # 8. aday-v2 toplu nüsha bölme (#106)
+    b = bolum("aday-v2 toplu nüsha bölme (#106)")
+    v2_39 = nusha_kodlu_goruntuler(aday / "aday-form-sentetik.pdf", 39, nc_v2)
+    t37 = tarama_taklidi(v2_sayfalar, "300 dpi")
+    t38 = tarama_taklidi(v2_38, "300 dpi")
+    t39 = tarama_taklidi(v2_39, "300 dpi")
+    karisik_deste = [t39[1], t37[0], bozuk_1, t38[0], t37[1], t38[1], t39[0]]
+    toplu = o.toplu_oku(karisik_deste, s_v2, beklenen_aralik=range(37, 42))
+    kontrol(b, "3 nüsha karışıktan ayrıldı ve 1 bozuk sayfa eşleşmeyenlere ayrıldı",
+            toplu["ozet"]["form_sayisi"] == 3
+            and len(toplu["formlar"]) == 3
+            and [(e["kaynak_sayfa"], e["gerekce"]) for e in toplu["eslesmeyen_sayfalar"]]
+            == [(3, "nusha_kodu_okunamadi")],
+            str(toplu["ozet"]))
+    kontrol(b, "eksik nüshalar [40, 41] ve form_id / kaynak_sayfalar doğru",
+            toplu["ozet"]["eksik_nushalar"] == [40, 41]
+            and [f["form_id"] for f in toplu["formlar"]] == ["N-000037", "N-000038", "N-000039"]
+            and toplu["formlar"][0]["kaynak_sayfalar"] == [2, 5]
+            and toplu["formlar"][1]["kaynak_sayfalar"] == [4, 6]
+            and toplu["formlar"][2]["kaynak_sayfalar"] == [7, 1],
+            str([(f["form_id"], f["kaynak_sayfalar"]) for f in toplu["formlar"]]))
+    kontrol(b, "toplu birleştirilen 3 formda yanlış otomatik kabul yok",
+            all(not form_karsilastir(f, ref_v2)["yanlis"]
+                and form_karsilastir(f, ref_v2)["otomatik"] == tekil(ref_v2)
+                for f in toplu["formlar"]))
+    fotokopi = o.toplu_oku([t37[0], t37[1], t37[0], t37[1]], s_v2)
+    kontrol(b, "fotokopi (aynı numarayla 2 form) tekrarlanan_nusha olarak reddedildi",
+            fotokopi["ozet"]["form_sayisi"] == 0
+            and fotokopi["ozet"]["tekrarlanan_nushalar"] == [37]
+            and fotokopi["formlar"][0].get("inceleme_gerekcesi") == "tekrarlanan_nusha",
+            str(fotokopi["ozet"]))
     return bolumler
 
 
