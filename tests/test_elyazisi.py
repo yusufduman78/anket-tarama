@@ -372,6 +372,22 @@ class ElYazisiTestleri(unittest.TestCase):
         self.assertEqual(ozet["bos_halusinasyon"], 0)
         self.assertEqual([f["form"] for f in sonuc[0]["formlar"]], ["ADAY-01", "ADAY-02", "ADAY-03"])
 
+        # Her alanın çıktısı, hata olmasa da saklanır (sonradan model çalıştırmadan inceleme için).
+        for form in sonuc[0]["formlar"]:
+            self.assertEqual(len(form["alan_ciktilari"]), 9)
+        acik_03 = next(a for a in sonuc[0]["formlar"][2]["alan_ciktilari"] if a["alan_kodu"] == "ACIK_03")
+        self.assertIn("\n", acik_03["beklenen"])
+
+        ortam = kiyasla_modulu.ortam_bilgisi(["kirpma"])
+        self.assertIsNone(ortam["ollama_surumu"])  # Ollama motoru yoksa yerel sunucuya hiç gidilmez
+        self.assertEqual(ortam["motorlar"], ["kirpma"])
+        with tempfile.TemporaryDirectory() as td:
+            yol = kiyasla_modulu.cikti_kaydet(sonuc, ortam, "tarama-2026-12-01", Path(td))
+            self.assertTrue(yol.name.endswith("-tarama-2026-12-01.json"))
+            kayit = json.loads(yol.read_text(encoding="utf-8"))
+            self.assertEqual(set(kayit), {"ortam", "sonuclar"})
+            self.assertEqual(kayit["sonuclar"][0]["ozet"]["kirpilan"], 27)
+
     def test_on_isle_el_yazisi_siki_kirpma_ve_buyutme(self):
         # 40x900 ince kutuda yazı sadece solda [20..180]; sağdaki boşluk kırpılmalı ve yükseklik büyütülmeli.
         serit = np.full((40, 900), 245, dtype=np.uint8)
