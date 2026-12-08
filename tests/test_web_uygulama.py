@@ -393,5 +393,38 @@ class WebUygulamaTestleri(unittest.TestCase):
             self.assertIn("deneme hatası", yanit.json()["detail"])
 
 
+    def test_okuma_yanittan_once_biterse_ozet_doner(self):
+        """#115: arka plan okuması yükleme yanıtından önce biterse yanıt özeti de taşır."""
+        import threading
+
+        asil_start = threading.Thread.start
+
+        def baslat_ve_bekle(is_parcacigi):
+            asil_start(is_parcacigi)
+            if is_parcacigi.name.startswith("okuma-"):
+                is_parcacigi.join(60)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            app = uygulama_olustur(oturum_koku=Path(tmp) / "oturumlar", web_dist=Path(tmp) / "bos_dist")
+            client = TestClient(app, base_url="http://127.0.0.1")
+            with mock.patch.object(threading.Thread, "start", baslat_ve_bekle):
+                oku = client.post(
+                    "/api/oturumlar/oku",
+                    data={
+                        "form_id": "ERKEN-BITIS",
+                        "yerlesik_sablon": "aday-v1",
+                        "sayfa_gruplamasi": "doğrulanmış",
+                        "arka_planda": "true",
+                    },
+                    files={"pdf": ("aday-form-zor.pdf", ADAY_ZOR_PDF.read_bytes(), "application/pdf")},
+                )
+            self.assertEqual(oku.status_code, 200, oku.text)
+            govde = oku.json()
+            self.assertEqual(govde["oturum"]["okuma_durumu"], "tamam")
+            self.assertIsNotNone(govde["ozet"])
+            durum = client.get(f"/api/oturumlar/{govde['oturum']['oturum_id']}/durum").json()
+            self.assertGreater(durum["ozet"]["bekleyen"], 0)
+            self.assertEqual(govde["ozet"]["bekleyen"], durum["ozet"]["bekleyen"])
+
 if __name__ == "__main__":
     unittest.main()

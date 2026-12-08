@@ -538,7 +538,9 @@ class OturumYoneticisi:
         with self._ilerleme_kilidi:
             self._isler[oturum_id] = is_parcacigi
         is_parcacigi.start()
-        return {"oturum": self.oturum_getir(oturum_id), "ozet": None}
+        # Okuma bu satıra gelmeden bitmiş olabilir; o zaman özet de dönmeli ki arayüz
+        # bekleyen alanları görüp İnceleme'yi açsın (durum sorgusu yalnız "okunuyor"u izler).
+        return self.okuma_durumu(oturum_id)
 
     def okumayi_bekle(self, oturum_id: str, zaman_asimi: float | None = None) -> None:
         """Arka plandaki okumanın bitmesini bekle (testler ve kapanış için)."""
