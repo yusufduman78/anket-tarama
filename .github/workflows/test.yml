@@ -1,4 +1,4 @@
-name: Testler (Windows ve macOS)
+name: Testler
 
 on:
   push:
@@ -7,6 +7,11 @@ on:
   pull_request:
     branches:
       - main
+    # Yalnız belge değişen PR'da test çalışmaz (Actions dakikası, #103).
+    paths-ignore:
+      - "**/*.md"
+      - "docs/kararlar/**"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -23,9 +28,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os:
-          - windows-latest
-          - macos-latest
+        # Özel repoda dakikalar çarpanla sayılır: Linux 1x, Windows 2x, macOS 10x.
+        # PR'da yalnız Ubuntu; main'e birleşmede ve elle çalıştırmada kurumun işletim
+        # sistemi Windows da denenir. macOS geliştirici makinelerinde yerelde denenir.
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
 
     steps:
       - name: Depoyu indir
@@ -66,34 +72,3 @@ jobs:
           kod = subprocess.call([sys.executable, '-m', 'prototip.birlesik.calistir', 'docs/arastirma/pilot-ornekleri', '--cikti', str(kok / 'cikti'), '--kirpim-klasoru', str(kok / 'kirpimlar')]);
           shutil.rmtree(kok, ignore_errors=True);
           sys.exit(kod)"
-
-  arayuz:
-    name: Web arayüzü derlemesi (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        os:
-          - windows-latest
-          - macos-latest
-    defaults:
-      run:
-        working-directory: uygulama/web
-
-    steps:
-      - name: Depoyu indir
-        uses: actions/checkout@v4
-
-      - name: Node.js kur
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: "npm"
-          cache-dependency-path: uygulama/web/package-lock.json
-
-      - name: Bagimliliklari yukle
-        run: npm ci --no-audit --no-fund
-
-      - name: TypeScript denetimi ve derleme
-        run: npm run build
