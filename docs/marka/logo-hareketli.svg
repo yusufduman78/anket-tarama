@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="210" viewBox="0 0 200 210" role="img">
+  <title>Anket Tarama logosu (hareketli tarama ışığı)</title>
+  <defs>
+    <linearGradient id="iz" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff6b1a" stop-opacity="0"/>
+      <stop offset="1" stop-color="#ff6b1a" stop-opacity="0.45"/>
+    </linearGradient>
+  </defs>
+  <g fill="#16307f" stroke="#e2e8f0" stroke-width="1.5">
+    <rect x="0" y="0" width="16" height="16" rx="3"/>
+    <rect x="184" y="0" width="16" height="16" rx="3"/>
+    <rect x="0" y="194" width="16" height="16" rx="3"/>
+    <rect x="184" y="194" width="16" height="16" rx="3"/>
+  </g>
+  <path d="M78 14 H122 L180 200 H138 L100 74 L62 200 H20 Z" fill="#16307f" stroke="#e2e8f0" stroke-width="3" stroke-linejoin="round"/>
+  <g stroke="#ff6b1a" stroke-width="1" opacity="0.18">
+    <line x1="6" y1="40" x2="194" y2="40"/><line x1="6" y1="60" x2="194" y2="60"/>
+    <line x1="6" y1="80" x2="194" y2="80"/><line x1="6" y1="100" x2="194" y2="100"/>
+    <line x1="6" y1="120" x2="194" y2="120"/><line x1="6" y1="140" x2="194" y2="140"/>
+    <line x1="6" y1="160" x2="194" y2="160"/><line x1="6" y1="180" x2="194" y2="180"/>
+  </g>
+  <path d="M88 112 L97 122 L114 98" fill="none" stroke="#ff6b1a" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <animate attributeName="opacity" values="0.35;1;0.35" dur="2.4s" repeatCount="indefinite"/>
+  </path>
+  <g>
+    <animateTransform attributeName="transform" type="translate" values="0,-120;0,30;0,-120" dur="2.4s"
+      repeatCount="indefinite" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1"/>
+    <rect x="6" y="104" width="188" height="44" fill="url(#iz)"/>
+    <rect x="0" y="146" width="200" height="13" rx="6.5" fill="#ff6b1a"/>
+    <rect x="0" y="150" width="200" height="5" rx="2.5" fill="#ffd2b8"/>
+  </g>
+</svg>
