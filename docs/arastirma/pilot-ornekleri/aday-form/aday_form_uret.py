@@ -44,6 +44,8 @@ from soru_turleri.kisa_yazi import (  # noqa: E402
     UST_SATIR_ADIM_MM,
     UST_SUTUN_X_MM,
     ust_alanlari_ciz,
+    ust_secim_dogrula,
+    ust_secim_mi,
 )
 from soru_turleri.olcek import (  # noqa: E402
     BASLIK_YUK_MM,
@@ -152,6 +154,16 @@ def _tanimi_dogrula(
             gorulen.add(kod)
     if yinelenenler:
         raise ValueError(f"Yinelenen alan_kodu değerleri bulundu: {', '.join(yinelenenler)}")
+
+    for ua in ust_alanlar:
+        if ua.get("soru_turu") is None or ua.get("soru_turu") == "kisa_yazi":
+            continue
+        if not ust_secim_mi(ua):
+            raise ValueError(
+                f"ust_alanlar içinde desteklenmeyen soru_turu ({ua.get('soru_turu')!r}): {ua.get('alan_kodu')}. "
+                "Üst bilgide yalnız kisa_yazi ve tek_secim kullanılabilir."
+            )
+        ust_secim_dogrula(ua)
 
     for soru in ek_sorular:
         tur = soru.get("soru_turu")
@@ -388,7 +400,8 @@ def sablon_uret(tanim: dict, hedef_pdf: Path, geometri_json: Path) -> dict:
 
     # --- Dinamik Üst Bilgi Kutuları (`kisa_yazi`) ---
     y_ust_bas = max(44.0, round(yonerge_y + max(yonerge_yuk, 9.0) + 7.0, 2))
-    ust_kutular = ust_alanlari_ciz(baglam, ust_alanlar, y_ust_bas)
+    ust_secimler: list[dict] = []
+    ust_kutular = ust_alanlari_ciz(baglam, ust_alanlar, y_ust_bas, ust_secimler)
 
     # 4 üst alanla Sayfa 1'de ölçek tablosunun tam y=75.0 mm'de başlamasını koru
     y_olcek_bas = (
@@ -470,7 +483,7 @@ def sablon_uret(tanim: dict, hedef_pdf: Path, geometri_json: Path) -> dict:
         "ust_alanlar": ust_kutular,
         "olcek_satirlari": olcek_satirlari,
         "acik_uclu_alanlar": acik_kutular,
-        "alanlar": ek_alanlar,
+        "alanlar": [*ust_secimler, *ek_alanlar],
     }
     if nusha_kodlu:
         geometri["nusha_kodu"] = nusha_kodu_sozlesmesi()
