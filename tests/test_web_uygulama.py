@@ -449,5 +449,123 @@ class WebUygulamaTestleri(unittest.TestCase):
             self.assertEqual(list(oturum_koku.iterdir()), [])
 
 
+    def _v2_sablonu_ve_taramalar(self, tmp: Path):
+        """Sentetik aday-v2 sözleşmesi ve nüsha kodu basılmış iki karışık tarama dosyası üretir."""
+        import json
+
+        import cv2
+        import pymupdf
+
+        from prototip.sozlesme import nusha_kodu as nk
+
+        v1_geo = json.loads(ADAY_GEOMETRI.read_text(encoding="utf-8"))
+        v2_geo = nk.aday_v2_sentetik_sozlesme(v1_geo)
+        nc = v2_geo["nusha_kodu"]
+        n37 = nk.nusha_kodlu_goruntuler(ADAY_KLASOR / "aday-form-sentetik.pdf", 37, nc)
+        n38 = nk.nusha_kodlu_goruntuler(ADAY_KLASOR / "aday-form-sentetik.pdf", 38, nc)
+        with pymupdf.open(ADAY_KLASOR / "aday-form-sentetik.pdf") as d:
+            pix = d[0].get_pixmap(dpi=300, colorspace=pymupdf.csGRAY, alpha=False)
+            import numpy as np
+
+            kodsuz = np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.width).copy()
+
+        def pdf(goruntuler):
+            with pymupdf.open() as dst:
+                for g in goruntuler:
+                    h, w = g.shape
+                    ok, buf = cv2.imencode(".png", g)
+                    self.assertTrue(ok)
+                    dst.new_page(width=w * 72 / 300, height=h * 72 / 300).insert_image(
+                        pymupdf.Rect(0, 0, w * 72 / 300, h * 72 / 300), stream=buf.tobytes()
+                    )
+                return dst.tobytes()
+
+        # Karışık deste: 1. dosyada 37'nin 2. ve 38'in 1. sayfası, 2. dosyada kalanlar ve kodsuz bir sayfa
+        return (
+            json.dumps(v2_geo).encode("utf-8"),
+            pdf([n37[1], n38[0]]),
+            pdf([n37[0], n38[1], kodsuz]),
+        )
+
+    def test_nusha_kodlu_taramayi_formlara_boler(self):
+        """#106 3. adım: aday-v2 taramaları dosyaya değil nüsha numarasına göre formlara ayrılır."""
+        with tempfile.TemporaryDirectory() as tmp:
+            geo, d1, d2 = self._v2_sablonu_ve_taramalar(Path(tmp))
+            oturum_koku = Path(tmp) / "oturumlar"
+            client = TestClient(uygulama_olustur(oturum_koku=oturum_koku, web_dist=Path(tmp) / "bos_dist"),
+                                base_url="http://127.0.0.1")
+            sablon = {
+                "geometri": ("geometri.json", geo, "application/json"),
+                "sablon_pdf": ("bos.pdf", ADAY_BOS_PDF.read_bytes(), "application/pdf"),
+            }
+            oku = client.post(
+                "/api/oturumlar/oku",
+                data={"beklenen_nusha_araligi": "37-39"},
+                files=[("pdf", ("deste-1.pdf", d1, "application/pdf")),
+                       ("pdf", ("deste-2.pdf", d2, "application/pdf")),
+                       *sablon.items()],
+            )
+            self.assertEqual(oku.status_code, 200, oku.text)
+            oturum = oku.json()["oturum"]
+            oturum_id = oturum["oturum_id"]
+            self.assertTrue(oturum["nusha_modu"])
+            self.assertEqual(oturum["girdi_dosyalari"], ["deste-1.pdf", "deste-2.pdf"])
+            idler = [f["form_id"] for f in oturum["formlar"]]
+            self.assertEqual(idler, ["N-000037", "N-000038", "ESLESMEYEN-005"])
+            self.assertEqual(oturum["form_id"], "N-000037")
+            n37, n38, eslesmeyen = oturum["formlar"]
+            self.assertEqual((n37["birlesik_form_sayisi"], n37["kaynak_sayfalar"]), (1, [3, 1]))
+            self.assertEqual(n38["kaynak_sayfalar"], [2, 4])
+            self.assertEqual(eslesmeyen["tur"], "eslesmeyen_sayfa")
+            self.assertEqual(eslesmeyen["birlesik_form_sayisi"], 0)
+            self.assertEqual(eslesmeyen["inceleme_gerekcesi"], "nusha_kodu_okunamadi")
+            nusha = oturum["nusha_ozeti"]
+            self.assertEqual(nusha["eksik_nushalar"], [39])
+            self.assertEqual(nusha["aralik_disi"], [])
+            self.assertEqual(
+                nusha["eslesmeyen_sayfalar"],
+                [{"kaynak_sayfa": 5, "dosya": "deste-2.pdf", "dosya_sayfasi": 3, "gerekce": "nusha_kodu_okunamadi"}],
+            )
+
+            # Formun sayfaları ayrı PDF'e kopyalandı; önizleme iki sayfayı tek form okur
+            with __import__("pymupdf").open(oturum_koku / oturum_id / "girdi" / n37["girdi_dosyasi"]) as d:
+                self.assertEqual(len(d), 2)
+            v = client.get(f"/api/oturumlar/{oturum_id}/onizleme", params={"form_id": "N-000038"}).json()
+            self.assertTrue(v["form_okundu"])
+            self.assertEqual([s["sayfa_no"] for s in v["sayfalar"]], [1, 2])
+
+            kuyruk = client.get(f"/api/oturumlar/{oturum_id}/kuyruk").json()["kuyruk"]
+            es = [k for k in kuyruk if k["form_id"] == "ESLESMEYEN-005"]
+            self.assertEqual([(k["alan_kodu"], k["oncelik"]) for k in es], [("FORM_ESLESME", 1)])
+            self.assertEqual({k["form_id"] for k in kuyruk} - {"ESLESMEYEN-005"}, {"N-000037", "N-000038"})
+
+            sonuc = client.get(f"/api/oturumlar/{oturum_id}/sonuclar").json()
+            self.assertEqual([(f["form_id"], f["tur"], f["nusha_no"]) for f in sonuc["form_ozetleri"]],
+                             [("N-000037", "nusha", 37), ("N-000038", "nusha", 38),
+                              ("ESLESMEYEN-005", "eslesmeyen_sayfa", None)])
+
+    def test_nusha_araligi_dogrulanir(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            oturum_koku = Path(tmp) / "oturumlar"
+            client = TestClient(uygulama_olustur(oturum_koku=oturum_koku, web_dist=Path(tmp) / "bos_dist"),
+                                base_url="http://127.0.0.1")
+            for aralik in ("1-", "5-2", "a-b", "0-3"):
+                with self.subTest(aralik=aralik):
+                    y = client.post("/api/oturumlar/oku", data={"beklenen_nusha_araligi": aralik},
+                                    files={"pdf": ("a.pdf", ADAY_ZOR_PDF.read_bytes(), "application/pdf")})
+                    self.assertEqual(y.status_code, 400)
+            # Nüsha kodsuz (aday-v1) şablonda aralık anlamsızdır
+            y = client.post("/api/oturumlar/oku", data={"beklenen_nusha_araligi": "1-10"},
+                            files={"pdf": ("a.pdf", ADAY_ZOR_PDF.read_bytes(), "application/pdf")})
+            self.assertEqual(y.status_code, 400)
+            self.assertIn("aday-v2", y.json()["detail"])
+            self.assertEqual(list(oturum_koku.iterdir()), [])
+
+        from uygulama.api.oturum import nusha_araligi_coz
+
+        self.assertEqual(nusha_araligi_coz("1-3, 7;9 9"), [1, 2, 3, 7, 9])
+        self.assertIsNone(nusha_araligi_coz("  "))
+
+
 if __name__ == "__main__":
     unittest.main()

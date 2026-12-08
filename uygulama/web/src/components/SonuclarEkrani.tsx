@@ -1,6 +1,6 @@
 import { Download, FileSpreadsheet, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { indirmeUrl, sonuclariGetir, type SonuclarYaniti } from "../api";
+import { araliklariKisalt, indirmeUrl, sonuclariGetir, type SonuclarYaniti } from "../api";
 import { gerekceMetni } from "../gerekceler";
 
 interface Props {
@@ -117,6 +117,8 @@ export function SonuclarEkrani({ oturumId }: Props) {
             </div>
           </section>
 
+          {veri.oturum.nusha_ozeti && <NushaPaneli ozet={veri.oturum.nusha_ozeti} />}
+
           {(veri.form_ozetleri?.length ?? 0) > 1 && (
             <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
               <h3 id="form-ozet-baslik" className="mb-3 text-base font-semibold text-slate-900">
@@ -228,5 +230,64 @@ export function SonuclarEkrani({ oturumId }: Props) {
         </>
       )}
     </div>
+  );
+}
+
+/** Nüsha kodlu taramada eksik, aralık dışı ve tekrarlanan nüshalar ile hiçbir forma katılmayan sayfalar (#106). */
+function NushaPaneli({ ozet }: { ozet: NonNullable<SonuclarYaniti["oturum"]["nusha_ozeti"]> }) {
+  const sorunVar =
+    ozet.eksik_nushalar.length + ozet.aralik_disi.length + ozet.tekrarlanan_nushalar.length + ozet.eslesmeyen_sayfalar.length > 0;
+  return (
+    <section
+      className={`rounded-2xl border p-5 shadow-xs ${sorunVar ? "border-amber-300 bg-amber-50/60" : "border-emerald-200 bg-emerald-50/50"}`}
+      aria-labelledby="nusha-baslik"
+    >
+      <h3 id="nusha-baslik" className="mb-2 text-base font-semibold text-slate-900">
+        Nüsha denetimi{ozet.beklenen_aralik ? ` · beklenen ${ozet.beklenen_aralik}` : ""}
+      </h3>
+      {!sorunVar && (
+        <p className="text-sm text-emerald-800">
+          {ozet.beklenen_aralik
+            ? "Beklenen bütün nüshalar tarandı; tekrar eden nüsha veya eşleşmeyen sayfa yok."
+            : "Tekrar eden nüsha veya eşleşmeyen sayfa yok. Eksik nüsha denetimi için yüklemede beklenen aralığı girin."}
+        </p>
+      )}
+      <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
+        {ozet.eksik_nushalar.length > 0 && (
+          <>
+            <dt className="font-medium text-amber-900">Taranmamış nüshalar ({ozet.eksik_nushalar.length})</dt>
+            <dd className="text-slate-800">{araliklariKisalt(ozet.eksik_nushalar)}</dd>
+          </>
+        )}
+        {ozet.aralik_disi.length > 0 && (
+          <>
+            <dt className="font-medium text-amber-900">Aralık dışı nüshalar</dt>
+            <dd className="text-slate-800">{araliklariKisalt(ozet.aralik_disi)}</dd>
+          </>
+        )}
+        {ozet.tekrarlanan_nushalar.length > 0 && (
+          <>
+            <dt className="font-medium text-amber-900">Aynı sayfası iki kez taranan nüshalar</dt>
+            <dd className="text-slate-800">
+              {araliklariKisalt(ozet.tekrarlanan_nushalar)} · fotokopi veya iki kez taranmış sayfa olabilir; incelemede
+            </dd>
+          </>
+        )}
+        {ozet.eslesmeyen_sayfalar.length > 0 && (
+          <>
+            <dt className="font-medium text-amber-900">Hiçbir forma katılmayan sayfalar</dt>
+            <dd className="text-slate-800">
+              <ul className="space-y-0.5">
+                {ozet.eslesmeyen_sayfalar.map((e) => (
+                  <li key={e.kaynak_sayfa}>
+                    {e.dosya}, {e.dosya_sayfasi}. sayfa: {gerekceMetni(e.gerekce) ?? e.gerekce ?? "nüsha kodu okunamadı"}
+                  </li>
+                ))}
+              </ul>
+            </dd>
+          </>
+        )}
+      </dl>
+    </section>
   );
 }

@@ -148,6 +148,7 @@ def uygulama_olustur(
         el_yazisi_acik_model: str | None = Form(None),
         el_yazisi_son_duzeltme: bool = Form(False),
         arka_planda: bool = Form(False),
+        beklenen_nusha_araligi: str | None = Form(None),
     ):
         # Birden çok dosya aynı `pdf` alanıyla gönderilir; her dosya bir form olarak okunur (#106).
         girdiler = [(dosya.filename or "tarama.pdf", await dosya.read()) for dosya in pdf]
@@ -167,6 +168,7 @@ def uygulama_olustur(
                 el_yazisi_acik_model=el_yazisi_acik_model,
                 el_yazisi_son_duzeltme=el_yazisi_son_duzeltme,
                 arka_planda=arka_planda,
+                beklenen_nusha_araligi=beklenen_nusha_araligi,
             )
 
         try:

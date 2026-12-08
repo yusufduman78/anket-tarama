@@ -39,10 +39,37 @@ export interface OturumMeta {
   /** #106: bir oturumda birden çok form; eski oturumlarda yoktur. */
   form_sayisi?: number;
   formlar?: OturumFormu[];
+  /** #106: nüsha kodlu (aday-v2) şablonda sayfalar nüsha numarasına göre formlara ayrılır. */
+  nusha_modu?: boolean;
+  girdi_dosyalari?: string[];
+  nusha_ozeti?: NushaOzeti;
+}
+
+export interface NushaOzeti {
+  beklenen_aralik: string | null;
+  eksik_nushalar: number[];
+  aralik_disi: number[];
+  tekrarlanan_nushalar: number[];
+  eslesmeyen_sayfalar: { kaynak_sayfa: number; dosya: string; dosya_sayfasi: number; gerekce: string | null }[];
+}
+
+/** [1,2,3,7] → "1–3, 7" */
+export function araliklariKisalt(sayilar: number[]): string {
+  const parcalar: string[] = [];
+  let i = 0;
+  while (i < sayilar.length) {
+    let j = i;
+    while (j + 1 < sayilar.length && sayilar[j + 1] === sayilar[j] + 1) j++;
+    parcalar.push(j > i ? `${sayilar[i]}–${sayilar[j]}` : `${sayilar[i]}`);
+    i = j + 1;
+  }
+  return parcalar.join(", ");
 }
 
 export interface OturumFormu {
   form_id: string;
+  tur?: "dosya" | "nusha" | "eslesmeyen_sayfa";
+  nusha_no?: number | null;
   girdi_dosyasi: string;
   okuma_durumu?: string;
   birlesik_form_sayisi: number;
@@ -120,6 +147,8 @@ export interface SonuclarYaniti {
 
 export interface FormOzeti {
   form_id: string;
+  tur?: "dosya" | "nusha" | "eslesmeyen_sayfa";
+  nusha_no?: number | null;
   girdi_dosyasi: string | null;
   birlesik_form_sayisi: number;
   inceleme_gerekcesi: string | null;

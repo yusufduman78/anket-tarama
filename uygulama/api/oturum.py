@@ -19,6 +19,7 @@ from prototip.birlesik.akisi import disa_aktar, sozlesme_form_oku
 from prototip.elyazisi.motor import MetinMotoru, motor_olustur
 from prototip.inceleme.depo import KABUL_KARARLARI, IncelemeDeposu
 from prototip.sozlesme import okuyucu as sozlesme_okuyucu
+from prototip.sozlesme.nusha_kodu import nusha_kodu_sozlesmesini_dogrula
 
 # PyMuPDF aynı anda birden çok iş parçacığından kullanılamaz; yalnızca PDF açan/çizen adımlar bu kilidi alır
 # (el yazısı modeli beklenirken kilit serbest bırakılır).
@@ -113,6 +114,58 @@ def oturum_formlari(meta: dict) -> list[dict]:
         "eksik_sayfalar": meta.get("eksik_sayfalar", []),
         "notlar": meta.get("notlar", []),
     }]
+
+
+EN_COK_BEKLENEN_NUSHA = 100_000
+
+
+def nusha_araligi_coz(metin: str | None) -> list[int] | None:
+    """`"1-200, 205"` biçimindeki beklenen nüsha aralığını sayılara çevir; boşsa `None`."""
+    if metin is None or not metin.strip():
+        return None
+    sayilar: set[int] = set()
+    for parca in re.split(r"[,;\s]+", metin.strip()):
+        if not parca:
+            continue
+        m = re.fullmatch(r"(\d+)(?:-(\d+))?", parca)
+        if not m:
+            raise ValueError(f"Beklenen nüsha aralığı anlaşılamadı: {parca!r} (örnek: 1-200, 205)")
+        bas = int(m.group(1))
+        son = int(m.group(2) or bas)
+        if bas < 1 or son < bas:
+            raise ValueError(f"Geçersiz nüsha aralığı: {parca!r}")
+        if len(sayilar) + (son - bas + 1) > EN_COK_BEKLENEN_NUSHA:
+            raise ValueError(f"Beklenen nüsha aralığı en çok {EN_COK_BEKLENEN_NUSHA} numara içerebilir.")
+        sayilar.update(range(bas, son + 1))
+    return sorted(sayilar) or None
+
+
+def _kaynak_sayfa_haritasi(girdi_dir: Path, dosyalar: list[str]) -> list[tuple[str, int]]:
+    """`toplu_oku`'nun 1'den başlayan birikimli sayfa sırası → (dosya, dosyadaki 0 tabanlı sayfa)."""
+    harita: list[tuple[str, int]] = []
+    for ad in dosyalar:
+        if ad.lower().endswith(".pdf"):
+            with pymupdf.open(girdi_dir / ad) as doc:
+                harita.extend((ad, i) for i in range(len(doc)))
+        else:
+            harita.append((ad, 0))
+    return harita
+
+
+def _sayfalardan_pdf(girdi_dir: Path, kaynaklar: list[tuple[str, int]], hedef: Path) -> None:
+    """Kaynak sayfaları (yeniden sıkıştırmadan) tek bir PDF'e kopyala; önizleme bu dosyadan üretilir."""
+    hedef.parent.mkdir(parents=True, exist_ok=True)
+    with pymupdf.open() as yeni:
+        for ad, sayfa in kaynaklar:
+            yol = girdi_dir / ad
+            if ad.lower().endswith(".pdf"):
+                with pymupdf.open(yol) as kaynak:
+                    yeni.insert_pdf(kaynak, from_page=sayfa, to_page=sayfa)
+            else:
+                with pymupdf.open(yol) as resim:
+                    rect = resim[0].rect
+                    yeni.new_page(width=rect.width, height=rect.height).insert_image(rect, filename=str(yol))
+        yeni.save(hedef)
 
 
 class OkumaHazirDegil(Exception):
@@ -377,6 +430,7 @@ class OturumYoneticisi:
         motor_nesnesi: MetinMotoru | None = None,
         arka_planda: bool = False,
         girdiler: list[tuple[str, bytes]] | None = None,
+        beklenen_nusha_araligi: str | None = None,
     ) -> dict:
         """Yüklenen taranmış PDF'i sözleşme akışından geçirip inceleme deposunu hazırla.
 
@@ -396,6 +450,7 @@ class OturumYoneticisi:
         for ad, bayt in girdiler:
             if not bayt:
                 raise ValueError(f"Taranmış PDF dosyası boş olamaz: {ad}")
+        beklenen_nushalar = nusha_araligi_coz(beklenen_nusha_araligi)
 
         temiz_motor = (el_yazisi_motoru or "").strip().lower()
         temiz_model = (el_yazisi_model or "").strip() or None
@@ -496,13 +551,23 @@ class OturumYoneticisi:
 
             with PDF_KILIDI:
                 sozlesme = sozlesme_okuyucu.sozlesme_yukle(geom_yol, bos_pdf_yol)
+            # Nüsha kodlu (aday-v2) şablonda sayfalar dosyaya değil nüsha numarasına göre formlara ayrılır (#106).
+            nusha_modu = nusha_kodu_sozlesmesini_dogrula(sozlesme.geometri) is not None
+            girdi_dosyalari = [f["girdi_dosyasi"] for f in formlar]
+            if nusha_modu:
+                formlar = []
+                temiz_gruplama = "doğrulanmış"  # sayfalar nüsha numarasıyla eşleşir
+            elif beklenen_nushalar is not None:
+                raise ValueError("Beklenen nüsha aralığı yalnız nüsha kodlu (aday-v2) şablonlarda kullanılabilir.")
 
             meta = {
                 "oturum_id": oturum_id,
                 "olusturma_zamani_utc": zaman.isoformat(),
-                "form_id": formlar[0]["form_id"],
+                "form_id": formlar[0]["form_id"] if formlar else "Nüsha kodlu tarama",
                 "form_sayisi": len(formlar),
                 "formlar": formlar,
+                "nusha_modu": nusha_modu,
+                "girdi_dosyalari": girdi_dosyalari,
                 "sablon_id": sablon_etiket,
                 "sablon_surumu": sozlesme.geometri.get("sablon_surumu"),
                 "motor": None,
@@ -510,7 +575,7 @@ class OturumYoneticisi:
                 "el_yazisi_model": temiz_model,
                 "el_yazisi_acik_model": temiz_acik_model,
                 "el_yazisi_son_duzeltme": son_duzeltme_bayrak,
-                "girdi_dosyasi": formlar[0]["girdi_dosyasi"],
+                "girdi_dosyasi": girdi_dosyalari[0],
                 "sayfa_gruplamasi": temiz_gruplama,
                 "birlesik_form_sayisi": 0,
                 "inceleme_gerekcesi": None,
@@ -535,7 +600,7 @@ class OturumYoneticisi:
                 "el_yazisi_toplam": el_yazisi_toplam,
                 "form_tamamlanan": 0,
                 "form_toplam": len(formlar),
-                "form_id": formlar[0]["form_id"],
+                "form_id": formlar[0]["form_id"] if formlar else None,
                 "baslangic_utc": zaman.isoformat(),
             }
         self._meta_yaz(oturum_dir, meta)
@@ -553,35 +618,136 @@ class OturumYoneticisi:
                     kayit["asama"] = "el_yazisi"
                     kayit["el_yazisi_tamamlanan"] += 1
 
+        def nusha_ile_oku() -> list[dict]:
+            """Tüm sayfaları nüsha numarasına göre formlara ayır (`toplu_oku`) ve her formu Katman A'ya çevir."""
+            with PDF_KILIDI:
+                goruntuler = sozlesme_okuyucu.girdi_goruntuleri([girdi_dir / ad for ad in girdi_dosyalari])
+                kaynak_harita = _kaynak_sayfa_haritasi(girdi_dir, girdi_dosyalari)
+            toplu = sozlesme_okuyucu.toplu_oku(
+                goruntuler,
+                sozlesme,
+                beklenen_aralik=beklenen_nushalar,
+                hizali_sayfalari_ekle=True,
+            )
+            del goruntuler
+            okunacaklar: list[tuple[dict, dict]] = []  # (oturum formu, okuma sonucu)
+            adlar: set[str] = set()
+            for f in toplu["formlar"]:
+                fid = _benzersiz(_guvenli_dosya_adi(str(f["form_id"]), "NUSHA"), adlar)
+                okunacaklar.append(({
+                    "form_id": fid,
+                    "tur": "nusha",
+                    "nusha_no": f.get("nusha_no"),
+                    "kaynak_sayfalar": f.get("kaynak_sayfalar", []),
+                }, f))
+            for e in toplu["eslesmeyen_sayfalar"]:
+                k = int(e["kaynak_sayfa"])
+                fid = _benzersiz(f"ESLESMEYEN-{k:03d}", adlar)
+                okunacaklar.append(({
+                    "form_id": fid,
+                    "tur": "eslesmeyen_sayfa",
+                    "nusha_no": None,
+                    "kaynak_sayfalar": [k],
+                }, {
+                    "birlesik_form_sayisi": 0,
+                    "inceleme_gerekcesi": e.get("gerekce") or "nusha_kodu_okunamadi",
+                    "notlar": list(e.get("notlar", [])),
+                }))
+            ozet = toplu.get("ozet", {})
+            meta["nusha_ozeti"] = {
+                "beklenen_aralik": (beklenen_nusha_araligi or "").strip() or None,
+                "eksik_nushalar": ozet.get("eksik_nushalar", []),
+                "aralik_disi": ozet.get("aralik_disi", []),
+                "tekrarlanan_nushalar": ozet.get("tekrarlanan_nushalar", []),
+                "eslesmeyen_sayfalar": [
+                    {
+                        "kaynak_sayfa": int(e["kaynak_sayfa"]),
+                        "dosya": kaynak_harita[int(e["kaynak_sayfa"]) - 1][0],
+                        "dosya_sayfasi": kaynak_harita[int(e["kaynak_sayfa"]) - 1][1] + 1,
+                        "gerekce": e.get("gerekce"),
+                    }
+                    for e in toplu["eslesmeyen_sayfalar"]
+                ],
+            }
+            if not okunacaklar:
+                raise ValueError("Taramada okunabilir sayfa bulunamadı.")
+            ilerlet(form_toplam=len(okunacaklar), form_tamamlanan=0)
+
+            sonuclar: list[dict] = []
+            with _SayacliMotor(aktif_motor, alan_okundu):
+                for sira, (form, okuma) in enumerate(okunacaklar):
+                    ilerlet(asama="hizalama", form_id=form["form_id"], el_yazisi_tamamlanan=0)
+                    # Formun sayfaları ayrı bir PDF'e kopyalanır: önizleme ve kaynak bağlantısı içindir.
+                    form["girdi_dosyasi"] = f"formlar/{form['form_id']}.pdf"
+                    with PDF_KILIDI:
+                        _sayfalardan_pdf(
+                            girdi_dir,
+                            [kaynak_harita[k - 1] for k in form["kaynak_sayfalar"]],
+                            girdi_dir / form["girdi_dosyasi"],
+                        )
+                    form_sonucu = sozlesme_form_oku(
+                        girdi_dir / form["girdi_dosyasi"],
+                        sozlesme,
+                        form_id=form["form_id"],
+                        kirpim_klasoru=kirpim_dir,
+                        motor=aktif_motor,
+                        pdf_kilidi=PDF_KILIDI,
+                        okuma_sonucu=okuma,
+                    )
+                    okuma.pop("hizali_sayfalar", None)  # 200 formda bellek birikmesin
+                    sonuclar.append(form_sonucu)
+                    form.update(
+                        okuma_durumu=OKUMA_TAMAM,
+                        birlesik_form_sayisi=form_sonucu.get("birlesik_form_sayisi", 0),
+                        inceleme_gerekcesi=form_sonucu.get("inceleme_gerekcesi"),
+                        sayfa_sira_hatasi=bool(form_sonucu.get("sayfa_sira_hatasi")),
+                        eksik_sayfalar=form_sonucu.get("eksik_sayfalar", []),
+                        notlar=form_sonucu.get("notlar", []),
+                    )
+                    formlar.append(form)
+                    ilerlet(form_tamamlanan=sira + 1)
+            return sonuclar
+
+        def dosyalarla_oku() -> list[dict]:
+            """Her yüklenen dosyayı ayrı bir form olarak oku (nüsha kodsuz şablonlar)."""
+            sonuclar: list[dict] = []
+            with _SayacliMotor(aktif_motor, alan_okundu):
+                for sira, form in enumerate(formlar):
+                    ilerlet(asama="hizalama", form_id=form["form_id"], el_yazisi_tamamlanan=0)
+                    form_sonucu = sozlesme_form_oku(
+                        girdi_dir / form["girdi_dosyasi"],
+                        sozlesme,
+                        form_id=form["form_id"],
+                        sayfa_gruplamasi=temiz_gruplama,
+                        kirpim_klasoru=kirpim_dir,
+                        motor=aktif_motor,
+                        pdf_kilidi=PDF_KILIDI,
+                    )
+                    sonuclar.append(form_sonucu)
+                    form.update(
+                        okuma_durumu=OKUMA_TAMAM,
+                        birlesik_form_sayisi=form_sonucu.get("birlesik_form_sayisi", 0),
+                        inceleme_gerekcesi=form_sonucu.get("inceleme_gerekcesi"),
+                        sayfa_sira_hatasi=bool(form_sonucu.get("sayfa_sira_hatasi")),
+                        eksik_sayfalar=form_sonucu.get("eksik_sayfalar", []),
+                        notlar=form_sonucu.get("notlar", []),
+                    )
+                    ilerlet(form_tamamlanan=sira + 1)
+            return sonuclar
+
         def oku() -> dict:
             try:
-                sonuclar: list[dict] = []
-                with _SayacliMotor(aktif_motor, alan_okundu):
-                    for sira, form in enumerate(formlar):
-                        ilerlet(asama="hizalama", form_id=form["form_id"], el_yazisi_tamamlanan=0)
-                        form_sonucu = sozlesme_form_oku(
-                            girdi_dir / form["girdi_dosyasi"],
-                            sozlesme,
-                            form_id=form["form_id"],
-                            sayfa_gruplamasi=temiz_gruplama,
-                            kirpim_klasoru=kirpim_dir,
-                            motor=aktif_motor,
-                            pdf_kilidi=PDF_KILIDI,
-                        )
-                        sonuclar.append(form_sonucu)
-                        form.update(
-                            okuma_durumu=OKUMA_TAMAM,
-                            birlesik_form_sayisi=form_sonucu.get("birlesik_form_sayisi", 0),
-                            inceleme_gerekcesi=form_sonucu.get("inceleme_gerekcesi"),
-                            sayfa_sira_hatasi=bool(form_sonucu.get("sayfa_sira_hatasi")),
-                            eksik_sayfalar=form_sonucu.get("eksik_sayfalar", []),
-                            notlar=form_sonucu.get("notlar", []),
-                        )
-                        ilerlet(form_tamamlanan=sira + 1)
+                if nusha_modu:
+                    sonuclar = nusha_ile_oku()
+                else:
+                    sonuclar = dosyalarla_oku()
                 ilerlet(asama="kaydetme")
                 disa_aktar(sonuclar, str(cikti_dir))
+                tek_form = len(sonuclar) == 1
                 ilk = sonuclar[0]
                 meta.update(
+                    form_id=formlar[0]["form_id"],
+                    form_sayisi=len(formlar),
                     sablon_surumu=ilk.get("sablon_surumu"),
                     motor=ilk.get("motor"),
                     birlesik_form_sayisi=sum(f.get("birlesik_form_sayisi", 0) for f in sonuclar),
@@ -667,6 +833,8 @@ class OturumYoneticisi:
         form_ozetleri = [
             {
                 "form_id": form["form_id"],
+                "tur": form.get("tur", "dosya"),
+                "nusha_no": form.get("nusha_no"),
                 "girdi_dosyasi": form.get("girdi_dosyasi"),
                 "birlesik_form_sayisi": form.get("birlesik_form_sayisi", 0),
                 "inceleme_gerekcesi": form.get("inceleme_gerekcesi"),

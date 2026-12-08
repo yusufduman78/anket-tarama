@@ -41,6 +41,8 @@ export function YuklemeEkrani({
   const [elModel, setElModel] = useState<string>("");
   const [elAcikModel, setElAcikModel] = useState<string>("");
   const [elSonDuzeltme, setElSonDuzeltme] = useState<boolean>(false);
+  /** Nüsha kodlu (aday-v2) şablonda beklenen nüsha numaraları, ör. "1-200" (#106). */
+  const [nushaAraligi, setNushaAraligi] = useState<string>("");
   const [elDurum, setElDurum] = useState<ElYazisiDurum | null>(null);
   const [yukleniyor, setYukleniyor] = useState<boolean>(false);
   const [hata, setHata] = useState<string | null>(null);
@@ -83,6 +85,7 @@ export function YuklemeEkrani({
       for (const dosya of pdfDosyalari) veri.append("pdf", dosya);
       veri.append("form_id", formId.trim() || "ANK-YEREL-0001");
       veri.append("sayfa_gruplamasi", gruplama);
+      if (nushaAraligi.trim()) veri.append("beklenen_nusha_araligi", nushaAraligi.trim());
       if (sablonModu === "yerlesik") {
         veri.append("yerlesik_sablon", yerlesikSablon);
       } else {
@@ -168,6 +171,25 @@ export function YuklemeEkrani({
                 <option value="doğrulanmış">Doğrulanmış (bu PDF&apos;teki sayfaların tek kişiye ait olduğunu onaylıyorum)</option>
               </select>
             </div>
+          </div>
+
+          <div>
+            <label htmlFor="nusha-araligi" className="block text-sm font-medium text-slate-700">
+              Beklenen nüsha aralığı <span className="font-normal text-slate-500">(yalnız nüsha kodlu aday-v2 formlar, isteğe bağlı)</span>
+            </label>
+            <input
+              id="nusha-araligi"
+              type="text"
+              value={nushaAraligi}
+              onChange={(e) => setNushaAraligi(e.target.value)}
+              placeholder="Örn. 1-200"
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-2 focus:outline-teal-600/20"
+            />
+            <p className="mt-1 text-xs text-slate-500">
+              Nüsha kodlu şablonda taramadaki sayfalar dosyadan bağımsız olarak nüsha numarasına göre formlara ayrılır;
+              form kimliği nüsha kodudur (N-000037) ve sayfa gruplaması gerekmez. Aralık verilirse hiç taranmamış
+              nüshalar Sonuçlar ekranında listelenir.
+            </p>
           </div>
 
           <fieldset className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
@@ -348,8 +370,8 @@ export function YuklemeEkrani({
 
           <p className="-mt-2 text-xs text-slate-500">
             {pdfDosyalari.length > 1
-              ? `${pdfDosyalari.length} dosya seçildi; her dosya ayrı bir form olarak okunur.`
-              : "Birden çok dosya seçebilirsiniz; her dosya ayrı bir form olarak okunur."}
+              ? `${pdfDosyalari.length} dosya seçildi; her dosya ayrı bir form olarak okunur (nüsha kodlu şablonda sayfalar nüsha koduna göre bölünür).`
+              : "Birden çok dosya seçebilirsiniz; her dosya ayrı bir form olarak okunur (nüsha kodlu şablonda sayfalar nüsha koduna göre bölünür)."}
           </p>
 
           {hata && (
