@@ -360,5 +360,94 @@ class WebUygulamaTestleri(unittest.TestCase):
             self.assertIn("deneme hatası", yanit.json()["detail"])
 
 
+    def test_cok_pdf_tek_oturumda_ayri_formlar(self):
+        """#106 2. adım: her PDF ayrı form; önizleme, kararlar ve sonuçlar form bazlı ayrışır."""
+        bayt = ADAY_ZOR_PDF.read_bytes()
+        with tempfile.TemporaryDirectory() as tmp:
+            app = uygulama_olustur(oturum_koku=Path(tmp) / "oturumlar", web_dist=Path(tmp) / "bos_dist")
+            client = TestClient(app, base_url="http://127.0.0.1")
+            oku = client.post(
+                "/api/oturumlar/oku",
+                data={"form_id": "YOK-SAYILIR", "sayfa_gruplamasi": "doğrulanmış", "yerlesik_sablon": "aday-v1"},
+                files=[
+                    ("pdf", ("kisi-a.pdf", bayt, "application/pdf")),
+                    ("pdf", ("kisi-b.pdf", bayt, "application/pdf")),
+                    ("pdf", ("kisi-a.pdf", bayt, "application/pdf")),
+                ],
+            )
+            self.assertEqual(oku.status_code, 200, oku.text)
+            oturum = oku.json()["oturum"]
+            oturum_id = oturum["oturum_id"]
+            idler = [f["form_id"] for f in oturum["formlar"]]
+            self.assertEqual(idler, ["kisi-a", "kisi-b", "kisi-a-2"])
+            self.assertEqual(oturum["form_sayisi"], 3)
+            self.assertEqual(oturum["birlesik_form_sayisi"], 3)
+            self.assertIsNone(oturum["inceleme_gerekcesi"])
+            self.assertTrue(all(f["okuma_durumu"] == "tamam" for f in oturum["formlar"]))
+            self.assertEqual(len(list((Path(tmp) / "oturumlar" / oturum_id / "girdi").iterdir())), 3)
+
+            kuyruk = client.get(f"/api/oturumlar/{oturum_id}/kuyruk").json()["kuyruk"]
+            self.assertEqual({k["form_id"] for k in kuyruk}, set(idler))
+            for k in kuyruk:
+                if k["kirpim_url"]:
+                    self.assertEqual(client.get(k["kirpim_url"]).status_code, 200)
+
+            # Yalnız kisi-b'nin OLCEK_02 alanına karar ver
+            karar = client.post(
+                f"/api/oturumlar/{oturum_id}/karar",
+                json={"form_id": "kisi-b", "alan_kodu": "OLCEK_02", "islem": "duzelt", "son_deger": "2"},
+            )
+            self.assertEqual(karar.status_code, 200, karar.text)
+
+            def onizleme_alani(form_id):
+                v = client.get(f"/api/oturumlar/{oturum_id}/onizleme", params={"form_id": form_id})
+                self.assertEqual(v.status_code, 200, v.text)
+                veri = v.json()
+                self.assertEqual(veri["form_id"], form_id)
+                self.assertEqual(veri["formlar"], idler)
+                alan = next(a for s in veri["sayfalar"] for a in s["alanlar"] if a["alan_kodu"] == "OLCEK_02")
+                return veri, alan
+
+            veri_b, alan_b = onizleme_alani("kisi-b")
+            self.assertTrue(alan_b["operator_karari"])
+            _, alan_a = onizleme_alani("kisi-a")
+            self.assertFalse(alan_a["operator_karari"])
+            goruntu = client.get(veri_b["sayfalar"][0]["goruntu_url"])
+            self.assertEqual(goruntu.status_code, 200)
+            self.assertIn("form=1", veri_b["sayfalar"][0]["goruntu_url"])
+            self.assertTrue((Path(tmp) / "oturumlar" / oturum_id / "onizleme-1" / "onizleme.json").is_file())
+            self.assertEqual(
+                client.get(f"/api/oturumlar/{oturum_id}/onizleme", params={"form_id": "yok"}).status_code, 404
+            )
+            self.assertEqual(client.get(f"/api/oturumlar/{oturum_id}/onizleme/sayfa-1.png?form=9").status_code, 404)
+
+            sonuc = client.get(f"/api/oturumlar/{oturum_id}/sonuclar").json()
+            self.assertEqual([f["form_id"] for f in sonuc["form_ozetleri"]], idler)
+            ozet_b = next(f for f in sonuc["form_ozetleri"] if f["form_id"] == "kisi-b")
+            ozet_a = next(f for f in sonuc["form_ozetleri"] if f["form_id"] == "kisi-a")
+            self.assertEqual(ozet_b["kabul"], ozet_a["kabul"] + 1)
+            self.assertEqual(len(sonuc["katman_b_satirlari"]), 3)
+
+            tek_kisi = client.post(f"/api/oturumlar/{oturum_id}/tek-kisi-olarak-oku")
+            self.assertEqual(tek_kisi.status_code, 400)
+
+    def test_cok_pdf_bozuk_dosya_tum_yuklemeyi_reddeder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            oturum_koku = Path(tmp) / "oturumlar"
+            client = TestClient(uygulama_olustur(oturum_koku=oturum_koku, web_dist=Path(tmp) / "bos_dist"),
+                                base_url="http://127.0.0.1")
+            yanit = client.post(
+                "/api/oturumlar/oku",
+                data={"yerlesik_sablon": "aday-v1"},
+                files=[
+                    ("pdf", ("iyi.pdf", ADAY_ZOR_PDF.read_bytes(), "application/pdf")),
+                    ("pdf", ("bozuk.pdf", b"bozuk", "application/pdf")),
+                ],
+            )
+            self.assertEqual(yanit.status_code, 400)
+            self.assertIn("bozuk.pdf", yanit.json()["detail"])
+            self.assertEqual(list(oturum_koku.iterdir()), [])
+
+
 if __name__ == "__main__":
     unittest.main()

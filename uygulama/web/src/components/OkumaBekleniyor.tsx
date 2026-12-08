@@ -1,5 +1,5 @@
 import { CircleAlert, Loader2 } from "lucide-react";
-import type { OturumMeta } from "../api";
+import { type OturumMeta, oturumEtiketi } from "../api";
 import { OkumaIlerlemesi } from "./OkumaIlerlemesi";
 import { Button } from "./ui/button";
 
@@ -16,7 +16,7 @@ export function OkumaBekleniyor({ oturum, onYuklemeyeDon }: { oturum: OturumMeta
         )}
         <div className="min-w-0">
           <h2 className="font-semibold text-foreground">
-            {suruyor ? `${oturum.form_id} okunuyor` : `${oturum.form_id} okunamadı`}
+            {suruyor ? `${oturumEtiketi(oturum)} okunuyor` : `${oturumEtiketi(oturum)} okunamadı`}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
             {suruyor

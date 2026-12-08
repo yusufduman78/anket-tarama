@@ -1,6 +1,14 @@
 import { CircleAlert, FileUp, FolderOpen, Layers, Loader2, ShieldCheck, Trash2 } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
-import { type ElYazisiDurum, type OturumMeta, type SablonBilgisi, elYazisiDurumuGetir, okumaBitmedi, taramaOku } from "../api";
+import {
+  type ElYazisiDurum,
+  type OturumMeta,
+  type SablonBilgisi,
+  elYazisiDurumuGetir,
+  okumaBitmedi,
+  oturumEtiketi,
+  taramaOku,
+} from "../api";
 import { OkumaIlerlemesi } from "./OkumaIlerlemesi";
 
 interface Props {
@@ -24,7 +32,9 @@ export function YuklemeEkrani({
   const [yerlesikSablon, setYerlesikSablon] = useState<string>(sablonlar[0]?.id ?? "aday-v1");
   const [formId, setFormId] = useState<string>("ANK-YEREL-0001");
   const [gruplama, setGruplama] = useState<string>("");
-  const [pdfDosya, setPdfDosya] = useState<File | null>(null);
+  /** Her dosya ayrı bir form olarak okunur (#106). */
+  const [pdfDosyalari, setPdfDosyalari] = useState<File[]>([]);
+  const cokDosya = pdfDosyalari.length > 1;
   const [geometriDosya, setGeometriDosya] = useState<File | null>(null);
   const [sablonPdfDosya, setSablonPdfDosya] = useState<File | null>(null);
   const [elMotoru, setElMotoru] = useState<string>("kapali");
@@ -56,7 +66,7 @@ export function YuklemeEkrani({
 
   async function gonder(e: FormEvent) {
     e.preventDefault();
-    if (!pdfDosya) {
+    if (pdfDosyalari.length === 0) {
       setHata("Lütfen taranmış bir PDF veya sayfa görüntüsü seçin.");
       return;
     }
@@ -70,7 +80,7 @@ export function YuklemeEkrani({
     setYukleniyor(true);
     try {
       const veri = new FormData();
-      veri.append("pdf", pdfDosya);
+      for (const dosya of pdfDosyalari) veri.append("pdf", dosya);
       veri.append("form_id", formId.trim() || "ANK-YEREL-0001");
       veri.append("sayfa_gruplamasi", gruplama);
       if (sablonModu === "yerlesik") {
@@ -133,11 +143,15 @@ export function YuklemeEkrani({
               <input
                 id="form-id"
                 type="text"
-                value={formId}
+                value={cokDosya ? "" : formId}
+                disabled={cokDosya}
                 onChange={(e) => setFormId(e.target.value)}
                 className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-2 focus:outline-teal-600/20"
-                placeholder="ANK-YEREL-0001"
+                placeholder={cokDosya ? "Dosya adlarından alınır" : "ANK-YEREL-0001"}
               />
+              {cokDosya && (
+                <p className="mt-1 text-xs text-slate-500">Birden çok dosyada her formun kimliği dosya adıdır.</p>
+              )}
             </div>
 
             <div>
@@ -320,16 +334,23 @@ export function YuklemeEkrani({
 
           <div>
             <label htmlFor="tarama-pdf" className="block text-sm font-medium text-slate-700">
-              Doldurulmuş / Taranmış Form PDF
+              Doldurulmuş / Taranmış Form PDF'leri
             </label>
             <input
               id="tarama-pdf"
               type="file"
+              multiple
               accept=".pdf,application/pdf,.png,.jpg,.jpeg"
-              onChange={(e) => setPdfDosya(e.target.files?.[0] ?? null)}
+              onChange={(e) => setPdfDosyalari(Array.from(e.target.files ?? []))}
               className="mt-1 block w-full rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-700 file:mr-3 file:rounded-md file:border-0 file:bg-teal-700 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-teal-800"
             />
           </div>
+
+          <p className="-mt-2 text-xs text-slate-500">
+            {pdfDosyalari.length > 1
+              ? `${pdfDosyalari.length} dosya seçildi; her dosya ayrı bir form olarak okunur.`
+              : "Birden çok dosya seçebilirsiniz; her dosya ayrı bir form olarak okunur."}
+          </p>
 
           {hata && (
             <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800">
@@ -344,7 +365,7 @@ export function YuklemeEkrani({
 
           {sonOkuma && okumaSuruyor && (
             <div role="status" className="rounded-lg border border-border bg-muted/40 px-3.5 py-3">
-              <p className="mb-2 text-sm font-medium text-foreground">{sonOkuma.form_id} okunuyor</p>
+              <p className="mb-2 text-sm font-medium text-foreground">{oturumEtiketi(sonOkuma)} okunuyor</p>
               <OkumaIlerlemesi ilerleme={sonOkuma.ilerleme} />
               <p className="mt-2 text-xs text-muted-foreground">
                 Okuma bitince inceleme ekranı açılır. Bu sırada başka bir tarama da yükleyebilirsiniz.
@@ -396,7 +417,7 @@ export function YuklemeEkrani({
                     className="min-w-0 flex-1 text-left"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-slate-900">{o.form_id}</span>
+                      <span className="font-semibold text-slate-900">{oturumEtiketi(o)}</span>
                       <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
                         <Layers className="h-3 w-3" aria-hidden="true" />
                         {o.sablon_surumu ?? o.sablon_id}

@@ -41,9 +41,10 @@ const ISLEM_ADLARI: Record<string, string> = {
 
 type Karar = Pick<KuyrukKarti, "form_id" | "alan_kodu">;
 
-function suz(kartlar: KuyrukKarti[], oncelik: number | null, gerekce: string | null) {
+function suz(kartlar: KuyrukKarti[], oncelik: number | null, gerekce: string | null, form: string | null = null) {
   return kartlar.filter(
     (k) =>
+      (form === null || k.form_id === form) &&
       (oncelik === null || k.oncelik === oncelik) &&
       (gerekce === null || (k.inceleme_gerekcesi ?? "") === gerekce),
   );
@@ -61,6 +62,8 @@ export function IncelemeEkrani({
   const [ozet, setOzet] = useState<IncelemeOzeti | null>(null);
   const [oncelikFiltre, setOncelikFiltre] = useState<number | null>(null);
   const [gerekceFiltre, setGerekceFiltre] = useState<string | null>(null);
+  const [formFiltre, setFormFiltre] = useState<string | null>(null);
+  const cokFormlu = useMemo(() => new Set(kuyruk.map((k) => k.form_id)).size > 1, [kuyruk]);
   const [seciliAnahtar, setSeciliAnahtar] = useState<string | null>(null);
   const [metinDeger, setMetinDeger] = useState<string>("");
   const [cokluSecim, setCokluSecim] = useState<string[]>([]);
@@ -102,22 +105,15 @@ export function IncelemeEkrani({
 
   useEffect(() => {
     setSeciliAnahtar(null);
+    setFormFiltre(null);
     sonKarar.current = null;
     yukle();
   }, [yukle]);
 
-  // Kutuların yakın planı ve alanın sayfadaki yeri için Okuma Önizleme verisi; yoksa bu bölümler gizlenir.
-  useEffect(() => {
-    setOnizleme(null);
-    if (!oturumId) return;
-    const iptal = new AbortController();
-    onizlemeGetir(oturumId, iptal.signal)
-      .then(setOnizleme)
-      .catch(() => undefined);
-    return () => iptal.abort();
-  }, [oturumId]);
-
-  const suzulmus = useMemo(() => suz(kuyruk, oncelikFiltre, gerekceFiltre), [kuyruk, oncelikFiltre, gerekceFiltre]);
+  const suzulmus = useMemo(
+    () => suz(kuyruk, oncelikFiltre, gerekceFiltre, formFiltre),
+    [kuyruk, oncelikFiltre, gerekceFiltre, formFiltre],
+  );
   const kart = useMemo(
     () => suzulmus.find((k) => kartAnahtari(k) === seciliAnahtar) ?? suzulmus[0] ?? null,
     [suzulmus, seciliAnahtar],
@@ -146,8 +142,22 @@ export function IncelemeEkrani({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kartKey]);
 
+  // Kutuların yakın planı ve alanın sayfadaki yeri için seçili alanın formunun Okuma Önizleme verisi;
+  // yoksa bu bölümler gizlenir. Çok formlu oturumda form değişince yeniden alınır (#106).
+  const kartFormu = kart?.form_id ?? null;
+  useEffect(() => {
+    setOnizleme(null);
+    if (!oturumId || !kartFormu) return;
+    const iptal = new AbortController();
+    onizlemeGetir(oturumId, iptal.signal, kartFormu)
+      .then(setOnizleme)
+      .catch(() => undefined);
+    return () => iptal.abort();
+  }, [oturumId, kartFormu]);
+
   const { sayfa, alan } = useMemo(() => {
     if (!kart || !onizleme) return { sayfa: null, alan: null };
+    if (onizleme.form_id && onizleme.form_id !== kart.form_id) return { sayfa: null, alan: null };
     for (const s of onizleme.sayfalar) {
       if (kart.sayfa_no !== null && s.sayfa_no !== kart.sayfa_no) continue;
       const a = s.alanlar.find((x) => x.alan_kodu === kart.alan_kodu);
@@ -173,6 +183,7 @@ export function IncelemeEkrani({
         // Geri alınan alan yeniden seçilir; süzgeç onu gizliyorsa süzgeç kaldırılır.
         setOncelikFiltre(null);
         setGerekceFiltre(null);
+        setFormFiltre((f) => (f === null || f === hedef.form_id ? f : null));
         setSeciliAnahtar(kartAnahtari(hedef));
         if (sonKarar.current && kartAnahtari(sonKarar.current) === kartAnahtari(hedef)) sonKarar.current = null;
         toast.info(`${hedef.alan_kodu} kararı geri alındı.`);
@@ -217,7 +228,7 @@ export function IncelemeEkrani({
         sonKarar.current = hedef;
         // Sıradaki alana geç: aynı süzgeçte, kaydedilen alanın yerine gelen alan.
         const yeni = (await kuyruguYenile()) ?? [];
-        const yeniSuzulmus = suz(yeni, oncelikFiltre, gerekceFiltre);
+        const yeniSuzulmus = suz(yeni, oncelikFiltre, gerekceFiltre, formFiltre);
         const sonraki = yeniSuzulmus[Math.min(Math.max(sira, 0), yeniSuzulmus.length - 1)];
         setSeciliAnahtar(sonraki ? kartAnahtari(sonraki) : null);
         toast.success(`${hedef.alan_kodu} ${ISLEM_ADLARI[islem] ?? "kaydedildi"}${sonDeger ? `: ${sonDeger}` : ""}`, {
@@ -231,7 +242,7 @@ export function IncelemeEkrani({
         setKaydediliyor(false);
       }
     },
-    [oturumId, kart, suzulmus, operator, onOzetGuncellendi, kuyruguYenile, oncelikFiltre, gerekceFiltre, geriAl],
+    [oturumId, kart, suzulmus, operator, onOzetGuncellendi, kuyruguYenile, oncelikFiltre, gerekceFiltre, formFiltre, geriAl],
   );
 
   const formEslesmeKarti = kart?.alan_kodu === "FORM_ESLESME";
@@ -422,6 +433,12 @@ export function IncelemeEkrani({
               }}
               gerekceFiltre={gerekceFiltre}
               onGerekceFiltre={setGerekceFiltre}
+              formFiltre={formFiltre}
+              onFormFiltre={(f) => {
+                setFormFiltre(f);
+                setOncelikFiltre(null);
+                setGerekceFiltre(null);
+              }}
             />
           </div>
 
@@ -455,6 +472,7 @@ export function IncelemeEkrani({
                     gerekce={kart.inceleme_gerekcesi}
                     onYenidenOkundu={onYenidenOkundu}
                     onSayfalaraBak={onSayfalaraBak}
+                    cokFormlu={cokFormlu}
                   />
                 ) : (
                   <KararPaneli

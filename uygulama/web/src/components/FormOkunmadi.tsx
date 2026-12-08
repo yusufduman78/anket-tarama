@@ -9,10 +9,12 @@ interface Props {
   onYenidenOkundu: (eskiOturumId: string, yeni: OturumMeta) => void;
   /** Verilirse kullanıcı onaylamadan önce sayfalara bakabilir. */
   onSayfalaraBak?: () => void;
+  /** Çok formlu oturumda yeniden okuma yapılamaz; sayfa onayı yüklemede verilir (#106). */
+  cokFormlu?: boolean;
 }
 
 /** Form okunmadığında nedenini söyler; yalnız sayfa onayı eksikse onaylayıp yeniden okutur. */
-export function FormOkunmadi({ oturumId, gerekce, onYenidenOkundu, onSayfalaraBak }: Props) {
+export function FormOkunmadi({ oturumId, gerekce, onYenidenOkundu, onSayfalaraBak, cokFormlu = false }: Props) {
   const [okunuyor, setOkunuyor] = useState(false);
   const [hata, setHata] = useState<string | null>(null);
 
@@ -36,7 +38,12 @@ export function FormOkunmadi({ oturumId, gerekce, onYenidenOkundu, onSayfalaraBa
           <strong>Form okunmadı.</strong> {gerekceMetni(gerekce)}
         </span>
       </p>
-      {gerekce === "belirsiz_eslesme" ? (
+      {gerekce === "belirsiz_eslesme" && cokFormlu ? (
+        <p className="mt-2">
+          Bu oturumda birden çok form var. Her PDF tek kişinin formuysa taramaları Tarama Yükle ekranından
+          &quot;Doğrulanmış&quot; sayfa gruplamasıyla yeniden yükleyin.
+        </p>
+      ) : gerekce === "belirsiz_eslesme" ? (
         <div className="mt-3 space-y-3">
           <p>
             PDF&apos;teki bütün sayfalar tek kişinin formuysa onaylayın. Emin değilseniz önce sayfalara bakın; farklı

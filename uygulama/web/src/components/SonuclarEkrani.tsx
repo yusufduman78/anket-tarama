@@ -1,6 +1,7 @@
 import { Download, FileSpreadsheet, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { indirmeUrl, sonuclariGetir, type SonuclarYaniti } from "../api";
+import { gerekceMetni } from "../gerekceler";
 
 interface Props {
   oturumId: string | null;
@@ -17,6 +18,12 @@ export function SonuclarEkrani({ oturumId }: Props) {
   const [veri, setVeri] = useState<SonuclarYaniti | null>(null);
   const [yukleniyor, setYukleniyor] = useState<boolean>(false);
   const [hata, setHata] = useState<string | null>(null);
+  /** Katman B tablosunda gösterilecek form (#106); null ise hepsi. */
+  const [formFiltre, setFormFiltre] = useState<string | null>(null);
+
+  useEffect(() => {
+    setFormFiltre(null);
+  }, [oturumId]);
 
   const yukle = useCallback(async () => {
     if (!oturumId) return;
@@ -110,9 +117,64 @@ export function SonuclarEkrani({ oturumId }: Props) {
             </div>
           </section>
 
+          {(veri.form_ozetleri?.length ?? 0) > 1 && (
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+              <h3 id="form-ozet-baslik" className="mb-3 text-base font-semibold text-slate-900">
+                Formlar ({veri.form_ozetleri!.length})
+              </h3>
+              <div tabIndex={0} role="region" aria-labelledby="form-ozet-baslik" className="table-wrapper rounded-xl border border-slate-200">
+                <table className="data-table w-full text-left text-xs text-slate-800">
+                  <thead>
+                    <tr>
+                      {["Form", "Dosya", "Okuma", "Kabul", "Bekleyen", ""].map((b) => (
+                        <th key={b} scope="col" className="whitespace-nowrap border-b border-slate-200 px-3 py-2 font-semibold text-slate-700">
+                          {b}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {veri.form_ozetleri!.map((f) => (
+                      <tr key={f.form_id} className={formFiltre === f.form_id ? "bg-teal-50" : "hover:bg-slate-50"}>
+                        <th scope="row" className="whitespace-nowrap border-b border-slate-100 px-3 py-2 font-semibold text-slate-900">
+                          {f.form_id}
+                        </th>
+                        <td className="whitespace-nowrap border-b border-slate-100 px-3 py-2 text-slate-500">{f.girdi_dosyasi}</td>
+                        <td className="border-b border-slate-100 px-3 py-2">
+                          {f.birlesik_form_sayisi > 0 ? (
+                            <span className="text-emerald-700">Okundu</span>
+                          ) : (
+                            <span className="text-rose-700">{gerekceMetni(f.inceleme_gerekcesi) ?? "Okunamadı"}</span>
+                          )}
+                        </td>
+                        <td className="border-b border-slate-100 px-3 py-2 tabular-nums">
+                          {f.kabul}/{f.toplam}
+                        </td>
+                        <td className={`border-b border-slate-100 px-3 py-2 tabular-nums ${f.bekleyen > 0 ? "font-semibold text-amber-800" : ""}`}>
+                          {f.bekleyen}
+                        </td>
+                        <td className="border-b border-slate-100 px-3 py-2 text-right">
+                          <button
+                            type="button"
+                            aria-pressed={formFiltre === f.form_id}
+                            onClick={() => setFormFiltre((s) => (s === f.form_id ? null : f.form_id))}
+                            className="rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200"
+                          >
+                            {formFiltre === f.form_id ? "Tümünü göster" : "Katman B'de göster"}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+
           <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
             <h3 id="katman-b-baslik" className="mb-3 text-base font-semibold text-slate-900">
               Katman B Analiz Tablosu (Yalnızca Kabul Edilen Değerler)
+              {formFiltre && <span className="ml-2 text-sm font-normal text-slate-500">· yalnız {formFiltre}</span>}
             </h3>
             <div
               tabIndex={0}
@@ -135,7 +197,9 @@ export function SonuclarEkrani({ oturumId }: Props) {
                   </tr>
                 </thead>
                 <tbody>
-                  {veri.katman_b_satirlari.map((satir, idx) => (
+                  {veri.katman_b_satirlari
+                    .filter((satir) => formFiltre === null || satir.form_id === formFiltre)
+                    .map((satir, idx) => (
                     <tr key={satir.form_id || idx} className="hover:bg-slate-50">
                       {veri.katman_b_sutunlari.map((sutun, sIdx) =>
                         sIdx === 0 ? (

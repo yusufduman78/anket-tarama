@@ -26,6 +26,9 @@ interface Props {
   onOncelikFiltre: (p: number | null) => void;
   gerekceFiltre: string | null;
   onGerekceFiltre: (g: string | null) => void;
+  /** Çok formlu oturumda form süzgeci (#106). */
+  formFiltre: string | null;
+  onFormFiltre: (f: string | null) => void;
 }
 
 export function AlanListesi({
@@ -37,25 +40,39 @@ export function AlanListesi({
   onOncelikFiltre,
   gerekceFiltre,
   onGerekceFiltre,
+  formFiltre,
+  onFormFiltre,
 }: Props) {
   const liste = useRef<HTMLDivElement>(null);
-  const cokForm = useMemo(() => new Set(tumKartlar.map((k) => k.form_id)).size > 1, [tumKartlar]);
+  const formSayilari = useMemo(() => {
+    const sayac = new Map<string, number>();
+    for (const k of tumKartlar) sayac.set(k.form_id, (sayac.get(k.form_id) ?? 0) + 1);
+    // Kuyruk önceliğe göre sıralı gelir; form listesi doğal sırayla (form-2 < form-10) gösterilir.
+    return [...sayac.entries()].sort((a, b) => a[0].localeCompare(b[0], "tr", { numeric: true }));
+  }, [tumKartlar]);
+  const cokForm = formSayilari.length > 1;
 
+  // Öncelik sayıları seçili formun kartlarından hesaplanır.
+  const formKartlari = useMemo(
+    () => (formFiltre === null ? tumKartlar : tumKartlar.filter((k) => k.form_id === formFiltre)),
+    [tumKartlar, formFiltre],
+  );
   const oncelikSayilari = useMemo(() => {
     const sayac: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0 };
-    for (const k of tumKartlar) sayac[k.oncelik] = (sayac[k.oncelik] ?? 0) + 1;
+    for (const k of formKartlari) sayac[k.oncelik] = (sayac[k.oncelik] ?? 0) + 1;
     return sayac;
-  }, [tumKartlar]);
+  }, [formKartlari]);
 
   const gerekceler = useMemo(() => {
     const sayac = new Map<string, number>();
     for (const k of tumKartlar) {
       if (oncelikFiltre !== null && k.oncelik !== oncelikFiltre) continue;
+      if (formFiltre !== null && k.form_id !== formFiltre) continue;
       const g = k.inceleme_gerekcesi ?? "";
       sayac.set(g, (sayac.get(g) ?? 0) + 1);
     }
     return [...sayac.entries()].sort((a, b) => b[1] - a[1]);
-  }, [tumKartlar, oncelikFiltre]);
+  }, [tumKartlar, oncelikFiltre, formFiltre]);
 
   const gruplar = useMemo(() => {
     const g = new Map<number, KuyrukKarti[]>();
@@ -73,9 +90,24 @@ export function AlanListesi({
   return (
     <div className="flex min-h-0 flex-col rounded-xl border border-border bg-card shadow-xs">
       <div className="space-y-2 border-b border-border p-3">
+        {cokForm && (
+          <select
+            aria-label="Forma göre süz"
+            value={formFiltre ?? ""}
+            onChange={(e) => onFormFiltre(e.target.value || null)}
+            className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs font-medium text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          >
+            <option value="">Tüm formlar ({formSayilari.length})</option>
+            {formSayilari.map(([f, n]) => (
+              <option key={f} value={f}>
+                {f} · {n} alan bekliyor
+              </option>
+            ))}
+          </select>
+        )}
         <div className="flex flex-wrap gap-1" role="group" aria-label="Önceliğe göre süz">
           <FiltreDugmesi secili={oncelikFiltre === null} onClick={() => onOncelikFiltre(null)}>
-            Tümü <span className="tabular-nums">{tumKartlar.length}</span>
+            Tümü <span className="tabular-nums">{formKartlari.length}</span>
           </FiltreDugmesi>
           {[1, 2, 3, 4].map((p) =>
             oncelikSayilari[p] ? (
@@ -144,7 +176,7 @@ export function AlanListesi({
                         className="mt-0.5 block truncate text-xs text-muted-foreground"
                         title={gerekceMetni(k.inceleme_gerekcesi) ?? undefined}
                       >
-                        {cokForm && <span className="font-medium text-foreground">{k.form_id} · </span>}
+                        {cokForm && formFiltre === null && <span className="font-medium text-foreground">{k.form_id} · </span>}
                         {gerekceMetni(k.inceleme_gerekcesi) ?? k.soru_metni ?? "—"}
                       </span>
                     </button>

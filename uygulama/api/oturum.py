@@ -17,7 +17,7 @@ import pymupdf
 
 from prototip.birlesik.akisi import disa_aktar, sozlesme_form_oku
 from prototip.elyazisi.motor import MetinMotoru, motor_olustur
-from prototip.inceleme.depo import IncelemeDeposu
+from prototip.inceleme.depo import KABUL_KARARLARI, IncelemeDeposu
 from prototip.sozlesme import okuyucu as sozlesme_okuyucu
 
 # PyMuPDF aynı anda birden çok iş parçacığından kullanılamaz; yalnızca PDF açan/çizen adımlar bu kilidi alır
@@ -80,6 +80,39 @@ OKUMA_SURUYOR = "okunuyor"
 OKUMA_TAMAM = "tamam"
 OKUMA_HATA = "hata"
 OKUMA_YARIDA = "yarida_kaldi"  # okuma sürerken sunucu kapandı
+
+
+EN_COK_GIRDI = 500  # bir oturumda en çok PDF (200 formluk pilot için pay bırakır)
+
+
+def _benzersiz(ad: str, kullanilan: set[str], ayirac: str = "-") -> str:
+    """`ad` kullanılmışsa sonuna -2, -3 ... ekle (dosya uzantısı korunur)."""
+    if ad not in kullanilan:
+        kullanilan.add(ad)
+        return ad
+    kok, nokta, uzanti = ad.rpartition(".") if "." in ad else (ad, "", "")
+    i = 2
+    while True:
+        aday = f"{kok}{ayirac}{i}{nokta}{uzanti}"
+        if aday not in kullanilan:
+            kullanilan.add(aday)
+            return aday
+        i += 1
+
+
+def oturum_formlari(meta: dict) -> list[dict]:
+    """Oturumdaki formlar; çok form desteğinden (#106) önceki oturumlarda tek form üst alanlardadır."""
+    if meta.get("formlar"):
+        return meta["formlar"]
+    return [{
+        "form_id": meta.get("form_id"),
+        "girdi_dosyasi": meta.get("girdi_dosyasi"),
+        "birlesik_form_sayisi": meta.get("birlesik_form_sayisi", 0),
+        "inceleme_gerekcesi": meta.get("inceleme_gerekcesi"),
+        "sayfa_sira_hatasi": bool(meta.get("sayfa_sira_hatasi")),
+        "eksik_sayfalar": meta.get("eksik_sayfalar", []),
+        "notlar": meta.get("notlar", []),
+    }]
 
 
 class OkumaHazirDegil(Exception):
@@ -303,6 +336,11 @@ class OturumYoneticisi:
         olamayacağı için yeni okuma başarıyla bitince eskisi silinir.
         """
         oturum = self.oturum_getir(oturum_id)
+        if len(oturum_formlari(oturum)) > 1:
+            raise ValueError(
+                "Çok formlu oturumda sayfa onayı oturum yüklenirken verilir; "
+                "taramayı 'Doğrulanmış' gruplamayla yeniden yükleyin."
+            )
         if oturum.get("inceleme_gerekcesi") != "belirsiz_eslesme":
             raise ValueError("Bu oturumda eksik olan sayfa onayı değil; yeniden okuma sonucu değiştirmez.")
         dizin = self._oturum_dizini(oturum_id)
@@ -325,8 +363,8 @@ class OturumYoneticisi:
 
     def oturum_olustur_ve_oku(
         self,
-        pdf_adi: str,
-        pdf_bayt: bytes,
+        pdf_adi: str | None = None,
+        pdf_bayt: bytes | None = None,
         form_id: str = "FORM-0001",
         sayfa_gruplamasi: str | None = None,
         yerlesik_sablon: str | None = "aday-v1",
@@ -338,15 +376,26 @@ class OturumYoneticisi:
         el_yazisi_son_duzeltme: bool = False,
         motor_nesnesi: MetinMotoru | None = None,
         arka_planda: bool = False,
+        girdiler: list[tuple[str, bytes]] | None = None,
     ) -> dict:
         """Yüklenen taranmış PDF'i sözleşme akışından geçirip inceleme deposunu hazırla.
 
         Girdi ve şablon her durumda hemen doğrulanır; hatalı yükleme oturum bırakmadan `ValueError`
         verir. `arka_planda=True` ise okuma ayrı bir iş parçacığında sürer ve oturum
         `okuma_durumu="okunuyor"` ile hemen döner; ilerleme `okuma_durumu()` ile izlenir (#106).
+
+        `girdiler` birden çok `(dosya adı, bayt)` alır; her dosya ayrı bir form olarak okunur ve form
+        kimliği dosya adından türetilir. Tek dosyada `form_id` kullanılır.
         """
-        if not pdf_bayt:
-            raise ValueError("Taranmış PDF dosyası boş olamaz.")
+        if girdiler is None:
+            girdiler = [(pdf_adi or "tarama.pdf", pdf_bayt or b"")]
+        if not girdiler:
+            raise ValueError("En az bir taranmış PDF dosyası yüklenmelidir.")
+        if len(girdiler) > EN_COK_GIRDI:
+            raise ValueError(f"Bir oturumda en çok {EN_COK_GIRDI} dosya okunabilir.")
+        for ad, bayt in girdiler:
+            if not bayt:
+                raise ValueError(f"Taranmış PDF dosyası boş olamaz: {ad}")
 
         temiz_motor = (el_yazisi_motoru or "").strip().lower()
         temiz_model = (el_yazisi_model or "").strip() or None
@@ -370,12 +419,37 @@ class OturumYoneticisi:
             )
             kayit_motoru = temiz_motor
 
-        guvenli_pdf_adi = _guvenli_dosya_adi(pdf_adi, "tarama.pdf")
+        tek_form = len(girdiler) == 1
+        dosya_adlari: set[str] = set()
+        form_adlari: set[str] = set()
+        formlar: list[dict] = []
+        for ad, _bayt in girdiler:
+            guvenli = _benzersiz(_guvenli_dosya_adi(ad, "tarama.pdf"), dosya_adlari)
+            if tek_form:
+                fid = (form_id or "").strip() or "FORM-0001"
+            else:
+                fid = _benzersiz(_guvenli_dosya_adi(Path(guvenli).stem, "FORM"), form_adlari)
+            formlar.append({
+                "form_id": fid,
+                "girdi_dosyasi": guvenli,
+                "okuma_durumu": "bekliyor",
+                "birlesik_form_sayisi": 0,
+                "inceleme_gerekcesi": None,
+                "sayfa_sira_hatasi": False,
+                "eksik_sayfalar": [],
+                "notlar": [],
+            })
         with PDF_KILIDI:
-            if guvenli_pdf_adi.lower().endswith(".pdf"):
-                with pymupdf.open(stream=pdf_bayt, filetype="pdf") as pdf_doc:
-                    if len(pdf_doc) == 0:
-                        raise ValueError("Taranmış PDF dosyasında sayfa bulunamadı.")
+            for (ad, bayt), form in zip(girdiler, formlar):
+                if form["girdi_dosyasi"].lower().endswith(".pdf"):
+                    try:
+                        with pymupdf.open(stream=bayt, filetype="pdf") as pdf_doc:
+                            if len(pdf_doc) == 0:
+                                raise ValueError(f"Taranmış PDF dosyasında sayfa bulunamadı: {ad}")
+                    except ValueError:
+                        raise
+                    except Exception as exc:
+                        raise ValueError(f"PDF açılamadı ({ad}): {exc}") from exc
             if sablon_pdf_bayt is not None:
                 if not sablon_pdf_bayt:
                     raise ValueError("Boş şablon PDF dosyası boş olamaz.")
@@ -395,8 +469,8 @@ class OturumYoneticisi:
             for d in (girdi_dir, sablon_dir, cikti_dir, kirpim_dir):
                 d.mkdir(parents=True, exist_ok=True)
 
-            girdi_pdf_yol = girdi_dir / guvenli_pdf_adi
-            girdi_pdf_yol.write_bytes(pdf_bayt)
+            for (_ad, bayt), form in zip(girdiler, formlar):
+                (girdi_dir / form["girdi_dosyasi"]).write_bytes(bayt)
 
             geom_yol = sablon_dir / "geometri.json"
             bos_pdf_yol = sablon_dir / "bos.pdf"
@@ -416,7 +490,6 @@ class OturumYoneticisi:
                 bos_pdf_yol.write_bytes(Path(tanim["sablon_pdf"]).read_bytes())
                 sablon_etiket = tanim["id"]
 
-            temiz_form_id = (form_id or "").strip() or "FORM-0001"
             temiz_gruplama = sayfa_gruplamasi.strip() if isinstance(sayfa_gruplamasi, str) else sayfa_gruplamasi
             if temiz_gruplama == "":
                 temiz_gruplama = None
@@ -427,7 +500,9 @@ class OturumYoneticisi:
             meta = {
                 "oturum_id": oturum_id,
                 "olusturma_zamani_utc": zaman.isoformat(),
-                "form_id": temiz_form_id,
+                "form_id": formlar[0]["form_id"],
+                "form_sayisi": len(formlar),
+                "formlar": formlar,
                 "sablon_id": sablon_etiket,
                 "sablon_surumu": sozlesme.geometri.get("sablon_surumu"),
                 "motor": None,
@@ -435,7 +510,7 @@ class OturumYoneticisi:
                 "el_yazisi_model": temiz_model,
                 "el_yazisi_acik_model": temiz_acik_model,
                 "el_yazisi_son_duzeltme": son_duzeltme_bayrak,
-                "girdi_dosyasi": guvenli_pdf_adi,
+                "girdi_dosyasi": formlar[0]["girdi_dosyasi"],
                 "sayfa_gruplamasi": temiz_gruplama,
                 "birlesik_form_sayisi": 0,
                 "inceleme_gerekcesi": None,
@@ -458,6 +533,9 @@ class OturumYoneticisi:
                 "asama": "hizalama",
                 "el_yazisi_tamamlanan": 0,
                 "el_yazisi_toplam": el_yazisi_toplam,
+                "form_tamamlanan": 0,
+                "form_toplam": len(formlar),
+                "form_id": formlar[0]["form_id"],
                 "baslangic_utc": zaman.isoformat(),
             }
         self._meta_yaz(oturum_dir, meta)
@@ -477,26 +555,43 @@ class OturumYoneticisi:
 
         def oku() -> dict:
             try:
+                sonuclar: list[dict] = []
                 with _SayacliMotor(aktif_motor, alan_okundu):
-                    form_sonucu = sozlesme_form_oku(
-                        girdi_pdf_yol,
-                        sozlesme,
-                        form_id=temiz_form_id,
-                        sayfa_gruplamasi=temiz_gruplama,
-                        kirpim_klasoru=kirpim_dir,
-                        motor=aktif_motor,
-                        pdf_kilidi=PDF_KILIDI,
-                    )
+                    for sira, form in enumerate(formlar):
+                        ilerlet(asama="hizalama", form_id=form["form_id"], el_yazisi_tamamlanan=0)
+                        form_sonucu = sozlesme_form_oku(
+                            girdi_dir / form["girdi_dosyasi"],
+                            sozlesme,
+                            form_id=form["form_id"],
+                            sayfa_gruplamasi=temiz_gruplama,
+                            kirpim_klasoru=kirpim_dir,
+                            motor=aktif_motor,
+                            pdf_kilidi=PDF_KILIDI,
+                        )
+                        sonuclar.append(form_sonucu)
+                        form.update(
+                            okuma_durumu=OKUMA_TAMAM,
+                            birlesik_form_sayisi=form_sonucu.get("birlesik_form_sayisi", 0),
+                            inceleme_gerekcesi=form_sonucu.get("inceleme_gerekcesi"),
+                            sayfa_sira_hatasi=bool(form_sonucu.get("sayfa_sira_hatasi")),
+                            eksik_sayfalar=form_sonucu.get("eksik_sayfalar", []),
+                            notlar=form_sonucu.get("notlar", []),
+                        )
+                        ilerlet(form_tamamlanan=sira + 1)
                 ilerlet(asama="kaydetme")
-                disa_aktar([form_sonucu], str(cikti_dir))
+                disa_aktar(sonuclar, str(cikti_dir))
+                ilk = sonuclar[0]
                 meta.update(
-                    sablon_surumu=form_sonucu.get("sablon_surumu"),
-                    motor=form_sonucu.get("motor"),
-                    birlesik_form_sayisi=form_sonucu.get("birlesik_form_sayisi", 0),
-                    inceleme_gerekcesi=form_sonucu.get("inceleme_gerekcesi"),
-                    sayfa_sira_hatasi=bool(form_sonucu.get("sayfa_sira_hatasi")),
-                    eksik_sayfalar=form_sonucu.get("eksik_sayfalar", []),
-                    notlar=form_sonucu.get("notlar", []),
+                    sablon_surumu=ilk.get("sablon_surumu"),
+                    motor=ilk.get("motor"),
+                    birlesik_form_sayisi=sum(f.get("birlesik_form_sayisi", 0) for f in sonuclar),
+                    # Çok formlu oturumda form gerekçeleri `formlar` içindedir; üst alanlar tek form içindir.
+                    inceleme_gerekcesi=ilk.get("inceleme_gerekcesi") if tek_form else None,
+                    sayfa_sira_hatasi=any(bool(f.get("sayfa_sira_hatasi")) for f in sonuclar),
+                    eksik_sayfalar=ilk.get("eksik_sayfalar", []) if tek_form else [],
+                    notlar=ilk.get("notlar", []) if tek_form else [
+                        f"{f['form_id']}: {n}" for f in sonuclar for n in f.get("notlar", [])
+                    ],
                     okuma_durumu=OKUMA_TAMAM,
                     okuma_bitis_utc=datetime.now(timezone.utc).isoformat(),
                 )
@@ -560,9 +655,29 @@ class OturumYoneticisi:
                 okuyucu_csv = csv.DictReader(f)
                 sutunlar = list(okuyucu_csv.fieldnames or [])
                 satirlar = [dict(r) for r in okuyucu_csv]
+        # Form bazlı özet (#106): Katman A satırları form kimliğine göre sayılır.
+        sayac: dict[str, dict] = {}
+        for satir in depo.satirlar:
+            kayit = sayac.setdefault(satir.get("form_id"), {"toplam": 0, "kabul": 0, "bekleyen": 0})
+            kayit["toplam"] += 1
+            if satir.get("inceleme_karari") in KABUL_KARARLARI:
+                kayit["kabul"] += 1
+            else:
+                kayit["bekleyen"] += 1
+        form_ozetleri = [
+            {
+                "form_id": form["form_id"],
+                "girdi_dosyasi": form.get("girdi_dosyasi"),
+                "birlesik_form_sayisi": form.get("birlesik_form_sayisi", 0),
+                "inceleme_gerekcesi": form.get("inceleme_gerekcesi"),
+                **sayac.get(form["form_id"], {"toplam": 0, "kabul": 0, "bekleyen": 0}),
+            }
+            for form in oturum_formlari(oturum)
+        ]
         return {
             "oturum": oturum,
             "ozet": depo.ozet(),
+            "form_ozetleri": form_ozetleri,
             "katman_b_sutunlari": sutunlar,
             "katman_b_satirlari": satirlar,
             "dosyalar": [

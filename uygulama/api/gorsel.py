@@ -12,7 +12,7 @@ import shutil
 import tempfile
 from typing import Any
 
-from fastapi import APIRouter, Body, HTTPException
+from fastapi import APIRouter, Body, HTTPException, Query
 from fastapi.responses import FileResponse, JSONResponse
 
 from prototip.birlesik.onizleme import onizleme_uret
@@ -20,7 +20,7 @@ from prototip.inceleme.depo import KABUL_KARARLARI
 from prototip.sablon import studyo
 from prototip.sozlesme import okuyucu
 
-from .oturum import PDF_KILIDI, OturumYoneticisi
+from .oturum import PDF_KILIDI, OturumYoneticisi, oturum_formlari
 
 SAYFA_DOSYASI = re.compile(r"sayfa-[0-9]{1,3}\.png")
 SABLON_DOSYALARI = {
@@ -30,17 +30,35 @@ SABLON_DOSYALARI = {
 }
 
 
-def _onizleme_klasoru(yonetici: OturumYoneticisi, oturum_id: str) -> Path:
-    """Oturumun önizleme dosyalarını ilk istekte üret, sonra diskten kullan."""
+def _form_sirasi(oturum: dict, form_id: str | None) -> int:
+    """Önizlenecek formun oturumdaki sırası; verilmezse ilk form."""
+    if not form_id:
+        return 0
+    for sira, form in enumerate(oturum_formlari(oturum)):
+        if form["form_id"] == form_id:
+            return sira
+    raise FileNotFoundError(f"Oturumda form bulunamadı: {form_id}")
+
+
+def _onizleme_klasoru(yonetici: OturumYoneticisi, oturum_id: str, sira: int = 0) -> Path:
+    """Formun önizleme dosyalarını ilk istekte üret, sonra diskten kullan.
+
+    İlk formun klasörü çok form desteğinden önceki oturumlarla aynıdır (`onizleme/`); diğerleri
+    `onizleme-<sıra>/` altındadır (#106).
+    """
     oturum = yonetici.oturum_getir(oturum_id)
+    formlar = oturum_formlari(oturum)
+    if not 0 <= sira < len(formlar):
+        raise FileNotFoundError(f"Oturumda {sira}. form yok.")
+    girdi_dosyasi = formlar[sira]["girdi_dosyasi"]
     dizin = yonetici.kok_dizin / oturum_id
-    hedef = dizin / "onizleme"
+    hedef = dizin / ("onizleme" if sira == 0 else f"onizleme-{sira}")
     with PDF_KILIDI:
         if not (hedef / "onizleme.json").is_file():
             gecici = Path(tempfile.mkdtemp(prefix=".onizleme-", dir=dizin))
             try:
                 onizleme_uret(
-                    dizin / "girdi" / oturum["girdi_dosyasi"],
+                    dizin / "girdi" / girdi_dosyasi,
                     okuyucu.sozlesme_yukle(dizin / "sablon" / "geometri.json", dizin / "sablon" / "bos.pdf"),
                     gecici,
                     oturum.get("sayfa_gruplamasi"),
@@ -92,26 +110,33 @@ def gorsel_yonlendirici(yonetici: OturumYoneticisi) -> APIRouter:
     sablon_koku = yonetici.sablon_koku
 
     @r.get("/oturumlar/{oturum_id}/onizleme")
-    def onizleme(oturum_id: str):
+    def onizleme(oturum_id: str, form_id: str | None = Query(None)):
         try:
             depo = yonetici.depo_getir(oturum_id)  # okuması bitmemiş oturumda 409 (#106)
-            klasor = _onizleme_klasoru(yonetici, oturum_id)
+            oturum = yonetici.oturum_getir(oturum_id)
+            sira = _form_sirasi(oturum, form_id)
+            formlar = oturum_formlari(oturum)
+            secili = formlar[sira]["form_id"]
+            klasor = _onizleme_klasoru(yonetici, oturum_id, sira)
             veri = json.loads((klasor / "onizleme.json").read_text(encoding="utf-8"))
-            _guncel_kararlari_isle(veri, depo.satirlar)
+            # Kararlar alan koduyla eşlenir; çok formlu oturumda yalnız bu formun satırları kullanılır.
+            _guncel_kararlari_isle(veri, [s for s in depo.satirlar if s.get("form_id") == secili])
         except FileNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         for sayfa in veri["sayfalar"]:
-            sayfa["goruntu_url"] = f"/api/oturumlar/{oturum_id}/onizleme/{sayfa['goruntu']}"
+            sayfa["goruntu_url"] = f"/api/oturumlar/{oturum_id}/onizleme/{sayfa['goruntu']}?form={sira}"
+        veri["form_id"] = secili
+        veri["formlar"] = [f["form_id"] for f in formlar]
         return veri
 
     @r.get("/oturumlar/{oturum_id}/onizleme/{dosya}")
-    def onizleme_goruntusu(oturum_id: str, dosya: str):
+    def onizleme_goruntusu(oturum_id: str, dosya: str, form: int = Query(0, ge=0)):
         if not SAYFA_DOSYASI.fullmatch(dosya):
             raise HTTPException(status_code=400, detail="Geçersiz sayfa görüntüsü adı.")
         try:
-            yol = _onizleme_klasoru(yonetici, oturum_id) / dosya
+            yol = _onizleme_klasoru(yonetici, oturum_id, form) / dosya
         except FileNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except ValueError as exc:

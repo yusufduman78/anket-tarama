@@ -8,13 +8,24 @@ const ASAMA_ADLARI: Record<Ilerleme["asama"], string> = {
   kaydetme: "Sonuçlar kaydediliyor",
 };
 
-/** Aşama ve el yazısı sayacından kabaca yüzde; hizalama aşamasında süre bilinmez. */
-function yuzde(i: Ilerleme): number | null {
-  if (i.asama === "kaydetme") return 97;
+/** Tek formun içindeki ilerleme (0–1); hizalama aşamasında süre bilinmez. */
+function formIci(i: Ilerleme): number | null {
   if (i.asama === "el_yazisi" && i.el_yazisi_toplam > 0) {
-    return 10 + Math.round((85 * Math.min(i.el_yazisi_tamamlanan, i.el_yazisi_toplam)) / i.el_yazisi_toplam);
+    return 0.1 + (0.9 * Math.min(i.el_yazisi_tamamlanan, i.el_yazisi_toplam)) / i.el_yazisi_toplam;
   }
   return null;
+}
+
+/** Kabaca yüzde: çok formda tamamlanan formlar, tek formda aşama ve el yazısı sayacı. */
+function yuzde(i: Ilerleme): number | null {
+  if (i.asama === "kaydetme") return 97;
+  const toplam = i.form_toplam ?? 1;
+  if (toplam > 1) {
+    const biten = Math.min(i.form_tamamlanan ?? 0, toplam);
+    return Math.min(95, Math.round((95 * (biten + (formIci(i) ?? 0))) / toplam));
+  }
+  const ic = formIci(i);
+  return ic === null ? null : Math.round(95 * ic);
 }
 
 function gecenSure(baslangic: string, simdi: number): string {
@@ -33,8 +44,13 @@ export function OkumaIlerlemesi({ ilerleme, kucuk = false }: { ilerleme: Ilerlem
 
   const oran = ilerleme ? yuzde(ilerleme) : null;
   const etiket = ilerleme ? ASAMA_ADLARI[ilerleme.asama] : "Okuma başlatılıyor";
+  const formToplam = ilerleme?.form_toplam ?? 1;
+  const formSayaci =
+    ilerleme && formToplam > 1 && ilerleme.asama !== "kaydetme"
+      ? `Form ${Math.min((ilerleme.form_tamamlanan ?? 0) + 1, formToplam)}/${formToplam}${ilerleme.form_id ? ` (${ilerleme.form_id})` : ""} · `
+      : "";
   const sayac =
-    ilerleme && ilerleme.el_yazisi_toplam > 0 && ilerleme.asama !== "hizalama"
+    ilerleme && ilerleme.el_yazisi_toplam > 0 && ilerleme.asama === "el_yazisi"
       ? ` · ${Math.min(ilerleme.el_yazisi_tamamlanan, ilerleme.el_yazisi_toplam)}/${ilerleme.el_yazisi_toplam} alan`
       : "";
 
@@ -42,6 +58,7 @@ export function OkumaIlerlemesi({ ilerleme, kucuk = false }: { ilerleme: Ilerlem
     <div className={cn("space-y-1.5", kucuk && "space-y-1")}>
       <div className={cn("flex items-center justify-between gap-2 text-muted-foreground", kucuk ? "text-[11px]" : "text-xs")}>
         <span className="truncate">
+          {formSayaci}
           {etiket}
           {sayac}
         </span>

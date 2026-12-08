@@ -36,6 +36,30 @@ export interface OturumMeta {
   okuma_durumu?: OkumaDurumu;
   okuma_hatasi?: string | null;
   ilerleme?: OkumaIlerlemesi;
+  /** #106: bir oturumda birden çok form; eski oturumlarda yoktur. */
+  form_sayisi?: number;
+  formlar?: OturumFormu[];
+}
+
+export interface OturumFormu {
+  form_id: string;
+  girdi_dosyasi: string;
+  okuma_durumu?: string;
+  birlesik_form_sayisi: number;
+  inceleme_gerekcesi: string | null;
+}
+
+/** Oturumun formları; çok form desteğinden önceki oturumlarda tek form üst alanlardadır. */
+export function oturumFormlari(o: OturumMeta): OturumFormu[] {
+  return o.formlar?.length
+    ? o.formlar
+    : [{ form_id: o.form_id, girdi_dosyasi: o.girdi_dosyasi, birlesik_form_sayisi: o.birlesik_form_sayisi, inceleme_gerekcesi: o.inceleme_gerekcesi }];
+}
+
+/** Listelerde ve bildirimlerde oturumun kısa adı. */
+export function oturumEtiketi(o: OturumMeta): string {
+  const n = o.form_sayisi ?? 1;
+  return n > 1 ? `${o.form_id} + ${n - 1} form` : o.form_id;
 }
 
 export type OkumaDurumu = "okunuyor" | "tamam" | "hata" | "yarida_kaldi";
@@ -44,6 +68,9 @@ export interface OkumaIlerlemesi {
   asama: "hizalama" | "el_yazisi" | "kaydetme";
   el_yazisi_tamamlanan: number;
   el_yazisi_toplam: number;
+  form_tamamlanan?: number;
+  form_toplam?: number;
+  form_id?: string;
   baslangic_utc: string;
 }
 
@@ -85,9 +112,20 @@ export interface KuyrukKarti {
 export interface SonuclarYaniti {
   oturum: OturumMeta;
   ozet: IncelemeOzeti;
+  form_ozetleri?: FormOzeti[];
   katman_b_sutunlari: string[];
   katman_b_satirlari: Record<string, string>[];
   dosyalar: string[];
+}
+
+export interface FormOzeti {
+  form_id: string;
+  girdi_dosyasi: string | null;
+  birlesik_form_sayisi: number;
+  inceleme_gerekcesi: string | null;
+  toplam: number;
+  kabul: number;
+  bekleyen: number;
 }
 
 export interface EklentiTanimi {
@@ -286,10 +324,14 @@ export interface OnizlemeVerisi {
   ozet: Record<AlanSinifi, number>;
   esikler: { isaret: number; belirsiz: number; koridor_mm2: number };
   sayfalar: OnizlemeSayfasi[];
+  /** #106: önizlenen form ve oturumdaki tüm formlar. */
+  form_id?: string;
+  formlar?: string[];
 }
 
-export function onizlemeGetir(oturumId: string, signal?: AbortSignal): Promise<OnizlemeVerisi> {
-  return jsonIstek<OnizlemeVerisi>(`/api/oturumlar/${encodeURIComponent(oturumId)}/onizleme`, { signal });
+export function onizlemeGetir(oturumId: string, signal?: AbortSignal, formId?: string | null): Promise<OnizlemeVerisi> {
+  const q = formId ? `?form_id=${encodeURIComponent(formId)}` : "";
+  return jsonIstek<OnizlemeVerisi>(`/api/oturumlar/${encodeURIComponent(oturumId)}/onizleme${q}`, { signal });
 }
 
 export interface Soru {

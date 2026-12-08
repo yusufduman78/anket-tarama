@@ -137,7 +137,7 @@ def uygulama_olustur(
 
     @app.post("/api/oturumlar/oku")
     async def oturum_oku(
-        pdf: UploadFile = File(...),
+        pdf: list[UploadFile] = File(...),
         form_id: str = Form("FORM-0001"),
         sayfa_gruplamasi: str | None = Form(None),
         yerlesik_sablon: str | None = Form("aday-v1"),
@@ -149,14 +149,14 @@ def uygulama_olustur(
         el_yazisi_son_duzeltme: bool = Form(False),
         arka_planda: bool = Form(False),
     ):
-        pdf_bayt = await pdf.read()
+        # Birden çok dosya aynı `pdf` alanıyla gönderilir; her dosya bir form olarak okunur (#106).
+        girdiler = [(dosya.filename or "tarama.pdf", await dosya.read()) for dosya in pdf]
         geom_bayt = await geometri.read() if geometri is not None else None
         sablon_bayt = await sablon_pdf.read() if sablon_pdf is not None else None
 
         def oku():
             return yonetici.oturum_olustur_ve_oku(
-                pdf_adi=pdf.filename or "tarama.pdf",
-                pdf_bayt=pdf_bayt,
+                girdiler=girdiler,
                 form_id=form_id,
                 sayfa_gruplamasi=sayfa_gruplamasi,
                 yerlesik_sablon=yerlesik_sablon,

@@ -5,6 +5,7 @@ import {
   type IncelemeOzeti,
   okumaBitmedi,
   okumaDurumuGetir,
+  oturumEtiketi,
   type OturumMeta,
   oturumlariGetir,
   oturumSil,
@@ -89,14 +90,14 @@ export default function App() {
           setOturumlar((onceki) => onceki.map((o) => (o.oturum_id === id ? yeni : o)));
           if (d.oturum.okuma_durumu === "tamam") {
             const bekleyen = d.ozet?.bekleyen ?? 0;
-            toast.success(`${d.oturum.form_id} okundu`, {
+            toast.success(`${oturumEtiketi(d.oturum)} okundu`, {
               description: bekleyen > 0 ? `${bekleyen} alan inceleme bekliyor.` : "İnceleme bekleyen alan yok.",
             });
             if (aktifIdRef.current === id && sekmeRef.current === "yukle") {
               setAktifSekme(bekleyen > 0 ? "inceleme" : "sonuclar");
             }
           } else if (d.oturum.okuma_durumu !== "okunuyor") {
-            toast.error(`${d.oturum.form_id} okunamadı`, { description: d.oturum.okuma_hatasi ?? undefined });
+            toast.error(`${oturumEtiketi(d.oturum)} okunamadı`, { description: d.oturum.okuma_hatasi ?? undefined });
           }
         } catch {
           // Bağlantı kısa süre kopabilir; bir sonraki turda yeniden denenir.
@@ -191,7 +192,7 @@ export default function App() {
                     >
                       {oturumlar.map((o) => (
                         <option key={o.oturum_id} value={o.oturum_id}>
-                          {o.form_id} ({o.oturum_id})
+                          {oturumEtiketi(o)} ({o.oturum_id})
                         </option>
                       ))}
                     </select>
