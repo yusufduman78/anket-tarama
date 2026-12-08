@@ -130,6 +130,28 @@ class IncelemeTestleri(unittest.TestCase):
             depo.karar_geri_al("F-001", "OLCEK_02", operator="op_01")
             self.assertEqual(depo.kuyruk(), onceki_kuyruk)
 
+    def test_gunluk_yazma_hatasi_geri_almayi_yayinlamaz(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cikti_dir, kirpim_dir = self._ornek_uretim(Path(tmp))
+            depo = IncelemeDeposu(cikti_dir, goruntu_kokleri=[kirpim_dir])
+            karar_oncesi_kuyruk = depo.kuyruk()
+            depo.karar_kaydet("F-001", "OLCEK_02", "duzelt", operator="op_01", son_deger="2")
+            kararli_kuyruk = depo.kuyruk()
+            kararli_ozet = depo.ozet()
+            dosyalar = {yol.name: yol.read_bytes() for yol in cikti_dir.iterdir() if yol.is_file()}
+
+            with patch.object(depo, "_gunluge_yaz", side_effect=OSError("günlük yazılamadı")):
+                with self.assertRaises(OSError):
+                    depo.karar_geri_al("F-001", "OLCEK_02", operator="op_01")
+
+            self.assertEqual(depo.kuyruk(), kararli_kuyruk)
+            self.assertEqual(depo.ozet(), kararli_ozet)
+            self.assertEqual({yol.name: yol.read_bytes() for yol in cikti_dir.iterdir() if yol.is_file()}, dosyalar)
+
+            depo.karar_geri_al("F-001", "OLCEK_02", operator="op_01")
+            self.assertEqual(depo.kuyruk(), karar_oncesi_kuyruk)
+            self.assertEqual([kayit["tur"] for kayit in depo.gunluk()], ["karar", "geri_al"])
+
     def test_karar_suresi_gunluge_yazilir_ve_geri_alinir(self):
         from datetime import datetime, timedelta, timezone
 

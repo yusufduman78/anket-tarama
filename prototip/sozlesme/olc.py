@@ -484,9 +484,8 @@ def calistir(klasor: Path) -> list[dict]:
     kontrol(b, "3 nüsha karışıktan ayrıldı ve 1 bozuk sayfa eşleşmeyenlere ayrıldı",
             toplu["ozet"]["form_sayisi"] == 3
             and len(toplu["formlar"]) == 3
-            and toplu["eslesmeyen_sayfalar"] == [
-                {"kaynak_sayfa": 3, "gerekce": "nusha_kodu_okunamadi", "notlar": toplu["eslesmeyen_sayfalar"][0]["notlar"]}
-            ],
+            and [(e["kaynak_sayfa"], e["gerekce"]) for e in toplu["eslesmeyen_sayfalar"]]
+            == [(3, "nusha_kodu_okunamadi")],
             str(toplu["ozet"]))
     kontrol(b, "eksik nüshalar [40, 41] ve form_id / kaynak_sayfalar doğru",
             toplu["ozet"]["eksik_nushalar"] == [40, 41]

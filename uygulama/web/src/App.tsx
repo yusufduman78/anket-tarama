@@ -12,6 +12,7 @@ import {
   type SablonBilgisi,
   sablonlariGetir,
 } from "./api";
+import { BaskiEkrani } from "./components/BaskiEkrani";
 import { IncelemeEkrani } from "./components/IncelemeEkrani";
 import { OkumaBekleniyor } from "./components/OkumaBekleniyor";
 import { OkumaOnizleme } from "./components/OkumaOnizleme";
@@ -265,6 +266,10 @@ export default function App() {
 
             <TabsContent value="sablon-studyosu">
               <SablonStudyosu onSablonKaydedildi={handleSablonKaydedildi} />
+            </TabsContent>
+
+            <TabsContent value="form-bas">
+              <BaskiEkrani sablonlar={sablonlar} />
             </TabsContent>
 
             <TabsContent value="okuma-onizleme">

@@ -2,13 +2,20 @@
 
 Kullanım:
     python -m prototip.elyazisi.kiyasla --hedef hepsi --motor kirpma --motor ollama:qwen3.5:4b
+
+`--kaydet` ile her alanın model çıktısı (ham ve öneri metni) ve ölçüm ortamı (Ollama sürümü,
+model SHA-256 özetleri, commit) `docs/arastirma/olcum-ciktilari/` altına JSON olarak yazılır.
 """
 from __future__ import annotations
 
 import argparse
 import json
+import platform
+import subprocess
 import sys
 import tempfile
+import urllib.request
+from datetime import datetime, timezone
 from pathlib import Path
 
 import cv2
@@ -24,6 +31,55 @@ from .motor import HibritMetinMotoru, MetinMotoru, OllamaMotoru, SadeceKirpmaMot
 KOK = Path(__file__).resolve().parents[2]
 VARSAYILAN_PILOT = KOK / "docs" / "arastirma" / "pilot-ornekleri"
 METIN_KODLARI = tuple(UST_ALAN_KODLARI) + tuple(ACIK_ALAN_KODLARI)
+VARSAYILAN_CIKTI_KLASORU = KOK / "docs" / "arastirma" / "olcum-ciktilari"
+
+
+def _ollama_json(url: str, yol: str) -> dict | None:
+    try:
+        with urllib.request.urlopen(url.rstrip("/") + yol, timeout=3) as yanit:
+            return json.loads(yanit.read().decode("utf-8"))
+    except Exception:
+        return None
+
+
+def ortam_bilgisi(motor_specleri: list[str], ollama_url: str = "http://127.0.0.1:11434") -> dict:
+    """Ölçümün tekrar üretilebilmesi için ortamı kaydeder: platform, commit, Ollama sürümü ve model özetleri."""
+    try:
+        commit = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=str(KOK), capture_output=True, text=True, timeout=5
+        ).stdout.strip() or None
+    except Exception:
+        commit = None
+    bilgi: dict = {
+        "tarih_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "platform": platform.platform(),
+        "python": platform.python_version(),
+        "commit": commit,
+        "motorlar": list(motor_specleri),
+        "ollama_surumu": None,
+        "modeller": {},
+    }
+    if any("ollama:" in spec for spec in motor_specleri):
+        surum = _ollama_json(ollama_url, "/api/version")
+        bilgi["ollama_surumu"] = surum.get("version") if surum else None
+        etiketler = _ollama_json(ollama_url, "/api/tags") or {}
+        for m in etiketler.get("models", []):
+            ad = m.get("name") or m.get("model")
+            if ad and any(ad in spec for spec in motor_specleri):
+                bilgi["modeller"][ad] = {"sha256": m.get("digest"), "bayt": m.get("size")}
+    return bilgi
+
+
+def cikti_kaydet(sonuclar: list[dict], ortam: dict, hedef: str, klasor: Path = VARSAYILAN_CIKTI_KLASORU) -> Path:
+    """Ölçüm sonucunu ve alan bazlı model çıktılarını tarihli bir JSON dosyasına yazar."""
+    klasor.mkdir(parents=True, exist_ok=True)
+    zaman = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    yol = klasor / f"{zaman}-{hedef}.json"
+    yol.write_text(
+        json.dumps({"ortam": ortam, "sonuclar": sonuclar}, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    return yol
 
 
 def motor_olustur(
@@ -160,6 +216,21 @@ def _form_metrikleri(cikti: dict, ref: dict, motor_aktif: bool) -> dict:
         "sure_sn": sure_top,
         "cagrilan": cagrilan,
         "hatali_ornekler": ornekler,
+        # Her el yazısı alanının model çıktısı: hata olsun olmasın saklanır, böylece bir sonucun
+        # nedeni (ör. bitişik yazılan sözcük) sonradan modeli yeniden çalıştırmadan incelenebilir.
+        "alan_ciktilari": [
+            {
+                "alan_kodu": k,
+                "beklenen_durum": ref.get(k, {}).get("durum"),
+                "beklenen": ref.get(k, {}).get("deger"),
+                "durum": alanlar.get(k, {}).get("durum"),
+                "ham_deger": alanlar.get(k, {}).get("ham_deger"),
+                "norm_deger": alanlar.get(k, {}).get("norm_deger"),
+                "inceleme_gerekcesi": alanlar.get(k, {}).get("inceleme_gerekcesi"),
+                "sure_sn": alanlar.get(k, {}).get("sure_sn"),
+            }
+            for k in METIN_KODLARI
+        ],
     }
 
 
@@ -367,6 +438,11 @@ def main(argv=None) -> int:
     ap.add_argument("--duzeltme-model", default=None, help="2. katman öneri için ayrı Ollama modeli")
     ap.add_argument("--kirpim-klasoru", type=Path, default=None)
     ap.add_argument("--json", type=Path, default=None, help="ayrıntılı JSON çıktı yolu")
+    ap.add_argument(
+        "--kaydet",
+        action="store_true",
+        help="alan bazlı model çıktılarını ve ortamı docs/arastirma/olcum-ciktilari/ altına kaydet",
+    )
     args = ap.parse_args(argv)
 
     motorlar = args.motorlar or ["kirpma"]
@@ -384,6 +460,9 @@ def main(argv=None) -> int:
     if args.json is not None:
         args.json.parent.mkdir(parents=True, exist_ok=True)
         args.json.write_text(json.dumps(sonuclar, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if args.kaydet:
+        yol = cikti_kaydet(sonuclar, ortam_bilgisi(motorlar, args.ollama_url), args.hedef)
+        print(f"Ölçüm çıktısı kaydedildi: {yol}", file=sys.stderr)
     print(rapor_markdown(sonuclar))
     return 0
 

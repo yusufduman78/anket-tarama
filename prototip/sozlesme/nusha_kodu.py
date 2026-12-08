@@ -151,7 +151,13 @@ def nusha_kodu_sozlesmesini_dogrula(geometri: dict) -> dict | None:
 
     denetim = str(nc.get("hata_denetimi") or "").strip().lower()
     if denetim == "crc5":
-        _tam_sayi(nc.get("crc_polinom", NUSHA_CRC_POLINOM), "crc_polinom", en_az=1)
+        if db != NUSHA_CRC_BIT_SAYISI:
+            raise ValueError(f"CRC-5 denetimi için denetim_bit_sayisi={NUSHA_CRC_BIT_SAYISI} olmalı: {db}")
+        polinom = _tam_sayi(
+            nc.get("crc_polinom", NUSHA_CRC_POLINOM), "crc_polinom", en_cok=(1 << db) - 1,
+        )
+        if polinom % 2 == 0:
+            raise ValueError(f"nusha_kodu.crc_polinom sabit terim içermeli: {polinom}")
     elif denetim == "parite":
         if db != 1:
             raise ValueError(f"parite denetimi için denetim_bit_sayisi=1 olmalı: {db}")
