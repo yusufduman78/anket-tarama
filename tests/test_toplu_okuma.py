@@ -92,7 +92,8 @@ class TopluOkumaTesti(unittest.TestCase):
                 self.assertEqual(sonuc["eslesmeyen_sayfalar"], [])
                 self.assertEqual(
                     sonuc["ozet"],
-                    {"form_sayisi": 3, "eksik_nushalar": [], "aralik_disi": [], "tekrarlanan_nushalar": []},
+                    {"form_sayisi": 3, "eksik_nushalar": [], "aralik_disi": [], "tekrarlanan_nushalar": [],
+                     "eksik_sayfali_formlar": []},
                 )
 
                 beklenen_sira = [
@@ -201,6 +202,12 @@ class TopluOkumaTesti(unittest.TestCase):
         self.assertEqual(olc.form_karsilastir(f37, self.ref37)["yanlis"], [])
         self.assertEqual((f38["form_id"], f38["kaynak_sayfalar"], f38["ters_sayfalar"]), ("N-000038", [3], [1]))
         self.assertEqual(f38["eksik_sayfalar"], [2])
+        self.assertEqual(
+            sonuc["ozet"]["eksik_sayfali_formlar"],
+            [{"form_id": "N-000038", "nusha_no": 38, "eksik_sayfalar": [2]}],
+        )
+        # Kodu okunamayan sayfanın şablon sayfası biliniyorsa operatöre gösterilir.
+        self.assertEqual(sonuc["eslesmeyen_sayfalar"][0]["sayfa"], 1)  # 37. nüshanın 1. sayfası
 
     def test_beklenen_aralik_eksik_ve_aralik_disi_nushalari_raporlar(self) -> None:
         g45, _ = _sentetik_nusha_sayfalari(self.s_v2, 45, kaydirma=4)
@@ -227,6 +234,32 @@ class TopluOkumaTesti(unittest.TestCase):
         self.assertIn("tekrarlanan_nusha", depo.ONCELIK_1_GEREKCELERI)
         self.assertIn("tekrarlanan_nusha", akisi.ONCELIK_1_GEREKCELERI)
         self.assertEqual(depo._oncelik_hesapla({"bolum": "ust_bilgi", "inceleme_gerekcesi": "tekrarlanan_nusha"}), 1)
+
+
+    def test_form_isleyici_her_formu_alir_ve_goruntuler_birikmez(self) -> None:
+        karisik = [self.g38[1], self.g37[0], self.g37[1], self.g38[0]]
+        gelenler: list[tuple[str, list[int]]] = []
+
+        def isle(form: dict) -> None:
+            gelenler.append((form["form_id"], sorted(form["hizali_sayfalar"])))
+
+        sonuc = o.toplu_oku(karisik, self.s_v2, hizali_sayfalari_ekle=True, form_isleyici=isle)
+        self.assertEqual(gelenler, [("N-000037", [1, 2]), ("N-000038", [1, 2])])
+        for form in sonuc["formlar"]:
+            self.assertNotIn("hizali_sayfalar", form)
+        self.assertEqual(olc.form_karsilastir(sonuc["formlar"][0], self.ref37)["yanlis"], [])
+
+    def test_pdf_sayfalari_istenince_yuklenir(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            yol = Path(td) / "deste.pdf"
+            _pdf_yaz([self.g38[1], self.g37[0], self.g37[1]], yol)
+            yukleyiciler = o.sayfa_yukleyicileri([yol, self.g38[0]])
+            self.assertEqual(len(yukleyiciler), 4)
+            hepsi = o.girdi_goruntuleri([yol, self.g38[0]])
+            for yukle, beklenen in zip(yukleyiciler, hepsi):
+                self.assertTrue(np.array_equal(yukle(), beklenen))
+            sonuc = o.toplu_oku([yol, self.g38[0]], self.s_v2)
+            self.assertEqual([f["kaynak_sayfalar"] for f in sonuc["formlar"]], [[2, 3], [4, 1]])
 
 
 if __name__ == "__main__":

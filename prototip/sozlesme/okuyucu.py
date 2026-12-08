@@ -140,19 +140,51 @@ def sozlesme_yukle(geometri_json: str | Path, bos_pdf: str | Path) -> Sozlesme:
 
 def pdf_sayfalari(yol: str | Path) -> list[np.ndarray]:
     """Taranmış PDF'te gömülü sayfa görüntüsünü, vektör PDF'te DPI'de çizilmiş sayfayı döndür."""
-    sayfalar = []
     with pymupdf.open(yol) as doc:
-        for sayfa in doc:
-            resimler = sayfa.get_images(full=True)
-            gri = None
-            if len(resimler) == 1 and not sayfa.get_text("text").strip():
-                bilgi = doc.extract_image(resimler[0][0])
-                gri = cv2.imdecode(np.frombuffer(bilgi["image"], np.uint8), cv2.IMREAD_GRAYSCALE)
-            if gri is None:
-                pix = sayfa.get_pixmap(dpi=DPI, colorspace=pymupdf.csGRAY, alpha=False)
-                gri = np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.width).copy()
-            sayfalar.append(gri)
-    return sayfalar
+        return [_pdf_sayfa_goruntusu(doc, sayfa) for sayfa in doc]
+
+
+def _pdf_sayfa_goruntusu(doc, sayfa) -> np.ndarray:
+    resimler = sayfa.get_images(full=True)
+    gri = None
+    if len(resimler) == 1 and not sayfa.get_text("text").strip():
+        bilgi = doc.extract_image(resimler[0][0])
+        gri = cv2.imdecode(np.frombuffer(bilgi["image"], np.uint8), cv2.IMREAD_GRAYSCALE)
+    if gri is None:
+        pix = sayfa.get_pixmap(dpi=DPI, colorspace=pymupdf.csGRAY, alpha=False)
+        gri = np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.width).copy()
+    return gri
+
+
+def sayfa_yukleyicileri(girdi) -> list:
+    """`girdi_goruntuleri` ile aynı sırada, her sayfayı istenince yükleyen fonksiyonlar.
+
+    Büyük destelerde bütün sayfaları aynı anda bellekte tutmamak için (#106): PDF sayfaları
+    ve görüntü dosyaları her çağrıda diskten yeniden okunur. Bellekteki görüntüler olduğu gibi döner.
+    """
+    if isinstance(girdi, np.ndarray):
+        return [lambda g=girdi: g]
+    if isinstance(girdi, (list, tuple)):
+        return [y for parca in girdi for y in sayfa_yukleyicileri(parca)]
+    if str(girdi).lower().endswith(".pdf"):
+        with pymupdf.open(girdi) as doc:
+            sayfa_sayisi = doc.page_count
+
+        def pdf_sayfasi(i: int, yol=girdi) -> np.ndarray:
+            with pymupdf.open(yol) as doc:
+                gri = _pdf_sayfa_goruntusu(doc, doc[i])
+            pymupdf.TOOLS.store_shrink(100)  # MuPDF'in çözülmüş resim önbelleğini boşalt
+            return gri
+
+        return [lambda i=i: pdf_sayfasi(i) for i in range(sayfa_sayisi)]
+
+    def goruntu(yol=girdi) -> np.ndarray:
+        gri = cv2.imdecode(np.fromfile(str(yol), np.uint8), cv2.IMREAD_GRAYSCALE)
+        if gri is None:
+            raise ValueError(f"görüntü okunamadı: {yol}")
+        return gri
+
+    return [goruntu]
 
 
 def girdi_goruntuleri(girdi) -> list[np.ndarray]:
@@ -880,8 +912,22 @@ def toplu_oku(
     beklenen_aralik=None,
     sayfa_gruplamasi: str | None = None,
     hizali_sayfalari_ekle: bool = False,
+    form_isleyici=None,
 ) -> dict:
     """Bir veya birden çok PDF/görüntüdeki sayfaları `aday-v2` nüsha numarasına göre formlara böl ve oku (#106).
+
+    Bellek: sayfalar iki geçişte okunur. İlk geçişte her sayfa yüklenip hizalanır, yalnız nüsha
+    numarası ve sayfa bilgisi tutulur; görüntü bırakılır. İkinci geçişte her nüshanın sayfaları
+    yeniden yüklenip okunur. Böylece 200 nüshalık destede de aynı anda yalnız bir formun sayfaları
+    bellekte kalır (hizalama iki kez yapılır).
+
+    form_isleyici: Verilirse her form okunur okunmaz bu fonksiyona geçirilir; ardından
+    `hizali_sayfalar` sonuçtan çıkarılır. Hizalanmış görüntüleri kullanan çağıran (ör. kırpım
+    ve önizleme yazan web akışı) bunları bu fonksiyonda işlemeli; yoksa `hizali_sayfalari_ekle=True`
+    bütün formların görüntülerini sonuçta biriktirir.
+
+    `kaynak_sayfalar` ve `eslesmeyen_sayfalar[].kaynak_sayfa` girdideki 1 tabanlı sayfa sırasıdır;
+    formun `ters_sayfalar` alanı ise form içindeki sıradır.
 
     `aday-v1` (nüsha kodsuz) sözleşmelerde geriye dönük uyum için tüm girdiyi tek nüsha olarak
     `oku()`'ya iletir.
@@ -901,6 +947,9 @@ def toplu_oku(
             "nusha_no": None,
             "kaynak_sayfalar": list(range(1, tek["sayfa_sayisi"] + 1)),
         }
+        if form_isleyici is not None:
+            form_isleyici(form)
+            form.pop("hizali_sayfalar", None)
         return {
             "sablon_surumu": g["sablon_surumu"],
             "formlar": [form],
@@ -910,6 +959,7 @@ def toplu_oku(
                 "eksik_nushalar": [],
                 "aralik_disi": [],
                 "tekrarlanan_nushalar": [],
+                "eksik_sayfali_formlar": _eksik_sayfali_formlar([form]),
             },
         }
 
@@ -921,45 +971,63 @@ def toplu_oku(
                 raise ValueError(f"beklenen_aralik tam sayılar içermeli: {no!r}")
             beklenen.add(no)
 
-    goruntuler = girdi_goruntuleri(girdiler)
+    yukleyiciler = sayfa_yukleyicileri(girdiler)
     eslesmeyen_sayfalar: list[dict] = []
-    gruplar: dict[int, list[tuple[int, Hizalama]]] = {}
-    for kaynak_sayfa, gri in enumerate(goruntuler, start=1):
-        h = sayfa_hizala(gri, s)
+    # 1. geçiş: yalnız eşleştirme bilgisi tutulur, görüntü bırakılır.
+    gruplar: dict[int, list[tuple[int, int | None]]] = {}
+    for kaynak_sayfa, yukle in enumerate(yukleyiciler, start=1):
+        h = sayfa_hizala(yukle(), s)
         if not h.basarili or h.nusha_no is None:
             eslesmeyen_sayfalar.append({
                 "kaynak_sayfa": kaynak_sayfa,
                 "gerekce": h.gerekce,
                 "notlar": list(h.notlar),
+                "sayfa": h.sayfa,
+                "dondurme_180": h.dondurme_180,
             })
         else:
-            gruplar.setdefault(h.nusha_no, []).append((kaynak_sayfa, h))
+            gruplar.setdefault(h.nusha_no, []).append((kaynak_sayfa, h.sayfa))
+        del h
 
+    # 2. geçiş: her nüshanın sayfaları yeniden yüklenip okunur.
     formlar: list[dict] = []
     tekrarlanan_nushalar: list[int] = []
     for nusha_no in sorted(gruplar):
-        sirali = sorted(gruplar[nusha_no], key=lambda item: (item[1].sayfa or 0, item[0]))
+        sirali = sorted(gruplar[nusha_no], key=lambda item: (item[1] or 0, item[0]))
         kaynak_sayfalar = [k for k, _ in sirali]
-        grup_hizalamalar = [h for _, h in sirali]
-        form = _hizalamalardan_oku(
-            grup_hizalamalar,
-            s,
-            girdi=None,
-            sayfa_gruplamasi="doğrulanmış",
-            hizali_sayfalari_ekle=hizali_sayfalari_ekle,
-            tekrar_gerekcesi="tekrarlanan_nusha",
-        )
+        grup_hizalamalar = [sayfa_hizala(yukleyiciler[k - 1](), s) for k in kaynak_sayfalar]
+        if any(h.nusha_no != nusha_no for h in grup_hizalamalar if h.basarili):
+            # Aynı sayfa iki geçişte farklı okunmamalı; olursa formu kendiliğinden kabul etme.
+            form = {
+                "girdi": None, "sablon_surumu": g["sablon_surumu"], "sayfa_sayisi": len(grup_hizalamalar),
+                "notlar": ["nüsha kodu iki okumada farklı çıktı"], "alanlar": [],
+                "hizalama": [h.ozet() for h in grup_hizalamalar],
+                "birlesik_form_sayisi": 0, "inceleme_karari": INCELEME, "inceleme_gerekcesi": "farkli_nusha_kodlari",
+            }
+        else:
+            form = _hizalamalardan_oku(
+                grup_hizalamalar,
+                s,
+                girdi=None,
+                sayfa_gruplamasi="doğrulanmış",
+                hizali_sayfalari_ekle=hizali_sayfalari_ekle,
+                tekrar_gerekcesi="tekrarlanan_nusha",
+            )
         etiket = grup_hizalamalar[0].nusha_kodu or nusha_kodu_etiketi(
             nusha_no,
             onek=str(nc.get("etiket_oneki", "N-")),
             basamak=int(nc.get("etiket_basamak", 6)),
         )
+        del grup_hizalamalar
         form["nusha_no"] = nusha_no
         form["nusha_kodu"] = etiket
         form["form_id"] = etiket
         form["kaynak_sayfalar"] = kaynak_sayfalar
         if form.get("inceleme_gerekcesi") == "tekrarlanan_nusha":
             tekrarlanan_nushalar.append(nusha_no)
+        if form_isleyici is not None:
+            form_isleyici(form)
+            form.pop("hizali_sayfalar", None)
         formlar.append(form)
 
     gorulen = set(gruplar.keys())
@@ -975,5 +1043,15 @@ def toplu_oku(
             "eksik_nushalar": eksik_nushalar,
             "aralik_disi": aralik_disi,
             "tekrarlanan_nushalar": tekrarlanan_nushalar,
+            "eksik_sayfali_formlar": _eksik_sayfali_formlar(formlar),
         },
     }
+
+
+def _eksik_sayfali_formlar(formlar: list[dict]) -> list[dict]:
+    """Birleştirilmiş ama bazı sayfaları gelmemiş formlar; alanları incelemeye düşer."""
+    return [
+        {"form_id": f.get("form_id"), "nusha_no": f.get("nusha_no"), "eksik_sayfalar": list(f["eksik_sayfalar"])}
+        for f in formlar
+        if f.get("birlesik_form_sayisi") == 1 and f.get("eksik_sayfalar")
+    ]
