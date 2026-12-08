@@ -39,6 +39,7 @@ ONCELIK_1_GEREKCELERI = {
     "optik_kod_okunamadi",
     "nusha_kodu_okunamadi",
     "farkli_nusha_kodlari",
+    "tekrarlanan_nusha",
 }
 OLCEK_ALAN_KODLARI = tuple(olcek_okuyucu.alan_kodu(i) for i in range(olcek_okuyucu.SORU_SAYISI))
 TUM_ALAN_SIRASI = UST_ALAN_KODLARI + OLCEK_ALAN_KODLARI + ACIK_ALAN_KODLARI
