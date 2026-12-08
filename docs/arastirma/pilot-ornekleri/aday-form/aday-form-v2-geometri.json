@@ -2,7 +2,7 @@
   "sema_surumu": "2.0",
   "sablon_surumu": "aday-v2",
   "sablon_kodu": 63,
-  "tanim_ozeti": "72bae3c9b698",
+  "tanim_ozeti": "41dd3dbce3c9",
   "toplam_sayfa": 2,
   "olcek_secenek_sayisi": 5,
   "olcek_kutu_boyut_mm": 5.0,
@@ -128,18 +128,6 @@
       "secenekler": [],
       "sayfa": 1,
       "x_mm": 16.0,
-      "y_mm": 60.5,
-      "w_mm": 85.0,
-      "h_mm": 10.5
-    },
-    {
-      "alan_kodu": "UST_CINSIYET",
-      "soru_turu": "kisa_yazi",
-      "etiket": "Cinsiyet",
-      "metin": "Cinsiyet",
-      "secenekler": [],
-      "sayfa": 1,
-      "x_mm": 109.0,
       "y_mm": 60.5,
       "w_mm": 85.0,
       "h_mm": 10.5
@@ -1946,7 +1934,57 @@
       "h_mm": 17.2
     }
   ],
-  "alanlar": [],
+  "alanlar": [
+    {
+      "alan_kodu": "UST_CINSIYET",
+      "soru_turu": "tek_secim",
+      "etiket": "Cinsiyet",
+      "metin": "Cinsiyet",
+      "secenekler": [
+        {
+          "kod": "1",
+          "etiket": "Kadın"
+        },
+        {
+          "kod": "2",
+          "etiket": "Erkek"
+        },
+        {
+          "kod": "3",
+          "etiket": "Belirtmek istemiyorum"
+        }
+      ],
+      "secim_kurali": "tek",
+      "sayfa": 1,
+      "satir_x0_mm": 109.0,
+      "satir_x1_mm": 194.0,
+      "satir_y0_mm": 60.5,
+      "satir_h_mm": 10.5,
+      "kutular": [
+        {
+          "secenek": 1,
+          "x_mm": 112.0,
+          "y_mm": 63.25,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 2,
+          "x_mm": 130.975,
+          "y_mm": 63.25,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        },
+        {
+          "secenek": 3,
+          "x_mm": 149.789,
+          "y_mm": 63.25,
+          "w_mm": 5.0,
+          "h_mm": 5.0
+        }
+      ]
+    }
+  ],
   "nusha_kodu": {
     "x0_mm": 102.0,
     "y0_mm": 283.7,

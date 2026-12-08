@@ -10,10 +10,12 @@ from .ortak import (
     ICERIK_GEN_MM,
     ICERIK_X0_MM,
     KALEM_MAVI,
+    KUTU_BOYUT_MM,
     MM,
     SayfaBaglami,
     rect_mm,
     sarilan_satir_sayisi,
+    secenek_listesi_normla,
 )
 
 TUR_ADI = "kisa_yazi"
@@ -22,6 +24,16 @@ UST_KUTU_GEN_MM = 85.0
 UST_KUTU_YUK_MM = 10.5
 UST_SUTUN_X_MM = (16.0, 109.0)
 UST_SATIR_ADIM_MM = 16.5
+# Üst bilgi ızgarasında kutucuklu (OMR) tek seçim: kutu + etiket arasındaki ve seçenekler arasındaki boşluk
+UST_SECIM_IC_PAY_MM = 3.0
+UST_SECIM_ETIKET_PAY_MM = 1.6
+UST_SECIM_ARALIK_MM = 5.0
+UST_SECIM_TURLERI = ("tek_secim",)
+
+
+def ust_secim_mi(ua: dict) -> bool:
+    """Üst bilgi ızgarasındaki alan el yazısı yerine kutucuklu tek seçim mi?"""
+    return str(ua.get("soru_turu") or "") in UST_SECIM_TURLERI
 
 
 def dogrula(soru: dict) -> None:
@@ -31,12 +43,83 @@ def dogrula(soru: dict) -> None:
         raise ValueError(f"kisa_yazi sorusunda metin/etiket boş olamaz: {soru.get('alan_kodu')}")
 
 
+def ust_secim_dogrula(ua: dict) -> None:
+    """Üst bilgi ızgarasına konacak kutucuklu tek seçimin etiket ve seçeneklerini doğrular."""
+    etiket = str(ua.get("etiket") or ua.get("metin") or "").strip()
+    if not etiket:
+        raise ValueError(f"Üst bilgi seçiminde etiket boş olamaz: {ua.get('alan_kodu')}")
+    ham = ua.get("secenekler")
+    if not isinstance(ham, list) or not (2 <= len(ham) <= 4):
+        raise ValueError(f"Üst bilgi seçiminde 2..4 seçenek olmalı: {ua.get('alan_kodu')}")
+
+
+def _ust_secim_ciz(baglam: SayfaBaglami, ua: dict, kx: float, ky: float, etiket: str) -> dict:
+    """Üst bilgi hücresine (85 x 10,5 mm) yan yana kutucuklu seçenekler çizer; `tek_secim` kaydı döndürür."""
+    ust_secim_dogrula(ua)
+    sec_norm = secenek_listesi_normla(ua["secenekler"])
+    baglam.page.draw_rect(
+        rect_mm(kx, ky, UST_KUTU_GEN_MM, UST_KUTU_YUK_MM),
+        color=(0.40, 0.40, 0.40),
+        fill=(1, 1, 1),
+        width=0.7,
+    )
+    kutu_y = round(ky + (UST_KUTU_YUK_MM - KUTU_BOYUT_MM) / 2, 3)
+    x = kx + UST_SECIM_IC_PAY_MM
+    kutular: list[dict] = []
+    for sec in sec_norm:
+        baglam.page.draw_rect(
+            rect_mm(x, kutu_y, KUTU_BOYUT_MM, KUTU_BOYUT_MM),
+            color=(0.48, 0.48, 0.48),
+            fill=(1, 1, 1),
+            width=0.65,
+        )
+        etiket_x = x + KUTU_BOYUT_MM + UST_SECIM_ETIKET_PAY_MM
+        baglam.page.insert_text(
+            pymupdf.Point(etiket_x * MM, (kutu_y + KUTU_BOYUT_MM / 2 + 1.2) * MM),
+            sec["etiket"],
+            fontname="FReg",
+            fontsize=8.0,
+            color=(0.12, 0.12, 0.12),
+        )
+        kutular.append({
+            "secenek": int(sec["kod"]) if sec["kod"].isdigit() else sec["kod"],
+            "x_mm": round(x, 3),
+            "y_mm": kutu_y,
+            "w_mm": KUTU_BOYUT_MM,
+            "h_mm": KUTU_BOYUT_MM,
+        })
+        etiket_mm = baglam.reg_font.text_length(sec["etiket"], fontsize=8.0) / MM
+        x = etiket_x + etiket_mm + UST_SECIM_ARALIK_MM
+    if x - UST_SECIM_ARALIK_MM > kx + UST_KUTU_GEN_MM - 1.0:
+        raise ValueError(f"Üst bilgi seçimi hücreye sığmıyor: {ua['alan_kodu']}")
+    return {
+        "alan_kodu": ua["alan_kodu"],
+        "soru_turu": "tek_secim",
+        "etiket": etiket,
+        "metin": etiket,
+        "secenekler": sec_norm,
+        "secim_kurali": "tek",
+        "sayfa": baglam.sayfa_no,
+        "satir_x0_mm": kx,
+        "satir_x1_mm": round(kx + UST_KUTU_GEN_MM, 3),
+        "satir_y0_mm": round(ky, 3),
+        "satir_h_mm": UST_KUTU_YUK_MM,
+        "kutular": kutular,
+    }
+
+
 def ust_alanlari_ciz(
     baglam: SayfaBaglami,
     ust_alanlar: list[dict],
     y_ust_bas: float,
+    ust_secimler: list[dict] | None = None,
 ) -> list[dict]:
-    """İki sütunlu dinamik üst bilgi kutularını çizer ve v2 geometri kayıtlarını döndürür."""
+    """İki sütunlu dinamik üst bilgi kutularını çizer ve v2 geometri kayıtlarını döndürür.
+
+    `soru_turu: "tek_secim"` olan üst alanlar (ör. Cinsiyet) aynı hücreye kutucuklu seçenek olarak
+    çizilir; kayıtları el yazısı alanlarından ayrı tutulsun diye `ust_secimler` listesine eklenir
+    (geometride `alanlar` grubuna gider ve okuyucuda OMR ile okunur).
+    """
     y_ust = y_ust_bas
     y_cur = y_ust_bas - 3.5
     ust_kutular: list[dict] = []
@@ -59,6 +142,12 @@ def ust_alanlari_ciz(
             fontsize=8.0,
             color=(0.1, 0.1, 0.1),
         )
+        if ust_secim_mi(ua):
+            if ust_secimler is None:
+                raise ValueError(f"Üst bilgi seçimi için ust_secimler listesi verilmedi: {ua['alan_kodu']}")
+            ust_secimler.append(_ust_secim_ciz(baglam, ua, kx, ky, etiket))
+            y_cur = ky + UST_KUTU_YUK_MM
+            continue
         baglam.page.draw_rect(
             rect_mm(kx, ky, UST_KUTU_GEN_MM, UST_KUTU_YUK_MM),
             color=(0.40, 0.40, 0.40),

@@ -20,7 +20,22 @@
     },
     {
       "alan_kodu": "UST_CINSIYET",
-      "etiket": "Cinsiyet"
+      "etiket": "Cinsiyet",
+      "soru_turu": "tek_secim",
+      "secenekler": [
+        {
+          "kod": "1",
+          "etiket": "Kadın"
+        },
+        {
+          "kod": "2",
+          "etiket": "Erkek"
+        },
+        {
+          "kod": "3",
+          "etiket": "Belirtmek istemiyorum"
+        }
+      ]
     }
   ],
   "olcek_basligi": "Önem Ölçeği",
