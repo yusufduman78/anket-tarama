@@ -94,9 +94,10 @@ def gorsel_yonlendirici(yonetici: OturumYoneticisi) -> APIRouter:
     @r.get("/oturumlar/{oturum_id}/onizleme")
     def onizleme(oturum_id: str):
         try:
+            depo = yonetici.depo_getir(oturum_id)  # okuması bitmemiş oturumda 409 (#106)
             klasor = _onizleme_klasoru(yonetici, oturum_id)
             veri = json.loads((klasor / "onizleme.json").read_text(encoding="utf-8"))
-            _guncel_kararlari_isle(veri, yonetici.depo_getir(oturum_id).satirlar)
+            _guncel_kararlari_isle(veri, depo.satirlar)
         except FileNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except ValueError as exc:

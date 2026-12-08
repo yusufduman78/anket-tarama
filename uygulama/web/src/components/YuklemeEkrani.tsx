@@ -1,6 +1,7 @@
-import { FileUp, FolderOpen, Layers, Loader2, ShieldCheck, Trash2 } from "lucide-react";
+import { CircleAlert, FileUp, FolderOpen, Layers, Loader2, ShieldCheck, Trash2 } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
-import { type ElYazisiDurum, type OturumMeta, type SablonBilgisi, elYazisiDurumuGetir, taramaOku } from "../api";
+import { type ElYazisiDurum, type OturumMeta, type SablonBilgisi, elYazisiDurumuGetir, okumaBitmedi, taramaOku } from "../api";
+import { OkumaIlerlemesi } from "./OkumaIlerlemesi";
 
 interface Props {
   sablonlar: SablonBilgisi[];
@@ -34,6 +35,10 @@ export function YuklemeEkrani({
   const [yukleniyor, setYukleniyor] = useState<boolean>(false);
   const [hata, setHata] = useState<string | null>(null);
   const [bilgi, setBilgi] = useState<string | null>(null);
+  /** Bu ekrandan başlatılan son okuma; ilerlemesi gönder düğmesinin altında gösterilir (#106). */
+  const [sonOkumaId, setSonOkumaId] = useState<string | null>(null);
+  const sonOkuma = oturumlar.find((o) => o.oturum_id === sonOkumaId) ?? null;
+  const okumaSuruyor = sonOkuma?.okuma_durumu === "okunuyor";
 
   useEffect(() => {
     let aktif = true;
@@ -87,10 +92,13 @@ export function YuklemeEkrani({
         }
       }
       const sonuc = await taramaOku(veri);
-      const oturumTam: OturumMeta = { ...sonuc.oturum, ozet: sonuc.ozet };
-      setBilgi(
-        `Oturum oluşturuldu (${oturumTam.oturum_id}): ${sonuc.ozet.otomatik_kabul} otomatik kabul, ${sonuc.ozet.bekleyen} inceleme bekliyor.`,
-      );
+      const oturumTam: OturumMeta = { ...sonuc.oturum, ozet: sonuc.ozet ?? undefined };
+      if (sonuc.ozet) {
+        setBilgi(
+          `Oturum oluşturuldu (${oturumTam.oturum_id}): ${sonuc.ozet.otomatik_kabul} otomatik kabul, ${sonuc.ozet.bekleyen} inceleme bekliyor.`,
+        );
+      }
+      setSonOkumaId(oturumTam.oturum_id);
       onYeniOturum(oturumTam);
     } catch (err) {
       setHata(err instanceof Error ? err.message : "Tarama işlenemedi.");
@@ -334,6 +342,16 @@ export function YuklemeEkrani({
             </div>
           )}
 
+          {sonOkuma && okumaSuruyor && (
+            <div role="status" className="rounded-lg border border-border bg-muted/40 px-3.5 py-3">
+              <p className="mb-2 text-sm font-medium text-foreground">{sonOkuma.form_id} okunuyor</p>
+              <OkumaIlerlemesi ilerleme={sonOkuma.ilerleme} />
+              <p className="mt-2 text-xs text-muted-foreground">
+                Okuma bitince inceleme ekranı açılır. Bu sırada başka bir tarama da yükleyebilirsiniz.
+              </p>
+            </div>
+          )}
+
           <button
             type="submit"
             disabled={yukleniyor}
@@ -344,7 +362,7 @@ export function YuklemeEkrani({
             ) : (
               <FileUp className="h-4 w-4" aria-hidden="true" />
             )}
-            {yukleniyor ? "Sözleşme Okuyucu Çalışıyor..." : "Oku ve İnceleme Kuyruğunu Hazırla"}
+            {yukleniyor ? "Tarama yükleniyor..." : "Oku ve İnceleme Kuyruğunu Hazırla"}
           </button>
         </form>
       </section>
@@ -387,6 +405,17 @@ export function YuklemeEkrani({
                     <div className="mt-1 truncate text-xs text-slate-500">
                       {o.girdi_dosyasi} · {o.oturum_id}
                     </div>
+                    {o.okuma_durumu === "okunuyor" && (
+                      <div className="mt-2">
+                        <OkumaIlerlemesi ilerleme={o.ilerleme} kucuk />
+                      </div>
+                    )}
+                    {okumaBitmedi(o) && o.okuma_durumu !== "okunuyor" && (
+                      <div className="mt-2 flex items-start gap-1.5 text-xs text-rose-700">
+                        <CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span>{o.okuma_hatasi ?? "Okuma tamamlanamadı."}</span>
+                      </div>
+                    )}
                     {o.ozet && (
                       <div className="mt-2 flex flex-wrap gap-2 text-xs">
                         <span className="rounded bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700">

@@ -10,6 +10,7 @@ import re
 import shutil
 import sys
 import threading
+import time
 import uuid
 
 import pymupdf
@@ -74,6 +75,65 @@ def _oturum_id_dogrula(oturum_id: str) -> str:
     return oturum_id
 
 
+# Okuma durumu (#106): eski oturumlarda alan yoktur ve "tamam" sayılır.
+OKUMA_SURUYOR = "okunuyor"
+OKUMA_TAMAM = "tamam"
+OKUMA_HATA = "hata"
+OKUMA_YARIDA = "yarida_kaldi"  # okuma sürerken sunucu kapandı
+
+
+class OkumaHazirDegil(Exception):
+    """Okuması bitmemiş ya da başarısız olmuş oturumun sonuçları istendi (API'de 409)."""
+
+
+def _el_yazisi_alan_sayisi(sozlesme) -> int:
+    from prototip.birlesik.sozlesme_kirpici import sozlesme_alan_haritasi
+
+    return sum(
+        1
+        for meta in sozlesme_alan_haritasi(sozlesme.geometri).values()
+        if meta.get("soru_turu") in {"kisa_yazi", "acik_uclu"}
+    )
+
+
+class _SayacliMotor:
+    """El yazısı motorunun her kırpım çağrısını sayar; motorun türü (ör. hibrit iki geçiş) korunur.
+
+    Motoru sarmalamak `toplu_kirpim_oku` içindeki tür denetimini bozacağı için örnek düzeyinde
+    `oku_kirpim` geçici olarak değiştirilir ve okuma bitince geri alınır.
+    """
+
+    def __init__(self, motor: MetinMotoru | None, sayac) -> None:
+        self.motor = motor
+        self.sayac = sayac
+        self.takildi = False
+
+    def __enter__(self) -> None:
+        if self.motor is None:
+            return
+        asil = self.motor.oku_kirpim
+
+        def sayan(*args, **kwargs):
+            try:
+                return asil(*args, **kwargs)
+            finally:
+                self.sayac()
+
+        try:
+            self.motor.oku_kirpim = sayan  # type: ignore[method-assign]
+            self.takildi = True
+        except (AttributeError, TypeError):
+            # __slots__ kullanan bir motor: ilerleme alan düzeyinde gösterilemez, okuma etkilenmez.
+            self.takildi = False
+
+    def __exit__(self, *exc) -> None:
+        if self.takildi:
+            try:
+                del self.motor.oku_kirpim  # type: ignore[union-attr]
+            except AttributeError:
+                pass
+
+
 class OturumYoneticisi:
     """Her tarama oturumunu disk üzerinde izole tutar ve mevcut `prototip/` kodlarını çağırır."""
 
@@ -84,6 +144,11 @@ class OturumYoneticisi:
         self.sablon_koku = self.kok_dizin.parent / "sablonlar"
         self._kilit = threading.Lock()
         self._depolar: dict[str, IncelemeDeposu] = {}
+        # Bu süreçte arka planda okunan oturumların anlık ilerlemesi (#106)
+        self._ilerlemeler: dict[str, dict] = {}
+        self._isler: dict[str, threading.Thread] = {}
+        self._ilerleme_kilidi = threading.Lock()
+        self._meta_kilidi = threading.Lock()
 
     def _sablon_tanimlari(self) -> list[dict]:
         """Depodaki hazır şablonlar ile Şablon Stüdyosu'nda kaydedilenler."""
@@ -142,16 +207,60 @@ class OturumYoneticisi:
 
     def oturum_getir(self, oturum_id: str) -> dict:
         dizin = self._oturum_dizini(oturum_id)
-        return json.loads((dizin / "oturum.json").read_text(encoding="utf-8"))
+        return self._durumu_isle(self._meta_oku(dizin / "oturum.json"))
+
+    def _meta_oku(self, yol: Path) -> dict:
+        # Okuma iş parçacığı aynı dosyayı yazarken okunmasın: Windows'ta açık dosyanın yerine
+        # `os.replace` yapılamaz (PermissionError).
+        with self._meta_kilidi:
+            return json.loads(yol.read_text(encoding="utf-8"))
+
+    def _durumu_isle(self, meta: dict) -> dict:
+        """Diskteki kayda bu süreçteki anlık ilerlemeyi ekle; sahipsiz kalmış okumayı işaretle."""
+        if meta.get("okuma_durumu") != OKUMA_SURUYOR:
+            return meta
+        with self._ilerleme_kilidi:
+            ilerleme = self._ilerlemeler.get(meta.get("oturum_id"))
+            ilerleme = dict(ilerleme) if ilerleme is not None else None
+        if ilerleme is None:
+            # Okuma bu süreçte başlatılmadı: sunucu okuma sırasında kapanmış ya da yeniden başlamış.
+            return {
+                **meta,
+                "okuma_durumu": OKUMA_YARIDA,
+                "okuma_hatasi": "Okuma sürerken sunucu kapandı; oturumu silip taramayı yeniden yükleyin.",
+            }
+        return {**meta, "ilerleme": ilerleme}
+
+    def _meta_yaz(self, oturum_dir: Path, meta: dict) -> None:
+        """`oturum.json`'u yarım dosya okunmayacak biçimde (geçici dosya + yer değiştirme) yaz."""
+        gecici = oturum_dir / ".oturum.json.tmp"
+        with self._meta_kilidi:
+            gecici.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+            for deneme in range(20):
+                try:
+                    os.replace(gecici, oturum_dir / "oturum.json")
+                    return
+                except PermissionError:
+                    # Windows: dosya başka bir süreçte (ör. virüs tarayıcı, yedekleme) kısa süre açık olabilir.
+                    if deneme == 19:
+                        raise
+                    time.sleep(0.05)
+
+    def okuma_durumu(self, oturum_id: str) -> dict:
+        """Yükleme ekranının sorguladığı durum: okuma sürüyorsa ilerleme, bittiyse özet."""
+        meta = self.oturum_getir(oturum_id)
+        durum = meta.get("okuma_durumu", OKUMA_TAMAM)
+        ozet = self.depo_getir(oturum_id).ozet() if durum == OKUMA_TAMAM else None
+        return {"oturum": meta, "ozet": ozet}
 
     def oturumlari_listele(self) -> list[dict]:
         kayitlar: list[dict] = []
         for dosya in sorted(self.kok_dizin.glob("*/oturum.json"), reverse=True):
             try:
-                meta = json.loads(dosya.read_text(encoding="utf-8"))
-                depo = self.depo_getir(meta["oturum_id"])
+                meta = self._durumu_isle(self._meta_oku(dosya))
                 meta_ozet = dict(meta)
-                meta_ozet["ozet"] = depo.ozet()
+                if meta.get("okuma_durumu", OKUMA_TAMAM) == OKUMA_TAMAM:
+                    meta_ozet["ozet"] = self.depo_getir(meta["oturum_id"]).ozet()
                 kayitlar.append(meta_ozet)
             except Exception:
                 continue
@@ -163,6 +272,11 @@ class OturumYoneticisi:
             if temiz in self._depolar:
                 return self._depolar[temiz]
             meta = self.oturum_getir(temiz)
+            durum = meta.get("okuma_durumu", OKUMA_TAMAM)
+            if durum == OKUMA_SURUYOR:
+                raise OkumaHazirDegil("Okuma sürüyor; bittiğinde inceleme ve sonuçlar açılacak.")
+            if durum != OKUMA_TAMAM:
+                raise OkumaHazirDegil(meta.get("okuma_hatasi") or "Bu oturumun okuması tamamlanamadı.")
             dizin = self.kok_dizin / temiz
             geom_yol = dizin / meta["geometri_goreli_yolu"]
             depo = IncelemeDeposu(
@@ -175,6 +289,9 @@ class OturumYoneticisi:
     def oturum_sil(self, oturum_id: str) -> None:
         oturum_dir = self._oturum_dizini(oturum_id)
         temiz = oturum_dir.name
+        with self._ilerleme_kilidi:
+            if temiz in self._isler and self._isler[temiz].is_alive():
+                raise ValueError("Okuma sürerken oturum silinemez; okuma bitince yeniden deneyin.")
         with self._kilit:
             self._depolar.pop(temiz, None)
         shutil.rmtree(oturum_dir)
@@ -220,8 +337,14 @@ class OturumYoneticisi:
         el_yazisi_acik_model: str | None = None,
         el_yazisi_son_duzeltme: bool = False,
         motor_nesnesi: MetinMotoru | None = None,
+        arka_planda: bool = False,
     ) -> dict:
-        """Yüklenen taranmış PDF'i sözleşme akışından geçirip inceleme deposunu hazırla."""
+        """Yüklenen taranmış PDF'i sözleşme akışından geçirip inceleme deposunu hazırla.
+
+        Girdi ve şablon her durumda hemen doğrulanır; hatalı yükleme oturum bırakmadan `ValueError`
+        verir. `arka_planda=True` ise okuma ayrı bir iş parçacığında sürer ve oturum
+        `okuma_durumu="okunuyor"` ile hemen döner; ilerleme `okuma_durumu()` ile izlenir (#106).
+        """
         if not pdf_bayt:
             raise ValueError("Taranmış PDF dosyası boş olamaz.")
 
@@ -300,47 +423,116 @@ class OturumYoneticisi:
 
             with PDF_KILIDI:
                 sozlesme = sozlesme_okuyucu.sozlesme_yukle(geom_yol, bos_pdf_yol)
-            form_sonucu = sozlesme_form_oku(
-                girdi_pdf_yol,
-                sozlesme,
-                form_id=temiz_form_id,
-                sayfa_gruplamasi=temiz_gruplama,
-                kirpim_klasoru=kirpim_dir,
-                motor=aktif_motor,
-                pdf_kilidi=PDF_KILIDI,
-            )
-            disa_aktar([form_sonucu], str(cikti_dir))
 
             meta = {
                 "oturum_id": oturum_id,
                 "olusturma_zamani_utc": zaman.isoformat(),
                 "form_id": temiz_form_id,
                 "sablon_id": sablon_etiket,
-                "sablon_surumu": form_sonucu.get("sablon_surumu"),
-                "motor": form_sonucu.get("motor"),
+                "sablon_surumu": sozlesme.geometri.get("sablon_surumu"),
+                "motor": None,
                 "el_yazisi_motoru": kayit_motoru,
                 "el_yazisi_model": temiz_model,
                 "el_yazisi_acik_model": temiz_acik_model,
                 "el_yazisi_son_duzeltme": son_duzeltme_bayrak,
                 "girdi_dosyasi": guvenli_pdf_adi,
                 "sayfa_gruplamasi": temiz_gruplama,
-                "birlesik_form_sayisi": form_sonucu.get("birlesik_form_sayisi", 0),
-                "inceleme_gerekcesi": form_sonucu.get("inceleme_gerekcesi"),
-                "sayfa_sira_hatasi": bool(form_sonucu.get("sayfa_sira_hatasi")),
-                "eksik_sayfalar": form_sonucu.get("eksik_sayfalar", []),
-                "notlar": form_sonucu.get("notlar", []),
+                "birlesik_form_sayisi": 0,
+                "inceleme_gerekcesi": None,
+                "sayfa_sira_hatasi": False,
+                "eksik_sayfalar": [],
+                "notlar": [],
                 "geometri_goreli_yolu": "sablon/geometri.json",
+                "okuma_durumu": OKUMA_SURUYOR,
             }
-            (oturum_dir / "oturum.json").write_text(
-                json.dumps(meta, ensure_ascii=False, indent=2),
-                encoding="utf-8",
-            )
-
-            depo = self.depo_getir(oturum_id)
-            return {"oturum": meta, "ozet": depo.ozet()}
         except Exception:
             shutil.rmtree(oturum_dir, ignore_errors=True)
             raise
+
+        try:
+            el_yazisi_toplam = _el_yazisi_alan_sayisi(sozlesme) if aktif_motor is not None else 0
+        except Exception:
+            el_yazisi_toplam = 0  # yalnızca ilerleme göstergesi için; okuma etkilenmez
+        with self._ilerleme_kilidi:
+            self._ilerlemeler[oturum_id] = {
+                "asama": "hizalama",
+                "el_yazisi_tamamlanan": 0,
+                "el_yazisi_toplam": el_yazisi_toplam,
+                "baslangic_utc": zaman.isoformat(),
+            }
+        self._meta_yaz(oturum_dir, meta)
+
+        def ilerlet(**degisiklik) -> None:
+            with self._ilerleme_kilidi:
+                kayit = self._ilerlemeler.get(oturum_id)
+                if kayit is not None:
+                    kayit.update(degisiklik)
+
+        def alan_okundu() -> None:
+            with self._ilerleme_kilidi:
+                kayit = self._ilerlemeler.get(oturum_id)
+                if kayit is not None:
+                    kayit["asama"] = "el_yazisi"
+                    kayit["el_yazisi_tamamlanan"] += 1
+
+        def oku() -> dict:
+            try:
+                with _SayacliMotor(aktif_motor, alan_okundu):
+                    form_sonucu = sozlesme_form_oku(
+                        girdi_pdf_yol,
+                        sozlesme,
+                        form_id=temiz_form_id,
+                        sayfa_gruplamasi=temiz_gruplama,
+                        kirpim_klasoru=kirpim_dir,
+                        motor=aktif_motor,
+                        pdf_kilidi=PDF_KILIDI,
+                    )
+                ilerlet(asama="kaydetme")
+                disa_aktar([form_sonucu], str(cikti_dir))
+                meta.update(
+                    sablon_surumu=form_sonucu.get("sablon_surumu"),
+                    motor=form_sonucu.get("motor"),
+                    birlesik_form_sayisi=form_sonucu.get("birlesik_form_sayisi", 0),
+                    inceleme_gerekcesi=form_sonucu.get("inceleme_gerekcesi"),
+                    sayfa_sira_hatasi=bool(form_sonucu.get("sayfa_sira_hatasi")),
+                    eksik_sayfalar=form_sonucu.get("eksik_sayfalar", []),
+                    notlar=form_sonucu.get("notlar", []),
+                    okuma_durumu=OKUMA_TAMAM,
+                    okuma_bitis_utc=datetime.now(timezone.utc).isoformat(),
+                )
+                self._meta_yaz(oturum_dir, meta)
+                return {"oturum": meta, "ozet": self.depo_getir(oturum_id).ozet()}
+            except Exception as exc:
+                if not arka_planda:
+                    shutil.rmtree(oturum_dir, ignore_errors=True)
+                    raise
+                # Arka plandaki okuma hatası oturumda kalır; yükleme ekranı mesajı gösterir, kullanıcı siler.
+                meta.update(
+                    okuma_durumu=OKUMA_HATA,
+                    okuma_hatasi=f"Okuma tamamlanamadı: {exc}",
+                    okuma_bitis_utc=datetime.now(timezone.utc).isoformat(),
+                )
+                self._meta_yaz(oturum_dir, meta)
+                return {"oturum": meta, "ozet": None}
+            finally:
+                with self._ilerleme_kilidi:
+                    self._ilerlemeler.pop(oturum_id, None)
+                    self._isler.pop(oturum_id, None)
+
+        if not arka_planda:
+            return oku()
+        is_parcacigi = threading.Thread(target=oku, name=f"okuma-{oturum_id}", daemon=True)
+        with self._ilerleme_kilidi:
+            self._isler[oturum_id] = is_parcacigi
+        is_parcacigi.start()
+        return {"oturum": self.oturum_getir(oturum_id), "ozet": None}
+
+    def okumayi_bekle(self, oturum_id: str, zaman_asimi: float | None = None) -> None:
+        """Arka plandaki okumanın bitmesini bekle (testler ve kapanış için)."""
+        with self._ilerleme_kilidi:
+            is_parcacigi = self._isler.get(oturum_id)
+        if is_parcacigi is not None:
+            is_parcacigi.join(zaman_asimi)
 
     def kirpim_yolu_coz(self, oturum_id: str, yol: str) -> Path:
         """Yalnızca oturumun `kirpimlar/` klasörü içindeki mevcut PNG yolunu çöz."""

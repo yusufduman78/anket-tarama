@@ -32,6 +32,19 @@ export interface OturumMeta {
   motor?: string | null;
   el_yazisi_motoru?: string | null;
   ozet?: IncelemeOzeti;
+  /** #106: eski oturumlarda yoktur ve tamamlanmış sayılır. */
+  okuma_durumu?: OkumaDurumu;
+  okuma_hatasi?: string | null;
+  ilerleme?: OkumaIlerlemesi;
+}
+
+export type OkumaDurumu = "okunuyor" | "tamam" | "hata" | "yarida_kaldi";
+
+export interface OkumaIlerlemesi {
+  asama: "hizalama" | "el_yazisi" | "kaydetme";
+  el_yazisi_tamamlanan: number;
+  el_yazisi_toplam: number;
+  baslangic_utc: string;
 }
 
 export interface ElYazisiDurum {
@@ -126,11 +139,24 @@ export function oturumlariGetir(): Promise<{ oturumlar: OturumMeta[] }> {
   return jsonIstek<{ oturumlar: OturumMeta[] }>("/api/oturumlar");
 }
 
-export function taramaOku(formData: FormData): Promise<{ oturum: OturumMeta; ozet: IncelemeOzeti }> {
-  return jsonIstek<{ oturum: OturumMeta; ozet: IncelemeOzeti }>("/api/oturumlar/oku", {
+/** Okumayı arka planda başlatır; oturum `okuma_durumu: "okunuyor"` ile hemen döner (#106). */
+export function taramaOku(formData: FormData): Promise<{ oturum: OturumMeta; ozet: IncelemeOzeti | null }> {
+  formData.set("arka_planda", "true");
+  return jsonIstek<{ oturum: OturumMeta; ozet: IncelemeOzeti | null }>("/api/oturumlar/oku", {
     method: "POST",
     body: formData,
   });
+}
+
+export function okumaDurumuGetir(oturumId: string): Promise<{ oturum: OturumMeta; ozet: IncelemeOzeti | null }> {
+  return jsonIstek<{ oturum: OturumMeta; ozet: IncelemeOzeti | null }>(
+    `/api/oturumlar/${encodeURIComponent(oturumId)}/durum`,
+  );
+}
+
+/** Okuması bitmemiş veya başarısız olmuş oturum (eski oturumlarda alan yoktur). */
+export function okumaBitmedi(o: Pick<OturumMeta, "okuma_durumu">): boolean {
+  return (o.okuma_durumu ?? "tamam") !== "tamam";
 }
 
 export function kuyrukGetir(

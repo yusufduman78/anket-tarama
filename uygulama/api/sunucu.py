@@ -10,9 +10,9 @@ from pathlib import Path
 import sys
 from urllib.parse import quote
 
-from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -25,7 +25,7 @@ from prototip.elyazisi.motor import (
 )
 
 from .gorsel import gorsel_yonlendirici
-from .oturum import DEPO_KOKU, EL_YAZISI_MOTORLARI, OturumYoneticisi
+from .oturum import DEPO_KOKU, EL_YAZISI_MOTORLARI, OkumaHazirDegil, OturumYoneticisi
 
 YEREL_HOSTLAR = {"127.0.0.1", "localhost", "::1"}
 VARSAYILAN_WEB_DIST = DEPO_KOKU / "uygulama" / "web" / "dist"
@@ -97,6 +97,12 @@ def uygulama_olustur(
     )
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "::1"])
     yonetici = OturumYoneticisi(oturum_koku)
+    app.state.yonetici = yonetici
+
+    @app.exception_handler(OkumaHazirDegil)
+    def okuma_hazir_degil(_istek: Request, exc: OkumaHazirDegil):
+        # Okuması süren veya başarısız oturumun inceleme/sonuç uçları (#106)
+        return JSONResponse(status_code=409, content={"detail": str(exc)})
     dist_dizini = Path(web_dist) if web_dist is not None else VARSAYILAN_WEB_DIST
 
     @app.get("/api/saglik")
@@ -141,6 +147,7 @@ def uygulama_olustur(
         el_yazisi_model: str | None = Form(None),
         el_yazisi_acik_model: str | None = Form(None),
         el_yazisi_son_duzeltme: bool = Form(False),
+        arka_planda: bool = Form(False),
     ):
         pdf_bayt = await pdf.read()
         geom_bayt = await geometri.read() if geometri is not None else None
@@ -159,11 +166,22 @@ def uygulama_olustur(
                 el_yazisi_model=el_yazisi_model,
                 el_yazisi_acik_model=el_yazisi_acik_model,
                 el_yazisi_son_duzeltme=el_yazisi_son_duzeltme,
+                arka_planda=arka_planda,
             )
 
         try:
             return await run_in_threadpool(oku)
         except (ValueError, UnicodeDecodeError, KeyError, TypeError, RuntimeError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @app.get("/api/oturumlar/{oturum_id}/durum")
+    def oturum_durum(oturum_id: str):
+        """Arka plandaki okumanın aşaması ve ilerlemesi; bittiğinde inceleme özeti (#106)."""
+        try:
+            return yonetici.okuma_durumu(oturum_id)
+        except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except FileNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
