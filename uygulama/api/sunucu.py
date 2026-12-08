@@ -62,7 +62,7 @@ class KararIstegi(BaseModel):
 class GeriAlIstegi(BaseModel):
     form_id: str
     alan_kodu: str
-    operator: str = "yerel_kullanici"
+    operator: str = "yerel_operator"
 
 
 def yerel_host_dogrula(host: str) -> str:

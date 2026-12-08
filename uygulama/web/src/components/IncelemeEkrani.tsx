@@ -72,6 +72,12 @@ export function IncelemeEkrani({
   const acilis = useRef<{ anahtar: string; zaman: string } | null>(null);
   /** Ctrl+Z ile geri alınabilecek son karar. */
   const sonKarar = useRef<Karar | null>(null);
+  /**
+   * Kayıt ya da geri alma sürerken ikinci isteği engelleyen eşzamanlı kilit. `kaydediliyor`
+   * state'i ancak sonraki render'da güncellendiği için arka arkaya gelen tuş olaylarını
+   * durduramaz; aynı alana iki karar yazılmasın ve sıradaki alana görülmeden karar gitmesin.
+   */
+  const islemSuruyor = useRef(false);
 
   const kuyruguYenile = useCallback(async () => {
     if (!oturumId) return null;
@@ -152,7 +158,9 @@ export function IncelemeEkrani({
 
   const geriAl = useCallback(
     async (hedef: Karar) => {
-      if (!oturumId) return;
+      if (!oturumId || islemSuruyor.current) return;
+      islemSuruyor.current = true;
+      setKaydediliyor(true);
       try {
         const veri = await kararGeriAl(oturumId, {
           form_id: hedef.form_id,
@@ -170,6 +178,9 @@ export function IncelemeEkrani({
         toast.info(`${hedef.alan_kodu} kararı geri alındı.`);
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Karar geri alınamadı.");
+      } finally {
+        islemSuruyor.current = false;
+        setKaydediliyor(false);
       }
     },
     [oturumId, operator, onOzetGuncellendi, kuyruguYenile],
@@ -177,8 +188,19 @@ export function IncelemeEkrani({
 
   const gonderKarar = useCallback(
     async (islem: string, sonDeger: string | null = null) => {
-      if (!oturumId || !kart || kaydediliyor) return;
+      if (!oturumId || !kart || islemSuruyor.current) return;
+      islemSuruyor.current = true;
       const hedef: Karar = { form_id: kart.form_id, alan_kodu: kart.alan_kodu };
+      // Tek seçimli alanda okuyucunun değeriyle aynı şık seçildiyse bu bir onaydır, düzeltme değil.
+      if (
+        islem === "duzelt" &&
+        sonDeger !== null &&
+        SECENEKLI_TURLER.has(kart.soru_turu) &&
+        !COKLU_TURLER.has(kart.soru_turu) &&
+        sonDeger.trim() === (kart.ham_deger ?? "").trim()
+      ) {
+        islem = "onayla";
+      }
       const sira = suzulmus.findIndex((k) => kartAnahtari(k) === kartAnahtari(kart));
       setKaydediliyor(true);
       setHata(null);
@@ -205,10 +227,11 @@ export function IncelemeEkrani({
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Karar kaydedilemedi.");
       } finally {
+        islemSuruyor.current = false;
         setKaydediliyor(false);
       }
     },
-    [oturumId, kart, kaydediliyor, suzulmus, operator, onOzetGuncellendi, kuyruguYenile, oncelikFiltre, gerekceFiltre, geriAl],
+    [oturumId, kart, suzulmus, operator, onOzetGuncellendi, kuyruguYenile, oncelikFiltre, gerekceFiltre, geriAl],
   );
 
   const formEslesmeKarti = kart?.alan_kodu === "FORM_ESLESME";
@@ -234,7 +257,8 @@ export function IncelemeEkrani({
 
   useEffect(() => {
     function tusDinle(e: KeyboardEvent) {
-      if (kaydediliyor) return;
+      // Basılı tutulan tuşun tekrar olayları ve süren kayıt sırasında gelen tuşlar karar yazmaz.
+      if (e.repeat || islemSuruyor.current) return;
       const hedef = e.target as HTMLElement | null;
       const yaziAlani =
         hedef?.tagName === "INPUT" || hedef?.tagName === "TEXTAREA" || hedef?.tagName === "SELECT";

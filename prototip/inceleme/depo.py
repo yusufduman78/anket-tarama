@@ -531,7 +531,8 @@ class IncelemeDeposu:
             hedef["son_deger"] = yeni_deger
             hedef["duzelten_kullanici"] = operator.strip()
             hedef["duzeltme_zamani_utc"] = _utc_metin(kapanis)
-            self._disa_aktar_kilitli()
+            # Önce günlük: Katman A/B yazılıp günlük yazılamazsa karar geri alınamaz hâle gelirdi.
+            # Günlük yazılıp dışa aktarma düşerse bellek ve günlük tutarlı kalır, geri alma çalışır.
             acilis, sure = _karar_suresi(acilis_utc, kapanis)
             self._gunluge_yaz({
                 "tur": "karar",
@@ -545,6 +546,7 @@ class IncelemeDeposu:
                 "onceki": onceki,
                 "sonraki": {k: hedef.get(k) for k in KARAR_DURUM_ALANLARI},
             })
+            self._disa_aktar_kilitli()
             return dict(hedef)
 
     def _gunluge_yaz(self, kayit: dict) -> None:
