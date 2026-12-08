@@ -314,6 +314,11 @@ class OturumYoneticisi:
             ilerleme = self._ilerlemeler.get(meta.get("oturum_id"))
             ilerleme = dict(ilerleme) if ilerleme is not None else None
         if ilerleme is None:
+            # Kayıt okunduktan hemen sonra iş bitmiş olabilir: okuma işi bitiş kaydını ilerleme
+            # silinmeden önce yazar, bu yüzden diskteki güncel kayıt kesin sonucu verir (#115).
+            guncel = self._meta_oku(self.kok_dizin / _oturum_id_dogrula(str(meta.get("oturum_id"))) / "oturum.json")
+            if guncel.get("okuma_durumu") != OKUMA_SURUYOR:
+                return guncel
             # Okuma bu süreçte başlatılmadı: sunucu okuma sırasında kapanmış ya da yeniden başlamış.
             return {
                 **meta,
