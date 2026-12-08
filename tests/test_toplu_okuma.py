@@ -57,6 +57,17 @@ def _pdf_yaz(goruntuler: list[np.ndarray], hedef: Path) -> None:
         dst.save(hedef)
 
 
+class _SayanKilit:
+    def __init__(self) -> None:
+        self.giris = 0
+
+    def __enter__(self) -> None:
+        self.giris += 1
+
+    def __exit__(self, *exc) -> None:
+        return None
+
+
 class TopluOkumaTesti(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -258,8 +269,11 @@ class TopluOkumaTesti(unittest.TestCase):
             hepsi = o.girdi_goruntuleri([yol, self.g38[0]])
             for yukle, beklenen in zip(yukleyiciler, hepsi):
                 self.assertTrue(np.array_equal(yukle(), beklenen))
-            sonuc = o.toplu_oku([yol, self.g38[0]], self.s_v2)
+            kilit = _SayanKilit()
+            sonuc = o.toplu_oku([yol, self.g38[0]], self.s_v2, pdf_kilidi=kilit)
             self.assertEqual([f["kaynak_sayfalar"] for f in sonuc["formlar"]], [[2, 3], [4, 1]])
+            # Sayfa sayımı + 1. geçişte 4 sayfa + 2. geçişte 4 sayfa
+            self.assertEqual(kilit.giris, 9)
 
 
 if __name__ == "__main__":

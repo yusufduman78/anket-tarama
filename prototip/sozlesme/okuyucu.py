@@ -21,6 +21,7 @@ sayfa, gruplanmamış çok sayfalı girdi) formu ya da ilgili satırları incele
 from __future__ import annotations
 
 import json
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -913,6 +914,7 @@ def toplu_oku(
     sayfa_gruplamasi: str | None = None,
     hizali_sayfalari_ekle: bool = False,
     form_isleyici=None,
+    pdf_kilidi=None,
 ) -> dict:
     """Bir veya birden çok PDF/görüntüdeki sayfaları `aday-v2` nüsha numarasına göre formlara böl ve oku (#106).
 
@@ -925,6 +927,9 @@ def toplu_oku(
     `hizali_sayfalar` sonuçtan çıkarılır. Hizalanmış görüntüleri kullanan çağıran (ör. kırpım
     ve önizleme yazan web akışı) bunları bu fonksiyonda işlemeli; yoksa `hizali_sayfalari_ekle=True`
     bütün formların görüntülerini sonuçta biriktirir.
+
+    pdf_kilidi: Verilirse PDF sayfası yüklenirken alınır (PyMuPDF iş parçacığı güvenli değil);
+    `form_isleyici` çalışırken kilit tutulmaz.
 
     `kaynak_sayfalar` ve `eslesmeyen_sayfalar[].kaynak_sayfa` girdideki 1 tabanlı sayfa sırasıdır;
     formun `ters_sayfalar` alanı ise form içindeki sıradır.
@@ -971,12 +976,18 @@ def toplu_oku(
                 raise ValueError(f"beklenen_aralik tam sayılar içermeli: {no!r}")
             beklenen.add(no)
 
-    yukleyiciler = sayfa_yukleyicileri(girdiler)
+    kilit = pdf_kilidi if pdf_kilidi is not None else nullcontext()
+    with kilit:
+        yukleyiciler = sayfa_yukleyicileri(girdiler)
+
+    def yukle_kilitli(i: int) -> np.ndarray:
+        with kilit:
+            return yukleyiciler[i]()
     eslesmeyen_sayfalar: list[dict] = []
     # 1. geçiş: yalnız eşleştirme bilgisi tutulur, görüntü bırakılır.
     gruplar: dict[int, list[tuple[int, int | None]]] = {}
-    for kaynak_sayfa, yukle in enumerate(yukleyiciler, start=1):
-        h = sayfa_hizala(yukle(), s)
+    for kaynak_sayfa in range(1, len(yukleyiciler) + 1):
+        h = sayfa_hizala(yukle_kilitli(kaynak_sayfa - 1), s)
         if not h.basarili or h.nusha_no is None:
             eslesmeyen_sayfalar.append({
                 "kaynak_sayfa": kaynak_sayfa,
@@ -995,7 +1006,7 @@ def toplu_oku(
     for nusha_no in sorted(gruplar):
         sirali = sorted(gruplar[nusha_no], key=lambda item: (item[1] or 0, item[0]))
         kaynak_sayfalar = [k for k, _ in sirali]
-        grup_hizalamalar = [sayfa_hizala(yukleyiciler[k - 1](), s) for k in kaynak_sayfalar]
+        grup_hizalamalar = [sayfa_hizala(yukle_kilitli(k - 1), s) for k in kaynak_sayfalar]
         if any(h.nusha_no != nusha_no for h in grup_hizalamalar if h.basarili):
             # Aynı sayfa iki geçişte farklı okunmamalı; olursa formu kendiliğinden kabul etme.
             form = {
