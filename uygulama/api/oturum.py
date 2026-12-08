@@ -87,16 +87,21 @@ EN_COK_GIRDI = 500  # bir oturumda en çok PDF (200 formluk pilot için pay bır
 
 
 def _benzersiz(ad: str, kullanilan: set[str], ayirac: str = "-") -> str:
-    """`ad` kullanılmışsa sonuna -2, -3 ... ekle (dosya uzantısı korunur)."""
-    if ad not in kullanilan:
-        kullanilan.add(ad)
+    """`ad` kullanılmışsa sonuna -2, -3 ... ekle (dosya uzantısı korunur).
+
+    Karşılaştırma büyük/küçük harfe duyarsızdır: Windows ve macOS dosya sistemlerinde
+    `anket.pdf` ile `ANKET.pdf` aynı dosyadır, biri ötekinin üstüne yazılmamalı (#118).
+    `kullanilan` kümesi `casefold()` edilmiş adları tutar.
+    """
+    if ad.casefold() not in kullanilan:
+        kullanilan.add(ad.casefold())
         return ad
     kok, nokta, uzanti = ad.rpartition(".") if "." in ad else (ad, "", "")
     i = 2
     while True:
         aday = f"{kok}{ayirac}{i}{nokta}{uzanti}"
-        if aday not in kullanilan:
-            kullanilan.add(aday)
+        if aday.casefold() not in kullanilan:
+            kullanilan.add(aday.casefold())
             return aday
         i += 1
 
@@ -685,16 +690,24 @@ class OturumYoneticisi:
                             [kaynak_harita[k - 1] for k in form["kaynak_sayfalar"]],
                             girdi_dir / form["girdi_dosyasi"],
                         )
-                    form_sonucu = sozlesme_form_oku(
-                        girdi_dir / form["girdi_dosyasi"],
-                        sozlesme,
-                        form_id=form["form_id"],
-                        kirpim_klasoru=kirpim_dir,
-                        motor=aktif_motor,
-                        pdf_kilidi=PDF_KILIDI,
-                        okuma_sonucu=okuma,
-                    )
-                    okuma.pop("hizali_sayfalar", None)  # 200 formda bellek birikmesin
+                    try:
+                        form_sonucu = sozlesme_form_oku(
+                            girdi_dir / form["girdi_dosyasi"],
+                            sozlesme,
+                            form_id=form["form_id"],
+                            kirpim_klasoru=kirpim_dir,
+                            motor=aktif_motor,
+                            pdf_kilidi=PDF_KILIDI,
+                            okuma_sonucu=okuma,
+                        )
+                    except Exception as exc:
+                        # Bir nüshadaki hata diğer nüshaları düşürmez (#118).
+                        form.update(okuma_durumu=OKUMA_HATA, okuma_hatasi=f"{type(exc).__name__}: {exc}")
+                        formlar.append(form)
+                        ilerlet(form_tamamlanan=sira + 1)
+                        continue
+                    finally:
+                        okuma.pop("hizali_sayfalar", None)  # 200 formda bellek birikmesin
                     sonuclar.append(form_sonucu)
                     form.update(
                         okuma_durumu=OKUMA_TAMAM,
@@ -714,15 +727,24 @@ class OturumYoneticisi:
             with _SayacliMotor(aktif_motor, alan_okundu):
                 for sira, form in enumerate(formlar):
                     ilerlet(asama="hizalama", form_id=form["form_id"], el_yazisi_tamamlanan=0)
-                    form_sonucu = sozlesme_form_oku(
-                        girdi_dir / form["girdi_dosyasi"],
-                        sozlesme,
-                        form_id=form["form_id"],
-                        sayfa_gruplamasi=temiz_gruplama,
-                        kirpim_klasoru=kirpim_dir,
-                        motor=aktif_motor,
-                        pdf_kilidi=PDF_KILIDI,
-                    )
+                    try:
+                        form_sonucu = sozlesme_form_oku(
+                            girdi_dir / form["girdi_dosyasi"],
+                            sozlesme,
+                            form_id=form["form_id"],
+                            sayfa_gruplamasi=temiz_gruplama,
+                            kirpim_klasoru=kirpim_dir,
+                            motor=aktif_motor,
+                            pdf_kilidi=PDF_KILIDI,
+                        )
+                    except Exception as exc:
+                        if tek_form:
+                            raise
+                        # Bir formdaki hata önceki ve sonraki formların işini düşürmez (#118);
+                        # form hatayla işaretlenir, kuyruğa ve dışa aktarıma girmez.
+                        form.update(okuma_durumu=OKUMA_HATA, okuma_hatasi=f"{type(exc).__name__}: {exc}")
+                        ilerlet(form_tamamlanan=sira + 1)
+                        continue
                     sonuclar.append(form_sonucu)
                     form.update(
                         okuma_durumu=OKUMA_TAMAM,
@@ -741,9 +763,12 @@ class OturumYoneticisi:
                     sonuclar = nusha_ile_oku()
                 else:
                     sonuclar = dosyalarla_oku()
+                if not sonuclar:
+                    hatalar = "; ".join(f"{f['form_id']}: {f.get('okuma_hatasi')}" for f in formlar)
+                    raise RuntimeError(f"Hiçbir form okunamadı ({hatalar})")
                 ilerlet(asama="kaydetme")
                 disa_aktar(sonuclar, str(cikti_dir))
-                tek_form = len(sonuclar) == 1
+                tek = len(formlar) == 1
                 ilk = sonuclar[0]
                 meta.update(
                     form_id=formlar[0]["form_id"],
@@ -752,12 +777,13 @@ class OturumYoneticisi:
                     motor=ilk.get("motor"),
                     birlesik_form_sayisi=sum(f.get("birlesik_form_sayisi", 0) for f in sonuclar),
                     # Çok formlu oturumda form gerekçeleri `formlar` içindedir; üst alanlar tek form içindir.
-                    inceleme_gerekcesi=ilk.get("inceleme_gerekcesi") if tek_form else None,
+                    inceleme_gerekcesi=ilk.get("inceleme_gerekcesi") if tek else None,
                     sayfa_sira_hatasi=any(bool(f.get("sayfa_sira_hatasi")) for f in sonuclar),
-                    eksik_sayfalar=ilk.get("eksik_sayfalar", []) if tek_form else [],
-                    notlar=ilk.get("notlar", []) if tek_form else [
+                    eksik_sayfalar=ilk.get("eksik_sayfalar", []) if tek else [],
+                    notlar=ilk.get("notlar", []) if tek else [
                         f"{f['form_id']}: {n}" for f in sonuclar for n in f.get("notlar", [])
                     ],
+                    hatali_form_sayisi=sum(1 for f in formlar if f["okuma_durumu"] == OKUMA_HATA),
                     okuma_durumu=OKUMA_TAMAM,
                     okuma_bitis_utc=datetime.now(timezone.utc).isoformat(),
                 )
@@ -838,6 +864,8 @@ class OturumYoneticisi:
                 "girdi_dosyasi": form.get("girdi_dosyasi"),
                 "birlesik_form_sayisi": form.get("birlesik_form_sayisi", 0),
                 "inceleme_gerekcesi": form.get("inceleme_gerekcesi"),
+                "okuma_durumu": form.get("okuma_durumu", OKUMA_TAMAM),
+                "okuma_hatasi": form.get("okuma_hatasi"),
                 **sayac.get(form["form_id"], {"toplam": 0, "kabul": 0, "bekleyen": 0}),
             }
             for form in oturum_formlari(oturum)

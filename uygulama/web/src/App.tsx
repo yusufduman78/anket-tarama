@@ -90,9 +90,15 @@ export default function App() {
           setOturumlar((onceki) => onceki.map((o) => (o.oturum_id === id ? yeni : o)));
           if (d.oturum.okuma_durumu === "tamam") {
             const bekleyen = d.ozet?.bekleyen ?? 0;
-            toast.success(`${oturumEtiketi(d.oturum)} okundu`, {
-              description: bekleyen > 0 ? `${bekleyen} alan inceleme bekliyor.` : "İnceleme bekleyen alan yok.",
-            });
+            const hatali = d.oturum.hatali_form_sayisi ?? 0;
+            const aciklama = bekleyen > 0 ? `${bekleyen} alan inceleme bekliyor.` : "İnceleme bekleyen alan yok.";
+            if (hatali > 0) {
+              toast.warning(`${oturumEtiketi(d.oturum)} okundu; ${hatali} form okunamadı`, {
+                description: `${aciklama} Okunamayan formlar Sonuçlar ekranında listelenir.`,
+              });
+            } else {
+              toast.success(`${oturumEtiketi(d.oturum)} okundu`, { description: aciklama });
+            }
             if (aktifIdRef.current === id && sekmeRef.current === "yukle") {
               setAktifSekme(bekleyen > 0 ? "inceleme" : "sonuclar");
             }

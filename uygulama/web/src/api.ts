@@ -43,6 +43,8 @@ export interface OturumMeta {
   nusha_modu?: boolean;
   girdi_dosyalari?: string[];
   nusha_ozeti?: NushaOzeti;
+  /** #118: çok formlu oturumda okuması hatayla biten form sayısı. */
+  hatali_form_sayisi?: number;
 }
 
 export interface NushaOzeti {
@@ -72,6 +74,7 @@ export interface OturumFormu {
   nusha_no?: number | null;
   girdi_dosyasi: string;
   okuma_durumu?: string;
+  okuma_hatasi?: string | null;
   birlesik_form_sayisi: number;
   inceleme_gerekcesi: string | null;
 }
@@ -150,6 +153,9 @@ export interface FormOzeti {
   tur?: "dosya" | "nusha" | "eslesmeyen_sayfa";
   nusha_no?: number | null;
   girdi_dosyasi: string | null;
+  /** #118: "hata" ise form okunamadı; kuyrukta ve dışa aktarımda yoktur. */
+  okuma_durumu?: string;
+  okuma_hatasi?: string | null;
   birlesik_form_sayisi: number;
   inceleme_gerekcesi: string | null;
   toplam: number;

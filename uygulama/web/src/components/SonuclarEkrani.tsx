@@ -43,6 +43,9 @@ export function SonuclarEkrani({ oturumId }: Props) {
     yukle();
   }, [yukle]);
 
+  /** #118: okuması hatayla biten formlar; diğerleri okunmuş ve dışa aktarılmıştır. */
+  const hataliFormlar = veri?.form_ozetleri?.filter((f) => f.okuma_durumu === "hata") ?? [];
+
   if (!oturumId) {
     return (
       <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-600">
@@ -124,6 +127,12 @@ export function SonuclarEkrani({ oturumId }: Props) {
               <h3 id="form-ozet-baslik" className="mb-3 text-base font-semibold text-slate-900">
                 Formlar ({veri.form_ozetleri!.length})
               </h3>
+              {hataliFormlar.length > 0 && (
+                <p role="alert" className="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+                  {hataliFormlar.length} form okunamadı; bu formlar inceleme kuyruğunda ve indirilen dosyalarda yok. Diğer formlar
+                  okundu. Okunamayan dosyaları ayrı bir oturumda yeniden yükleyebilirsiniz.
+                </p>
+              )}
               <div tabIndex={0} role="region" aria-labelledby="form-ozet-baslik" className="table-wrapper rounded-xl border border-slate-200">
                 <table className="data-table w-full text-left text-xs text-slate-800">
                   <thead>
@@ -143,7 +152,11 @@ export function SonuclarEkrani({ oturumId }: Props) {
                         </th>
                         <td className="whitespace-nowrap border-b border-slate-100 px-3 py-2 text-slate-500">{f.girdi_dosyasi}</td>
                         <td className="border-b border-slate-100 px-3 py-2">
-                          {f.birlesik_form_sayisi > 0 ? (
+                          {f.okuma_durumu === "hata" ? (
+                            <span className="text-rose-700" title={f.okuma_hatasi ?? undefined}>
+                              Okuma hatası{f.okuma_hatasi ? `: ${f.okuma_hatasi}` : ""}
+                            </span>
+                          ) : f.birlesik_form_sayisi > 0 ? (
                             <span className="text-emerald-700">Okundu</span>
                           ) : (
                             <span className="text-rose-700">{gerekceMetni(f.inceleme_gerekcesi) ?? "Okunamadı"}</span>
