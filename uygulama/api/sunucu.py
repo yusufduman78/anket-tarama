@@ -35,7 +35,6 @@ EKLENTI_SOZLESMESI = [
         "id": "sablon-studyosu",
         "baslik": "Şablon Stüdyosu",
         "issue": 76,
-        "sorumlu": "BaranMata",
         "durum": "hazir",
         "aciklama": "aday-v1 ve 7 soru türü ile canlı PDF + geometri.json oluşturma alanı.",
     },
@@ -43,7 +42,6 @@ EKLENTI_SOZLESMESI = [
         "id": "okuma-onizleme",
         "baslik": "Okuma Önizleme",
         "issue": 76,
-        "sorumlu": "BaranMata",
         "durum": "hazir",
         "aciklama": "Hizalanmış form görüntüsü üzerinde renkli kutu ve ölçüm inceleme katmanı.",
     },
@@ -54,8 +52,15 @@ class KararIstegi(BaseModel):
     form_id: str
     alan_kodu: str
     islem: str
-    operator: str = "yerel_kullanici"
+    operator: str = "yerel_operator"
     son_deger: str | None = None
+    acilis_utc: str | None = None
+
+
+class GeriAlIstegi(BaseModel):
+    form_id: str
+    alan_kodu: str
+    operator: str = "yerel_operator"
 
 
 def yerel_host_dogrula(host: str) -> str:
@@ -212,10 +217,22 @@ def uygulama_olustur(
                 islem=istek.islem,
                 operator=istek.operator,
                 son_deger=istek.son_deger,
+                acilis_utc=istek.acilis_utc,
             )
             return {"satir": satir, "ozet": depo.ozet()}
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except (KeyError, FileNotFoundError) as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @app.post("/api/oturumlar/{oturum_id}/karar/geri-al")
+    def oturum_karar_geri_al(oturum_id: str, istek: GeriAlIstegi):
+        try:
+            depo = yonetici.depo_getir(oturum_id)
+            satir = depo.karar_geri_al(istek.form_id, istek.alan_kodu, istek.operator)
+            return {"satir": satir, "ozet": depo.ozet()}
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
         except (KeyError, FileNotFoundError) as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 
