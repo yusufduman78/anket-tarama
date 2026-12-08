@@ -339,6 +339,38 @@ class WebUygulamaTestleri(unittest.TestCase):
             self.assertEqual(yeni.get(f"/api/oturumlar/{oturum_id}/kuyruk").status_code, 409)
             self.assertEqual(yeni.delete(f"/api/oturumlar/{oturum_id}").status_code, 200)
 
+    def test_okuma_biterken_sorgulanan_durum_yarida_kaldi_donmez(self):
+        """#115: /durum eski kaydı okuduktan sonra iş biterse sonuç `tamam` olmalı, `yarida_kaldi` değil."""
+        import json
+
+        with tempfile.TemporaryDirectory() as tmp:
+            oturum_koku = Path(tmp) / "oturumlar"
+            app = uygulama_olustur(oturum_koku=oturum_koku, web_dist=Path(tmp) / "bos_dist")
+            client = TestClient(app, base_url="http://127.0.0.1")
+            oku = client.post(
+                "/api/oturumlar/oku",
+                data={"form_id": "YARIS-1", "yerlesik_sablon": "aday-v1"},
+                files={"pdf": ("aday-form-zor.pdf", ADAY_ZOR_PDF.read_bytes(), "application/pdf")},
+            )
+            self.assertEqual(oku.status_code, 200, oku.text)
+            oturum_id = oku.json()["oturum"]["oturum_id"]
+            yonetici = app.state.yonetici
+            meta_yol = oturum_koku / oturum_id / "oturum.json"
+            # Okuma sürerken alınmış kayıt; iş o arada bitip ilerlemeyi silmiş (ilerleme kaydı yok).
+            eski = {**json.loads(meta_yol.read_text(encoding="utf-8")), "okuma_durumu": "okunuyor"}
+            gercek_oku = yonetici._meta_oku
+            cagrilar = []
+
+            def ilk_cagri_eski(yol):
+                cagrilar.append(yol)
+                return dict(eski) if len(cagrilar) == 1 else gercek_oku(yol)
+
+            with mock.patch.object(yonetici, "_meta_oku", side_effect=ilk_cagri_eski):
+                durum = client.get(f"/api/oturumlar/{oturum_id}/durum").json()
+            self.assertEqual(durum["oturum"]["okuma_durumu"], "tamam")
+            self.assertIsNotNone(durum["ozet"])
+            self.assertGreaterEqual(len(cagrilar), 2)
+
     def test_arka_planda_okuma_hatasi_oturumda_kalir(self):
         with tempfile.TemporaryDirectory() as tmp:
             app = uygulama_olustur(oturum_koku=Path(tmp) / "oturumlar", web_dist=Path(tmp) / "bos_dist")
