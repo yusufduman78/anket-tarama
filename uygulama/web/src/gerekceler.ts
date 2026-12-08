@@ -23,6 +23,8 @@ const GEREKCELER: Record<string, string> = {
   kose_bulunamadi: "Sayfanın köşe kareleri bulunamadı.",
   kose_tutarsiz: "Köşe kareleri beklenen yerde değil; kâğıt kıvrılmış ya da kesilmiş olabilir.",
   optik_kod_okunamadi: "Sayfa kodu okunamadı; form seçilen şablona ait olmayabilir.",
+  nusha_kodu_okunamadi: "Nüsha kodu okunamadı; sayfanın altındaki kod hasarlı ya da basılmamış olabilir.",
+  farkli_nusha_kodlari: "Sayfalarda farklı nüsha kodları var; bu sayfalar aynı forma ait değil.",
 };
 
 /** Okuyucunun gerekçe kodunun ekranda gösterilecek karşılığı. */

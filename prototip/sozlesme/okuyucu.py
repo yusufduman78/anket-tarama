@@ -28,6 +28,8 @@ import cv2
 import numpy as np
 import pymupdf
 
+from .nusha_kodu import nusha_bitlerini_coz, nusha_kodu_etiketi, nusha_kodu_sozlesmesini_dogrula
+
 DPI = 300                    # şablonun ve ölçümün çözünürlüğü
 A4_MM = (210.0, 297.0)
 
@@ -39,6 +41,7 @@ KOSE_OLCEK_ARALIGI = (0.90, 1.10)  # sayfanın beklenen boyuta göre ölçeği
 
 # Optik kod
 KOD_KARSITLIK = 60           # dolu ve boş bit ortalamaları arasında en az bu kadar fark
+KOD_BIT_MARJ_ORANI = 0.10    # bit ortalaması eşiğe karşıtlığın bu oranından yakınsa belirsiz sayılır
 
 # Kutu ölçümü
 YEREL_ARAMA_MM = 1.0         # kutu çerçevesinin yeniden eşlendiği en büyük kayma
@@ -86,6 +89,9 @@ class Sozlesme:
     kaynak: str = ""
     _sablon_dengeli: dict[int, np.ndarray] = field(default_factory=dict, repr=False)
     _sablon_maske: dict[int, np.ndarray] = field(default_factory=dict, repr=False)
+
+    def __post_init__(self) -> None:
+        nusha_kodu_sozlesmesini_dogrula(self.geometri)
 
     @property
     def boyut(self) -> tuple[int, int]:
@@ -254,6 +260,35 @@ def optik_kod_coz(duz: np.ndarray, s: Sozlesme) -> tuple[int | None, list[int], 
     return sayfa_no, bitler, None
 
 
+def nusha_kodu_coz(duz: np.ndarray, s: Sozlesme) -> tuple[int | None, list[int], str | None]:
+    """Düzleştirilmiş sayfadaki alt nüsha kodunu çöz: (nüsha no, bitler, hata gerekçesi)."""
+    nc = nusha_kodu_sozlesmesini_dogrula(s.geometri)
+    if not nc:
+        return None, [], None
+    boyut_mm = float(nc["boyut_mm"])
+    adim_mm = float(nc["adim_mm"])
+    x0_mm = float(nc["x0_mm"])
+    y0_mm = float(nc["y0_mm"])
+    pay = min(0.8, round(boyut_mm * 0.2, 2))
+    gh, gw = duz.shape
+    ortalamalar: list[float] = []
+    for i in range(int(nc["bit_sayisi"])):
+        k = {"x_mm": x0_mm + i * adim_mm, "y_mm": y0_mm, "w_mm": boyut_mm, "h_mm": boyut_mm}
+        x0, y0, x1, y1 = s.kutu_px(k, pay_mm=pay)
+        if x0 < 0 or y0 < 0 or x1 > gw or y1 > gh or x1 <= x0 or y1 <= y0:
+            return None, [], "nüsha kodu alanı sayfa dışında"
+        ortalamalar.append(float(duz[y0:y1, x0:x1].mean()))
+    karsitlik = max(ortalamalar) - min(ortalamalar)
+    if karsitlik < KOD_KARSITLIK:
+        return None, [], "nüsha kodu karşıtlığı yetersiz"
+    esik = (max(ortalamalar) + min(ortalamalar)) / 2
+    bitler = [1 if o < esik else 0 for o in ortalamalar]
+    if any(abs(o - esik) < karsitlik * KOD_BIT_MARJ_ORANI for o in ortalamalar):
+        return None, bitler, "nüsha kodu bit karşıtlığı belirsiz"
+    nusha_no, hata = nusha_bitlerini_coz(bitler, nc)
+    return nusha_no, bitler, hata
+
+
 @dataclass
 class Hizalama:
     basarili: bool
@@ -262,10 +297,13 @@ class Hizalama:
     dondurme_180: bool = False
     gerekce: str | None = None
     notlar: list[str] = field(default_factory=list)
+    nusha_no: int | None = None
+    nusha_kodu: str | None = None
 
     def ozet(self) -> dict:
         return {"basarili": self.basarili, "sayfa": self.sayfa, "dondurme_180": self.dondurme_180,
-                "gerekce": self.gerekce, "notlar": self.notlar}
+                "gerekce": self.gerekce, "notlar": self.notlar,
+                "nusha_no": self.nusha_no, "nusha_kodu": self.nusha_kodu}
 
 
 def sayfa_hizala(gri: np.ndarray, s: Sozlesme) -> Hizalama:
@@ -278,6 +316,7 @@ def sayfa_hizala(gri: np.ndarray, s: Sozlesme) -> Hizalama:
     hedef = np.float32([s.mm_px(m["x_mm"], m["y_mm"]) for m in s.geometri["kose_isaretleri"]["merkezler_mm"]])
     w, h = s.boyut
     notlar = []
+    nc = nusha_kodu_sozlesmesini_dogrula(s.geometri)
     for ters, h_noktalar in ((False, hedef), (True, np.roll(hedef, 2, axis=0))):
         H = cv2.getPerspectiveTransform(np.float32(kose), h_noktalar)
         ham = cv2.warpPerspective(gri, H, (w, h), flags=cv2.INTER_LINEAR, borderValue=255)
@@ -285,6 +324,19 @@ def sayfa_hizala(gri: np.ndarray, s: Sozlesme) -> Hizalama:
         # zemin sayıp beyaza çekebilir.
         sayfa, _, hata = optik_kod_coz(ham, s)
         if sayfa is not None:
+            if nc:
+                nusha_no, _, nusha_hata = nusha_kodu_coz(ham, s)
+                if nusha_no is None:
+                    notlar.append(f"{'180°' if ters else '0°'}: {nusha_hata}")
+                    return Hizalama(False, sayfa=sayfa, dondurme_180=ters,
+                                    gerekce="nusha_kodu_okunamadi", notlar=notlar)
+                etiket = nusha_kodu_etiketi(
+                    nusha_no,
+                    onek=str(nc.get("etiket_oneki", "N-")),
+                    basamak=int(nc.get("etiket_basamak", 6)),
+                )
+                return Hizalama(True, sayfa, isik_dengele(ham), ters, notlar=notlar,
+                                nusha_no=nusha_no, nusha_kodu=etiket)
             return Hizalama(True, sayfa, isik_dengele(ham), ters, notlar=notlar)
         notlar.append(f"{'180°' if ters else '0°'}: {hata}")
     return Hizalama(False, gerekce="optik_kod_okunamadi", notlar=notlar)
@@ -760,13 +812,24 @@ def oku(
     if basarisiz:
         sonuc.update(birlesik_form_sayisi=0, inceleme_karari=INCELEME, inceleme_gerekcesi=basarisiz[0].gerekce)
         return sonuc
-    if len(goruntuler) > 1 and sayfa_gruplamasi != "doğrulanmış":
+    nusha_eslesti = False
+    if nusha_kodu_sozlesmesini_dogrula(g):
+        nusha_nolari = [h.nusha_no for h in hizalamalar]
+        if len(set(nusha_nolari)) > 1:
+            sonuc["notlar"].append(f"farklı nüsha kodları bir arada: {nusha_nolari}")
+            sonuc.update(birlesik_form_sayisi=0, inceleme_karari=INCELEME, inceleme_gerekcesi="farkli_nusha_kodlari")
+            return sonuc
+        nusha_eslesti = bool(nusha_nolari) and all(n is not None for n in nusha_nolari)
+    if len(goruntuler) > 1 and sayfa_gruplamasi != "doğrulanmış" and not nusha_eslesti:
         sonuc.update(birlesik_form_sayisi=0, inceleme_karari=INCELEME, inceleme_gerekcesi="belirsiz_eslesme")
         return sonuc
     sayfalar = [h.sayfa for h in hizalamalar]
     if len(set(sayfalar)) != len(sayfalar):
         sonuc.update(birlesik_form_sayisi=0, inceleme_karari=INCELEME, inceleme_gerekcesi="tekrarlanan_sayfa")
         return sonuc
+    if nusha_eslesti:
+        sonuc["nusha_no"] = hizalamalar[0].nusha_no
+        sonuc["nusha_kodu"] = hizalamalar[0].nusha_kodu
     sonuc["birlesik_form_sayisi"] = 1
     sonuc["sayfa_sira_hatasi"] = sayfalar != sorted(sayfalar)
     sonuc["ters_sayfalar"] = [i + 1 for i, h in enumerate(hizalamalar) if h.dondurme_180]
