@@ -106,6 +106,64 @@ class IncelemeTestleri(unittest.TestCase):
             self.assertEqual(b_satirlar["F-001"]["UST_BOLUM"], "Bilişim")
             self.assertEqual(b_satirlar["F-001"]["OLCEK_02"], "2")
 
+    def test_karar_suresi_gunluge_yazilir_ve_geri_alinir(self):
+        from datetime import datetime, timedelta, timezone
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cikti_dir, kirpim_dir = self._ornek_uretim(Path(tmp))
+            depo = IncelemeDeposu(cikti_dir, goruntu_kokleri=[kirpim_dir])
+            bekleyen = depo.ozet()["bekleyen"]
+            onceki = next(s for s in depo.satirlar if s["form_id"] == "F-001" and s["alan_kodu"] == "OLCEK_02")
+            onceki = dict(onceki)
+            katman_a_once = (cikti_dir / "katman_a.csv").read_text(encoding="utf-8-sig").splitlines()[0]
+
+            acilis = (datetime.now(timezone.utc) - timedelta(seconds=30)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+            depo.karar_kaydet("F-001", "OLCEK_02", "duzelt", operator="op_01", son_deger="2", acilis_utc=acilis)
+            depo.karar_kaydet("F-001", "OLCEK_02", "duzelt", operator="op_01", son_deger="4")
+            depo.karar_kaydet("F-001", "UST_BOLUM", "onayla", operator="op_01", acilis_utc="saat-degil")
+
+            gunluk = depo.gunluk()
+            self.assertEqual([k["tur"] for k in gunluk], ["karar", "karar", "karar"])
+            self.assertAlmostEqual(gunluk[0]["sure_sn"], 30, delta=5)
+            self.assertTrue(gunluk[0]["acilis_utc"].endswith("Z"))
+            self.assertIsNone(gunluk[1]["sure_sn"])  # açılış zamanı verilmedi
+            self.assertIsNone(gunluk[2]["acilis_utc"])  # geçersiz açılış zamanı yok sayılır
+            self.assertEqual(gunluk[0]["onceki"]["inceleme_karari"], "insan incelemesi gerekli")
+            # Katman A sütunları değişmez; günlük ayrı dosyadadır.
+            self.assertEqual(
+                (cikti_dir / "katman_a.csv").read_text(encoding="utf-8-sig").splitlines()[0], katman_a_once
+            )
+
+            # Son karar geri alınır: ikinci düzeltme ("4") geri alınınca ilk düzeltme ("2") kalır.
+            geri = depo.karar_geri_al("F-001", "OLCEK_02", operator="op_01")
+            self.assertEqual(geri["son_deger"], "2")
+            # İkinci geri alma alanı ilk hâline, incelemeye döndürür.
+            geri = depo.karar_geri_al("F-001", "OLCEK_02", operator="op_01")
+            for alan in ("inceleme_karari", "durum", "son_deger", "duzelten_kullanici", "duzeltme_zamani_utc"):
+                self.assertEqual(geri[alan], onceki[alan], alan)
+            self.assertEqual(depo.ozet()["bekleyen"], bekleyen - 1)  # UST_BOLUM hâlâ kararlı
+            self.assertIn("OLCEK_02", {k["alan_kodu"] for k in depo.kuyruk() if k["form_id"] == "F-001"})
+            with self.assertRaises(ValueError):
+                depo.karar_geri_al("F-001", "OLCEK_02", operator="op_01")
+
+            # Diskten yeniden açılan depo aynı hâli görür.
+            yeniden = IncelemeDeposu(cikti_dir, goruntu_kokleri=[kirpim_dir])
+            satir = next(s for s in yeniden.satirlar if s["form_id"] == "F-001" and s["alan_kodu"] == "OLCEK_02")
+            self.assertEqual(satir["inceleme_karari"], "insan incelemesi gerekli")
+
+    def test_geri_alma_araya_giren_degisiklikte_reddedilir(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cikti_dir, kirpim_dir = self._ornek_uretim(Path(tmp))
+            depo = IncelemeDeposu(cikti_dir, goruntu_kokleri=[kirpim_dir])
+            depo.karar_kaydet("F-001", "OLCEK_02", "duzelt", operator="op_01", son_deger="2")
+            # Başka bir yoldan (ör. ikinci pencere ya da elle düzenleme) alan değişmiş olsun.
+            hedef = next(s for s in depo.satirlar if s["form_id"] == "F-001" and s["alan_kodu"] == "OLCEK_02")
+            hedef["son_deger"] = "5"
+            with self.assertRaises(ValueError):
+                depo.karar_geri_al("F-001", "OLCEK_02", operator="op_01")
+            with self.assertRaises(KeyError):
+                depo.karar_geri_al("F-001", "YOK_BOYLE", operator="op_01")
+
     def test_yerel_sunucu_guvenlik_ve_canli_http_akisi(self):
         with tempfile.TemporaryDirectory() as tmp:
             cikti_dir, kirpim_dir = self._ornek_uretim(Path(tmp))

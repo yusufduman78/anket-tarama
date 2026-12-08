@@ -27,3 +27,40 @@ const GEREKCELER: Record<string, string> = {
 
 /** Okuyucunun gerekçe kodunun ekranda gösterilecek karşılığı. */
 export const gerekceMetni = (g: string | null) => (g ? (GEREKCELER[g] ?? g) : null);
+
+/**
+ * Gerekçenin önem derecesi (#103):
+ * - `hata`: sayfa/form ya da motor sorunu; değer güvenilmez, görüntüye mutlaka bakılmalı.
+ * - `uyari`: işaret veya okuma şüpheli; operatör karar vermeli.
+ * - `bilgi`: okuma çoğunlukla sorunsuz, kural gereği onaya geldi.
+ */
+export type GerekceOnemi = "hata" | "uyari" | "bilgi";
+
+const HATA_GEREKCELERI = new Set([
+  "eksik_sayfa",
+  "belirsiz_eslesme",
+  "tekrarlanan_sayfa",
+  "kose_bulunamadi",
+  "kose_tutarsiz",
+  "optik_kod_okunamadi",
+  "yerel_hizalama_belirsiz",
+  "alan_siniri_dogrulanamadi",
+  "motor_hatasi",
+  "yanit_kesildi",
+  "okunaksiz",
+]);
+
+const BILGI_GEREKCELERI = new Set(["guven_puani_yok", "otomatik_okuyucu_yok", "motor_yapilandirilmadi"]);
+
+export const ONEM_ETIKETLERI: Record<GerekceOnemi, string> = {
+  hata: "Sorunlu",
+  uyari: "Şüpheli",
+  bilgi: "Onay bekliyor",
+};
+
+export function gerekceOnemi(g: string | null): GerekceOnemi {
+  if (!g) return "bilgi";
+  if (HATA_GEREKCELERI.has(g)) return "hata";
+  if (BILGI_GEREKCELERI.has(g)) return "bilgi";
+  return "uyari";
+}

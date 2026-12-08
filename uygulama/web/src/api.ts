@@ -151,10 +151,27 @@ export function kararGonder(
     islem: string;
     operator: string;
     son_deger: string | null;
+    /** Kartın ekranda açıldığı an (ISO, UTC); karar süresi günlüğe yazılır (#103). */
+    acilis_utc?: string | null;
   },
 ): Promise<{ satir: Record<string, unknown>; ozet: IncelemeOzeti }> {
   return jsonIstek<{ satir: Record<string, unknown>; ozet: IncelemeOzeti }>(
     `/api/oturumlar/${encodeURIComponent(oturumId)}/karar`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+/** Alanın son kararını geri alır; alan karardan önceki hâline (çoğunlukla incelemeye) döner. */
+export function kararGeriAl(
+  oturumId: string,
+  payload: { form_id: string; alan_kodu: string; operator: string },
+): Promise<{ satir: Record<string, unknown>; ozet: IncelemeOzeti }> {
+  return jsonIstek<{ satir: Record<string, unknown>; ozet: IncelemeOzeti }>(
+    `/api/oturumlar/${encodeURIComponent(oturumId)}/karar/geri-al`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
