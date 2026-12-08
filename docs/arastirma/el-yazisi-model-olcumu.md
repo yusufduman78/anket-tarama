@@ -147,7 +147,7 @@ Kör testte C'nin form bazında açık uçlu CER değerleri: `form-01` `1/52`, `
 - Kısa alanlar zayıf kaldı: `6/12` alan doğru okundu (öneri katmanıyla `7/12`). Hatalar `Kardelen → Kordelen`, `Anket Tarama → Anket Toronun`, `Aktürk Gofret → Atürk GÖRRET` gibi; ayrıca `Örgün` sözcüğünün ilk harfleri düştü. Bu sonuç, kapalı alanları OMR'ye taşıma önerisini destekliyor.
 - Hız: Ölçüm aracı formları tek tek okuduğu ve her formda model değiştirdiği için C'nin süresi `1.46 sn/alan` çıktı. Bu, kararda verilen toplu iki geçişli `0.68 sn/alan` değeriyle karşılaştırılabilir değildir.
 - Ölçüm sırasında GPU belleğinde en çok `3842 MiB` kullanıldı (`nvidia-smi`, 5 sn aralıkla).
-- `form-03` `ACIK_03` alanında anahtar bir satır sonu içeriyor; modeller burada boşluk yazdı. Bu fark CER'e 1 grafem hata olarak yansıyor.
+- `form-03` `ACIK_03` alanında anahtar bir satır sonu içeriyor. Puanlama (`metin_normalize`) satır sonunu boşlukla aynı saydığı için modelin buraya boşluk yazması hata sayılmaz; yalnızca sözcükler bitişik yazılırsa 1 grafem hata sayılır (`tests/test_elyazisi.py`, `test_satir_sonu_bosluk_gibi_sayilir`). Bu alandaki model çıktıları depoda saklanmadığı için hatanın gerçek nedeni bu kayıttan doğrulanamıyor.
 
 ---
 
