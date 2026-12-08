@@ -1,0 +1,791 @@
+{
+  "ortam": {
+    "tarih_utc": "2026-12-08T08:14:37+00:00",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "python": "3.12.10",
+    "commit": "cbc703c8c06d82d5e6b1f72cbc8ace0a90142f5f",
+    "motorlar": [
+      "kirpma",
+      "ollama:qwen3.5:4b",
+      "hibrit:ollama:qwen3.5:4b+ollama:hf.co/moganai/MoganOCR-TR-1.5-GGUF:Q8_0"
+    ],
+    "ollama_surumu": "0.40.21",
+    "modeller": {
+      "hf.co/moganai/MoganOCR-TR-1.5-GGUF:Q8_0": {
+        "sha256": "7bec71fd6bc7f31e993d4c7ff2857ceb0f664199470735369339c21ffab0cc47",
+        "bayt": 3220583777
+      },
+      "qwen3.5:4b": {
+        "sha256": "d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04",
+        "bayt": 3324173934
+      }
+    }
+  },
+  "sonuclar": [
+    {
+      "hedef": "aday-v1",
+      "motor": "kirpma",
+      "ozet": {
+        "beklenen_kutu": 18,
+        "kirpilan": 18,
+        "bos_ref": 9,
+        "bos_dogru": 9,
+        "dolu_ref": 9,
+        "yanlis_bos": 0,
+        "bos_halusinasyon": 0,
+        "kisa_ref": 4,
+        "kisa_tam": 0,
+        "kisa_kucuk": 0,
+        "kisa_oneri": 0,
+        "cer_hata": 0,
+        "grafem": 0,
+        "wer_hata": 0,
+        "kelime": 0,
+        "cagrilan": 0,
+        "sure_sn": 0.0,
+        "cer": null,
+        "wer": null,
+        "sn_alan": 0.0,
+        "tahmini_200_form_dk": 0.0
+      },
+      "formlar": [
+        {
+          "beklenen_kutu": 9,
+          "kirpilan": 9,
+          "bos_ref": 9,
+          "bos_dogru": 9,
+          "dolu_ref": 0,
+          "yanlis_bos": 0,
+          "bos_halusinasyon": 0,
+          "kisa_ref": 0,
+          "kisa_tam": 0,
+          "kisa_kucuk": 0,
+          "kisa_oneri": 0,
+          "cer_hata": 0,
+          "grafem": 0,
+          "wer_hata": 0,
+          "kelime": 0,
+          "sure_sn": 0.0,
+          "cagrilan": 0,
+          "hatali_ornekler": [],
+          "alan_ciktilari": [
+            {
+              "alan_kodu": "UST_BOLUM",
+              "beklenen_durum": "boş",
+              "beklenen": null,
+              "durum": "boş",
+              "ham_deger": "",
+              "norm_deger": null,
+              "inceleme_gerekcesi": null,
+              "sure_sn": 0.0
+            },
+            {
+              "alan_kodu": "UST_PROGRAM",
+              "beklenen_durum": "boş",
+              "beklenen": null,
+              "durum": "boş",
+              "ham_deger": "",
+              "norm_deger": null,
+              "inceleme_gerekcesi": null,
+              "sure_sn": 0.0
+            },
+            {
+              "alan_kodu": "UST_UYRUK",
+              "beklenen_durum": "boş",
+              "beklenen": null,
+              "durum": "boş",
+              "ham_deger": "",
+              "norm_deger": null,
+              "inceleme_gerekcesi": null,
+              "sure_sn": 0.0
+            },
+            {
+              "alan_kodu": "UST_CINSIYET",
+              "beklenen_durum": "boş",
+              "beklenen": null,
+              "durum": "boş",
+              "ham_deger": "",
+              "norm_deger": null,
+              "inceleme_gerekcesi": null,
+              "sure_sn": 0.0
+            },
+            {
+              "alan_kodu": "ACIK_01",
+              "beklenen_durum": "boş",
+              "beklenen": null,
+              "durum": "boş",
+              "ham_deger": "",
+              "norm_deger": null,
+              "inceleme_gerekcesi": null,
+              "sure_sn": 0.0
+            },
+            {
+              "alan_kodu": "ACIK_02",
+              "beklenen_durum": "boş",
+              "beklenen": null,
+              "durum": "boş",
+              "ham_deger": "",
+              "norm_deger": null,
+              "inceleme_gerekcesi": null,
+              "sure_sn": 0.0
+            },
+            {
+              "alan_kodu": "ACIK_03",
+              "beklenen_durum": "boş",
+              "beklenen": null,
+              "durum": "boş",
+              "ham_deger": "",
+              "norm_deger": null,
+              "inceleme_gerekcesi": null,
+              "sure_sn": 0.0
+            },
+            {
+              "alan_kodu": "ACIK_04",
+              "beklenen_durum": "boş",
+              "beklenen": null,
+              "durum": "boş",
+              "ham_deger": "",
+              "norm_deger": null,
+              "inceleme_gerekcesi": null,
+              "sure_sn": 0.0
+            },
+            {
+              "alan_kodu": "ACIK_05",
+              "beklenen_durum": "boş",
+              "beklenen": null,
+              "durum": "boş",
+              "ham_deger": "",
+              "norm_deger": null,
+              "inceleme_gerekcesi": null,
+              "sure_sn": 0.0
+            }
+          ],
+          "form": "ADAY-BOS"
+        },
+        {
+          "beklenen_kutu": 9,
+          "kirpilan": 9,
+          "bos_ref": 0,
+          "bos_dogru": 0,
+          "dolu_ref": 9,
+          "yanlis_bos": 0,
+          "bos_halusinasyon": 0,
+          "kisa_ref": 4,
+          "kisa_tam": 0,
+          "kisa_kucuk": 0,
+          "kisa_oneri": 0,
+          "cer_hata": 0,
+          "grafem": 0,
+          "wer_hata": 0,
+          "kelime": 0,
+          "sure_sn": 0.0,
+          "cagrilan": 0,
+          "hatali_ornekler": [],
+          "alan_ciktilari": [
+            {
+              "alan_kodu": "UST_BOLUM",
+              "beklenen_durum": "okunabilir",
+              "beklenen": "Bilişim",
+              "durum": "belirsiz",
+              "ham_deger": null,
+              "norm_deger": null,
+              "inceleme_gerekcesi": "motor_yapilandirilmadi",
+              "sure_sn": 0.0
+            },
+            {
+              "alan_kodu": "UST_PROGRAM",
+              "beklenen_durum": "okunabilir",
+              "beklenen": "Yüksek Lisans",
+              "durum": "belirsiz",
+              "ham_deger": null,
+              "norm_deger": null,
+              "inceleme_gerekcesi": "motor_yapilandirilmadi",
+              "sure_sn": 0.0
+            },
+            {
+              "alan_kodu": "UST_UYRUK",
+              "beklenen_durum": "okunabilir",
+              "beklenen": "Türkiye",
+              "durum": "belirsiz",
+              "ham_deger": null,
+              "norm_deger": null,
+              "inceleme_gerekcesi": "motor_yapilandirilmadi",
+              "sure_sn": 0.0
+            },
+            {
+              "alan_kodu": "UST_CINSIYET",
+              "beklenen_durum": "okunabilir",
+              "beklenen": "Belirtmek istemiyorum",
+              "durum": "belirsiz",
+              "ham_deger": null,
+              "norm_deger": null,
+              "inceleme_gerekcesi": "motor_yapilandirilmadi",
+              "sure_sn": 0.0
+            },
+            {
+              "alan_kodu": "ACIK_01",
+              "beklenen_durum": "okunabilir",
+              "beklenen": "Veri Görselleştirme",
+              "durum": "belirsiz",
+              "ham_deger": null,
+              "norm_deger": null,
+              "inceleme_gerekcesi": "motor_yapilandirilmadi",
+              "sure_sn": 0.0
+            },
+            {
+              "alan_kodu": "ACIK_02",
+              "beklenen_durum": "okunabilir",
+              "beklenen": "Uygulamalı Veri Bilimi",
+              "durum": "belirsiz",
+              "ham_deger": null,
+              "norm_deger": null,
+              "inceleme_gerekcesi": "motor_yapilandirilmadi",
+              "sure_sn": 0.0
+            },
+            {
+              "alan_kodu": "ACIK_03",
+              "beklenen_durum": "okunabilir",
+              "beklenen": "Ders çeşitliliği",
+              "durum": "belirsiz",
+              "ham_deger": null,
+              "norm_deger": null,
+              "inceleme_gerekcesi": "motor_yapilandirilmadi",
+              "sure_sn": 0.0
+            },
+            {
+              "alan_kodu": "ACIK_04",
+              "beklenen_durum": "okunabilir",
+              "beklenen": "Ders saatlerinin çakışması",
+              "durum": "belirsiz",
+              "ham_deger": null,
+              "norm_deger": null,
+              "inceleme_gerekcesi": "motor_yapilandirilmadi",
+              "sure_sn": 0.0
+            },
+            {
+              "alan_kodu": "ACIK_05",
+              "beklenen_durum": "okunabilir",
+              "beklenen": "Daha fazla proje desteği",
+              "durum": "belirsiz",
+              "ham_deger": null,
+              "norm_deger": null,
+              "inceleme_gerekcesi": "motor_yapilandirilmadi",
+              "sure_sn": 0.0
+            }
+          ],
+          "form": "PILOT-A"
+        }
+      ]
+    },
+    {
+      "hedef": "aday-v1",
+      "motor": "ollama:qwen3.5:4b",
+      "ozet": {
+        "beklenen_kutu": 18,
+        "kirpilan": 18,
+        "bos_ref": 9,
+        "bos_dogru": 9,
+        "dolu_ref": 9,
+        "yanlis_bos": 0,
+        "bos_halusinasyon": 0,
+        "kisa_ref": 4,
+        "kisa_tam": 4,
+        "kisa_kucuk": 4,
+        "kisa_oneri": 3,
+        "cer_hata": 0,
+        "grafem": 107,
+        "wer_hata": 0,
+        "kelime": 14,
+        "cagrilan": 9,
+        "sure_sn": 23.64,
+        "cer": 0.0,
+        "wer": 0.0,
+        "sn_alan": 2.63,
+        "tahmini_200_form_dk": 78.9
+      },
+      "formlar": [
+        {
+          "beklenen_kutu": 9,
+          "kirpilan": 9,
+          "bos_ref": 9,
+          "bos_dogru": 9,
+          "dolu_ref": 0,
+          "yanlis_bos": 0,
+          "bos_halusinasyon": 0,
+          "kisa_ref": 0,
+          "kisa_tam": 0,
+          "kisa_kucuk": 0,
+          "kisa_oneri": 0,
+          "cer_hata": 0,
+          "grafem": 0,
+          "wer_hata": 0,
+          "kelime": 0,
+          "sure_sn": 0.0,
+          "cagrilan": 0,
+          "hatali_ornekler": [],
+          "alan_ciktilari": [
+            {
+              "alan_kodu": "UST_BOLUM",
+              "beklenen_durum": "boş",
+              "beklenen": null,
+              "durum": "boş",
+              "ham_deger": "",
+              "norm_deger": null,
+              "inceleme_gerekcesi": null,
+              "sure_sn": 0.0
+            },
+            {
+              "alan_kodu": "UST_PROGRAM",
+              "beklenen_durum": "boş",
+              "beklenen": null,
+              "durum": "boş",
+              "ham_deger": "",
+              "norm_deger": null,
+              "inceleme_gerekcesi": null,
+              "sure_sn": 0.0
+            },
+            {
+              "alan_kodu": "UST_UYRUK",
+              "beklenen_durum": "boş",
+              "beklenen": null,
+              "durum": "boş",
+              "ham_deger": "",
+              "norm_deger": null,
+              "inceleme_gerekcesi": null,
+              "sure_sn": 0.0
+            },
+            {
+              "alan_kodu": "UST_CINSIYET",
+              "beklenen_durum": "boş",
+              "beklenen": null,
+              "durum": "boş",
+              "ham_deger": "",
+              "norm_deger": null,
+              "inceleme_gerekcesi": null,
+              "sure_sn": 0.0
+            },
+            {
+              "alan_kodu": "ACIK_01",
+              "beklenen_durum": "boş",
+              "beklenen": null,
+              "durum": "boş",
+              "ham_deger": "",
+              "norm_deger": null,
+              "inceleme_gerekcesi": null,
+              "sure_sn": 0.0
+            },
+            {
+              "alan_kodu": "ACIK_02",
+              "beklenen_durum": "boş",
+              "beklenen": null,
+              "durum": "boş",
+              "ham_deger": "",
+              "norm_deger": null,
+              "inceleme_gerekcesi": null,
+              "sure_sn": 0.0
+            },
+            {
+              "alan_kodu": "ACIK_03",
+              "beklenen_durum": "boş",
+              "beklenen": null,
+              "durum": "boş",
+              "ham_deger": "",
+              "norm_deger": null,
+              "inceleme_gerekcesi": null,
+              "sure_sn": 0.0
+            },
+            {
+              "alan_kodu": "ACIK_04",
+              "beklenen_durum": "boş",
+              "beklenen": null,
+              "durum": "boş",
+              "ham_deger": "",
+              "norm_deger": null,
+              "inceleme_gerekcesi": null,
+              "sure_sn": 0.0
+            },
+            {
+              "alan_kodu": "ACIK_05",
+              "beklenen_durum": "boş",
+              "beklenen": null,
+              "durum": "boş",
+              "ham_deger": "",
+              "norm_deger": null,
+              "inceleme_gerekcesi": null,
+              "sure_sn": 0.0
+            }
+          ],
+          "form": "ADAY-BOS"
+        },
+        {
+          "beklenen_kutu": 9,
+          "kirpilan": 9,
+          "bos_ref": 0,
+          "bos_dogru": 0,
+          "dolu_ref": 9,
+          "yanlis_bos": 0,
+          "bos_halusinasyon": 0,
+          "kisa_ref": 4,
+          "kisa_tam": 4,
+          "kisa_kucuk": 4,
+          "kisa_oneri": 3,
+          "cer_hata": 0,
+          "grafem": 107,
+          "wer_hata": 0,
+          "kelime": 14,
+          "sure_sn": 23.644900000000003,
+          "cagrilan": 9,
+          "hatali_ornekler": [],
+          "alan_ciktilari": [
+            {
+              "alan_kodu": "UST_BOLUM",
+              "beklenen_durum": "okunabilir",
+              "beklenen": "Bilişim",
+              "durum": "okunabilir",
+              "ham_deger": "Bilişim",
+              "norm_deger": "Bilgisayar Mühendisliği",
+              "inceleme_gerekcesi": "guven_puani_yok",
+              "sure_sn": 11.3373
+            },
+            {
+              "alan_kodu": "UST_PROGRAM",
+              "beklenen_durum": "okunabilir",
+              "beklenen": "Yüksek Lisans",
+              "durum": "okunabilir",
+              "ham_deger": "Yüksek Lisans",
+              "norm_deger": "Yüksek Lisans",
+              "inceleme_gerekcesi": "guven_puani_yok",
+              "sure_sn": 1.8385
+            },
+            {
+              "alan_kodu": "UST_UYRUK",
+              "beklenen_durum": "okunabilir",
+              "beklenen": "Türkiye",
+              "durum": "okunabilir",
+              "ham_deger": "Türkiye",
+              "norm_deger": "Türkiye",
+              "inceleme_gerekcesi": "guven_puani_yok",
+              "sure_sn": 1.608
+            },
+            {
+              "alan_kodu": "UST_CINSIYET",
+              "beklenen_durum": "okunabilir",
+              "beklenen": "Belirtmek istemiyorum",
+              "durum": "okunabilir",
+              "ham_deger": "Belirtmek istemiyorum",
+              "norm_deger": "Belirtmek istemiyorum",
+              "inceleme_gerekcesi": "guven_puani_yok",
+              "sure_sn": 2.0875
+            },
+            {
+              "alan_kodu": "ACIK_01",
+              "beklenen_durum": "okunabilir",
+              "beklenen": "Veri Görselleştirme",
+              "durum": "okunabilir",
+              "ham_deger": "Veri Görselleştirme",
+              "norm_deger": null,
+              "inceleme_gerekcesi": "guven_puani_yok",
+              "sure_sn": 1.3274
+            },
+            {
+              "alan_kodu": "ACIK_02",
+              "beklenen_durum": "okunabilir",
+              "beklenen": "Uygulamalı Veri Bilimi",
+              "durum": "okunabilir",
+              "ham_deger": "Uygulamalı Veri Bilimi",
+              "norm_deger": null,
+              "inceleme_gerekcesi": "guven_puani_yok",
+              "sure_sn": 1.4209
+            },
+            {
+              "alan_kodu": "ACIK_03",
+              "beklenen_durum": "okunabilir",
+              "beklenen": "Ders çeşitliliği",
+              "durum": "okunabilir",
+              "ham_deger": "Ders çeşitliliği",
+              "norm_deger": null,
+              "inceleme_gerekcesi": "guven_puani_yok",
+              "sure_sn": 1.3273
+            },
+            {
+              "alan_kodu": "ACIK_04",
+              "beklenen_durum": "okunabilir",
+              "beklenen": "Ders saatlerinin çakışması",
+              "durum": "okunabilir",
+              "ham_deger": "Ders saatlerinin çakışması",
+              "norm_deger": null,
+              "inceleme_gerekcesi": "guven_puani_yok",
+              "sure_sn": 1.373
+            },
+            {
+              "alan_kodu": "ACIK_05",
+              "beklenen_durum": "okunabilir",
+              "beklenen": "Daha fazla proje desteği",
+              "durum": "okunabilir",
+              "ham_deger": "Daha fazla proje desteği",
+              "norm_deger": null,
+              "inceleme_gerekcesi": "guven_puani_yok",
+              "sure_sn": 1.325
+            }
+          ],
+          "form": "PILOT-A"
+        }
+      ]
+    },
+    {
+      "hedef": "aday-v1",
+      "motor": "hibrit(ollama:qwen3.5:4b+ollama:hf.co/moganai/MoganOCR-TR-1.5-GGUF:Q8_0)",
+      "ozet": {
+        "beklenen_kutu": 18,
+        "kirpilan": 18,
+        "bos_ref": 9,
+        "bos_dogru": 9,
+        "dolu_ref": 9,
+        "yanlis_bos": 0,
+        "bos_halusinasyon": 0,
+        "kisa_ref": 4,
+        "kisa_tam": 4,
+        "kisa_kucuk": 4,
+        "kisa_oneri": 3,
+        "cer_hata": 0,
+        "grafem": 107,
+        "wer_hata": 0,
+        "kelime": 14,
+        "cagrilan": 9,
+        "sure_sn": 16.71,
+        "cer": 0.0,
+        "wer": 0.0,
+        "sn_alan": 1.86,
+        "tahmini_200_form_dk": 55.8
+      },
+      "formlar": [
+        {
+          "beklenen_kutu": 9,
+          "kirpilan": 9,
+          "bos_ref": 9,
+          "bos_dogru": 9,
+          "dolu_ref": 0,
+          "yanlis_bos": 0,
+          "bos_halusinasyon": 0,
+          "kisa_ref": 0,
+          "kisa_tam": 0,
+          "kisa_kucuk": 0,
+          "kisa_oneri": 0,
+          "cer_hata": 0,
+          "grafem": 0,
+          "wer_hata": 0,
+          "kelime": 0,
+          "sure_sn": 0.0,
+          "cagrilan": 0,
+          "hatali_ornekler": [],
+          "alan_ciktilari": [
+            {
+              "alan_kodu": "UST_BOLUM",
+              "beklenen_durum": "boş",
+              "beklenen": null,
+              "durum": "boş",
+              "ham_deger": "",
+              "norm_deger": null,
+              "inceleme_gerekcesi": null,
+              "sure_sn": 0.0
+            },
+            {
+              "alan_kodu": "UST_PROGRAM",
+              "beklenen_durum": "boş",
+              "beklenen": null,
+              "durum": "boş",
+              "ham_deger": "",
+              "norm_deger": null,
+              "inceleme_gerekcesi": null,
+              "sure_sn": 0.0
+            },
+            {
+              "alan_kodu": "UST_UYRUK",
+              "beklenen_durum": "boş",
+              "beklenen": null,
+              "durum": "boş",
+              "ham_deger": "",
+              "norm_deger": null,
+              "inceleme_gerekcesi": null,
+              "sure_sn": 0.0
+            },
+            {
+              "alan_kodu": "UST_CINSIYET",
+              "beklenen_durum": "boş",
+              "beklenen": null,
+              "durum": "boş",
+              "ham_deger": "",
+              "norm_deger": null,
+              "inceleme_gerekcesi": null,
+              "sure_sn": 0.0
+            },
+            {
+              "alan_kodu": "ACIK_01",
+              "beklenen_durum": "boş",
+              "beklenen": null,
+              "durum": "boş",
+              "ham_deger": "",
+              "norm_deger": null,
+              "inceleme_gerekcesi": null,
+              "sure_sn": 0.0
+            },
+            {
+              "alan_kodu": "ACIK_02",
+              "beklenen_durum": "boş",
+              "beklenen": null,
+              "durum": "boş",
+              "ham_deger": "",
+              "norm_deger": null,
+              "inceleme_gerekcesi": null,
+              "sure_sn": 0.0
+            },
+            {
+              "alan_kodu": "ACIK_03",
+              "beklenen_durum": "boş",
+              "beklenen": null,
+              "durum": "boş",
+              "ham_deger": "",
+              "norm_deger": null,
+              "inceleme_gerekcesi": null,
+              "sure_sn": 0.0
+            },
+            {
+              "alan_kodu": "ACIK_04",
+              "beklenen_durum": "boş",
+              "beklenen": null,
+              "durum": "boş",
+              "ham_deger": "",
+              "norm_deger": null,
+              "inceleme_gerekcesi": null,
+              "sure_sn": 0.0
+            },
+            {
+              "alan_kodu": "ACIK_05",
+              "beklenen_durum": "boş",
+              "beklenen": null,
+              "durum": "boş",
+              "ham_deger": "",
+              "norm_deger": null,
+              "inceleme_gerekcesi": null,
+              "sure_sn": 0.0
+            }
+          ],
+          "form": "ADAY-BOS"
+        },
+        {
+          "beklenen_kutu": 9,
+          "kirpilan": 9,
+          "bos_ref": 0,
+          "bos_dogru": 0,
+          "dolu_ref": 9,
+          "yanlis_bos": 0,
+          "bos_halusinasyon": 0,
+          "kisa_ref": 4,
+          "kisa_tam": 4,
+          "kisa_kucuk": 4,
+          "kisa_oneri": 3,
+          "cer_hata": 0,
+          "grafem": 107,
+          "wer_hata": 0,
+          "kelime": 14,
+          "sure_sn": 16.7071,
+          "cagrilan": 9,
+          "hatali_ornekler": [],
+          "alan_ciktilari": [
+            {
+              "alan_kodu": "UST_BOLUM",
+              "beklenen_durum": "okunabilir",
+              "beklenen": "Bilişim",
+              "durum": "okunabilir",
+              "ham_deger": "Bilişim",
+              "norm_deger": "Bilgisayar Mühendisliği",
+              "inceleme_gerekcesi": "guven_puani_yok",
+              "sure_sn": 1.2546
+            },
+            {
+              "alan_kodu": "UST_PROGRAM",
+              "beklenen_durum": "okunabilir",
+              "beklenen": "Yüksek Lisans",
+              "durum": "okunabilir",
+              "ham_deger": "Yüksek Lisans",
+              "norm_deger": "Yüksek Lisans",
+              "inceleme_gerekcesi": "guven_puani_yok",
+              "sure_sn": 1.1004
+            },
+            {
+              "alan_kodu": "UST_UYRUK",
+              "beklenen_durum": "okunabilir",
+              "beklenen": "Türkiye",
+              "durum": "okunabilir",
+              "ham_deger": "Türkiye",
+              "norm_deger": "Türkiye",
+              "inceleme_gerekcesi": "guven_puani_yok",
+              "sure_sn": 0.877
+            },
+            {
+              "alan_kodu": "UST_CINSIYET",
+              "beklenen_durum": "okunabilir",
+              "beklenen": "Belirtmek istemiyorum",
+              "durum": "okunabilir",
+              "ham_deger": "Belirtmek istemiyorum",
+              "norm_deger": "Belirtmek istemiyorum",
+              "inceleme_gerekcesi": "guven_puani_yok",
+              "sure_sn": 1.4655
+            },
+            {
+              "alan_kodu": "ACIK_01",
+              "beklenen_durum": "okunabilir",
+              "beklenen": "Veri Görselleştirme",
+              "durum": "okunabilir",
+              "ham_deger": "Veri Görselleştirme",
+              "norm_deger": null,
+              "inceleme_gerekcesi": "guven_puani_yok",
+              "sure_sn": 9.1772
+            },
+            {
+              "alan_kodu": "ACIK_02",
+              "beklenen_durum": "okunabilir",
+              "beklenen": "Uygulamalı Veri Bilimi",
+              "durum": "okunabilir",
+              "ham_deger": "Uygulamalı Veri Bilimi",
+              "norm_deger": null,
+              "inceleme_gerekcesi": "guven_puani_yok",
+              "sure_sn": 0.6627
+            },
+            {
+              "alan_kodu": "ACIK_03",
+              "beklenen_durum": "okunabilir",
+              "beklenen": "Ders çeşitliliği",
+              "durum": "okunabilir",
+              "ham_deger": "Ders çeşitliliği",
+              "norm_deger": null,
+              "inceleme_gerekcesi": "guven_puani_yok",
+              "sure_sn": 0.6133
+            },
+            {
+              "alan_kodu": "ACIK_04",
+              "beklenen_durum": "okunabilir",
+              "beklenen": "Ders saatlerinin çakışması",
+              "durum": "okunabilir",
+              "ham_deger": "Ders saatlerinin çakışması",
+              "norm_deger": null,
+              "inceleme_gerekcesi": "guven_puani_yok",
+              "sure_sn": 0.7675
+            },
+            {
+              "alan_kodu": "ACIK_05",
+              "beklenen_durum": "okunabilir",
+              "beklenen": "Daha fazla proje desteği",
+              "durum": "okunabilir",
+              "ham_deger": "Daha fazla proje desteği",
+              "norm_deger": null,
+              "inceleme_gerekcesi": "guven_puani_yok",
+              "sure_sn": 0.7889
+            }
+          ],
+          "form": "PILOT-A"
+        }
+      ]
+    }
+  ]
+}
