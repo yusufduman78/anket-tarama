@@ -1,0 +1,48 @@
+name: Web arayüzü derlemesi
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "uygulama/web/**"
+  pull_request:
+    branches:
+      - main
+    # Yalnız arayüz değişince çalışır (Actions dakikası).
+    paths:
+      - "uygulama/web/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arayuz-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  arayuz:
+    name: Web arayüzü derlemesi
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: uygulama/web
+
+    steps:
+      - name: Depoyu indir
+        uses: actions/checkout@v4
+
+      - name: Node.js kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: uygulama/web/package-lock.json
+
+      - name: Bagimliliklari yukle
+        run: npm ci --no-audit --no-fund
+
+      - name: TypeScript denetimi ve derleme
+        run: npm run build

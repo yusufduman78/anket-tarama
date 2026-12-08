@@ -21,6 +21,16 @@ OLCEK_GECERLI_SIKLAR = {"1", "2", "3", "4", "5"}
 SECENEKLI_TURLER = {"olcek", "tek_secim", "evet_hayir", "coklu_secim"}
 COKLU_KABUL_TURLERI = {"coklu_secim"}
 VARSAYILAN_OLCEK_SECENEKLER = [{"kod": str(i), "etiket": str(i)} for i in range(1, 6)]
+INCELEME_GUNLUGU = "inceleme_gunlugu.jsonl"
+# Geri alma ve karar süresi için her kararın önceki/sonraki hâli bu alanlarla günlüğe yazılır (#103).
+KARAR_DURUM_ALANLARI = (
+    "inceleme_karari",
+    "durum",
+    "son_deger",
+    "duzelten_kullanici",
+    "duzeltme_zamani_utc",
+)
+EN_UZUN_KARAR_SURESI_SN = 24 * 60 * 60  # bundan uzun süre kart açık bırakılmış sayılır, süre yazılmaz
 BOS_DEGER_ISLEMLERI = {
     "bos": "boş",
     "okunaksiz": "okunaksız",
@@ -105,6 +115,41 @@ def _secenek_coklu_dogrula(
             f"Çoklu seçim değeri noktalı virgülle ayrılmış en az {en_az} farklı geçerli kod olmalıdır ({kod_listesi})"
         )
     return ";".join(sorted(parcalar, key=lambda p: kod_sirasi[p]))
+
+
+def _utc_simdi() -> datetime:
+    return datetime.now(timezone.utc).replace(microsecond=0)
+
+
+def _utc_metin(an: datetime) -> str:
+    return an.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _utc_coz(metin: str | None) -> datetime | None:
+    """`2026-12-08T09:15:00Z` ya da `...000Z` biçimindeki zamanı çöz; geçersizse None."""
+    if not metin or not isinstance(metin, str):
+        return None
+    try:
+        an = datetime.fromisoformat(metin.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if an.tzinfo is None:
+        return None
+    return an.astimezone(timezone.utc)
+
+
+def _karar_suresi(acilis_utc: str | None, kapanis: datetime) -> tuple[str | None, float | None]:
+    """Kartın açılış zamanından karar süresini hesapla. Geçersiz ya da makul olmayan değerde süre yazılmaz."""
+    acilis = _utc_coz(acilis_utc)
+    if acilis is None:
+        return None, None
+    sure = (kapanis - acilis).total_seconds()
+    # İstemci saati birkaç saniye ileride olabilir; küçük eksi farkı sıfıra çek.
+    if -5 <= sure < 0:
+        sure = 0.0
+    if not 0 <= sure <= EN_UZUN_KARAR_SURESI_SN:
+        return _utc_metin(acilis), None
+    return _utc_metin(acilis), round(sure, 1)
 
 
 class IncelemeDeposu:
@@ -351,8 +396,13 @@ class IncelemeDeposu:
         operator: str,
         son_deger: str | None = None,
         durum: str | None = None,
+        acilis_utc: str | None = None,
     ) -> dict:
-        """Operatör kararını uygula; `ham_deger` ve `guven_puani` değişmez kalır (#18)."""
+        """Operatör kararını uygula; `ham_deger` ve `guven_puani` değişmez kalır (#18).
+
+        `acilis_utc` kartın ekranda açıldığı zamandır; verilirse karar süresi
+        `inceleme_gunlugu.jsonl` dosyasına yazılır (#103, #50). Katman A/B sütunları değişmez.
+        """
         if not operator or not operator.strip():
             raise ValueError("Operatör kimliği boş olamaz")
         if islem not in GECERLI_ISLEMLER:
@@ -477,11 +527,95 @@ class IncelemeDeposu:
                     else "incelemede onaylandi"
                 )
 
-            hedef["inceleme_karari"] = yeni_karar
-            hedef["durum"] = yeni_durum
-            hedef["son_deger"] = yeni_deger
-            hedef["duzelten_kullanici"] = operator.strip()
-            hedef["duzeltme_zamani_utc"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            onceki = {k: hedef.get(k) for k in KARAR_DURUM_ALANLARI}
+            kapanis = _utc_simdi()
+            sonraki = {
+                "inceleme_karari": yeni_karar,
+                "durum": yeni_durum,
+                "son_deger": yeni_deger,
+                "duzelten_kullanici": operator.strip(),
+                "duzeltme_zamani_utc": _utc_metin(kapanis),
+            }
+            # Günlük yazılabilirse kararı belleğe ve Katman A/B çıktılarına uygula.
+            acilis, sure = _karar_suresi(acilis_utc, kapanis)
+            self._gunluge_yaz({
+                "tur": "karar",
+                "form_id": form_id,
+                "alan_kodu": alan_kodu,
+                "islem": islem,
+                "operator": operator.strip(),
+                "acilis_utc": acilis,
+                "kapanis_utc": _utc_metin(kapanis),
+                "sure_sn": sure,
+                "onceki": onceki,
+                "sonraki": sonraki,
+            })
+            hedef.update(sonraki)
+            self._disa_aktar_kilitli()
+            return dict(hedef)
+
+    def _gunluge_yaz(self, kayit: dict) -> None:
+        with open(self.cikti_klasoru / INCELEME_GUNLUGU, "a", encoding="utf-8") as f:
+            f.write(json.dumps(kayit, ensure_ascii=False) + "\n")
+
+    def gunluk(self) -> list[dict]:
+        """İnceleme günlüğünü (karar süreleri ve geri almalar) sırayla döndür."""
+        yol = self.cikti_klasoru / INCELEME_GUNLUGU
+        if not yol.is_file():
+            return []
+        kayitlar = []
+        with open(yol, encoding="utf-8") as f:
+            for satir in f:
+                if satir.strip():
+                    try:
+                        kayitlar.append(json.loads(satir))
+                    except json.JSONDecodeError:
+                        continue  # yarım yazılmış son satır geri almayı engellemesin
+        return kayitlar
+
+    def karar_geri_al(self, form_id: str, alan_kodu: str, operator: str) -> dict:
+        """Alanın son kararını geri al ve alanı kararın önceki hâline döndür.
+
+        Yalnızca alanın şu anki hâli günlükteki son kararla aynıysa geri alınır; arada
+        başka bir değişiklik olduysa (ör. başka bir pencereden yeni karar) `ValueError` verilir.
+        """
+        if not operator or not operator.strip():
+            raise ValueError("Operatör kimliği boş olamaz")
+        with self._kilit:
+            hedef = next(
+                (s for s in self.satirlar if s["form_id"] == form_id and s["alan_kodu"] == alan_kodu),
+                None,
+            )
+            if hedef is None:
+                raise KeyError(f"Kayıt bulunamadı: {form_id} / {alan_kodu}")
+
+            # Bu alanın geri alınmamış son kararını bul (geri almalar sırayla eşleşir).
+            bekleyen: list[dict] = []
+            for kayit in self.gunluk():
+                if kayit.get("form_id") != form_id or kayit.get("alan_kodu") != alan_kodu:
+                    continue
+                if kayit.get("tur") == "karar":
+                    bekleyen.append(kayit)
+                elif kayit.get("tur") == "geri_al" and bekleyen:
+                    bekleyen.pop()
+            if not bekleyen:
+                raise ValueError(f"{alan_kodu} için geri alınacak karar yok")
+            son = bekleyen[-1]
+            mevcut = {k: hedef.get(k) for k in KARAR_DURUM_ALANLARI}
+            if mevcut != son.get("sonraki"):
+                raise ValueError(
+                    f"{alan_kodu} son karardan sonra değişmiş; geri alma güvenli değil, alanı yeniden inceleyin"
+                )
+
+            self._gunluge_yaz({
+                "tur": "geri_al",
+                "form_id": form_id,
+                "alan_kodu": alan_kodu,
+                "operator": operator.strip(),
+                "zaman_utc": _utc_metin(_utc_simdi()),
+                "geri_alinan_kapanis_utc": son.get("kapanis_utc"),
+            })
+            hedef.update({k: son["onceki"].get(k) for k in KARAR_DURUM_ALANLARI})
             self._disa_aktar_kilitli()
             return dict(hedef)
 
