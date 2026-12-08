@@ -216,6 +216,12 @@ class NushaKoduTesti(unittest.TestCase):
             ("v2_eksik_anahtar", {k: v for k, v in copy.deepcopy(v2_geo).items() if k != "nusha_kodu"}),
             ("v2_hatali_bit_sayisi", {**copy.deepcopy(v2_geo), "nusha_kodu": {**copy.deepcopy(self.nc), "bit_sayisi": 16}}),
             ("v2_bilinmeyen_denetim", {**copy.deepcopy(v2_geo), "nusha_kodu": {**copy.deepcopy(self.nc), "hata_denetimi": "yok"}}),
+            ("v2_crc_polinom_tasma", {**v2_geo, "nusha_kodu": {**self.nc, "crc_polinom": 0x20}}),
+            ("v2_crc_polinom_sabit_terimsiz", {**v2_geo, "nusha_kodu": {**self.nc, "crc_polinom": 0x04}}),
+            ("v2_crc_hatali_genislik", {
+                **v2_geo,
+                "nusha_kodu": {**self.nc, "denetim_bit_sayisi": 4, "bit_sayisi": 23},
+            }),
             ("v2_sayfa_disi", {**copy.deepcopy(v2_geo), "nusha_kodu": {**copy.deepcopy(self.nc), "x0_mm": 190.0}}),
             ("v2_max_sifir", {**copy.deepcopy(v2_geo), "nusha_kodu": {**copy.deepcopy(self.nc), "max_nusha_no": 0}}),
             ("v1_bos_nusha_kodu", {**copy.deepcopy(v1_geo), "nusha_kodu": {}}),
