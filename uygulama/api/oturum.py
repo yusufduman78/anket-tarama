@@ -26,6 +26,16 @@ from prototip.sozlesme.nusha_kodu import nusha_kodu_sozlesmesini_dogrula
 PDF_KILIDI = threading.RLock()
 EL_YAZISI_MOTORLARI = ("kapali", "kirpma", "ollama", "hibrit", "tesseract")
 OLLAMA_MOTORLARI = ("ollama", "hibrit")
+
+
+def _ollama_erisilebilir(deneme: int = 3, zaman_asimi: float = 5.0, bekleme_sn: float = 1.0) -> bool:
+    """Ollama'yı birkaç kez dene; model yüklenirken gelen tek bir geç yanıt hibriti kapatmasın."""
+    for sira in range(deneme):
+        if ollama_modellerini_listele(zaman_asimi=zaman_asimi)[0]:
+            return True
+        if sira + 1 < deneme:
+            time.sleep(bekleme_sn)
+    return False
 VARSAYILAN_EL_YAZISI_MOTORU = "hibrit"
 
 DEPO_KOKU = Path(__file__).resolve().parents[2]
@@ -487,7 +497,7 @@ class OturumYoneticisi:
         else:
             if temiz_motor not in EL_YAZISI_MOTORLARI:
                 raise ValueError(f"Desteklenmeyen el yazısı motoru: {el_yazisi_motoru!r}")
-            if temiz_motor in OLLAMA_MOTORLARI and not ollama_modellerini_listele()[0]:
+            if temiz_motor in OLLAMA_MOTORLARI and not _ollama_erisilebilir():
                 # Varsayılan hibrit; Ollama kapalıysa okuma düşmesin, el yazısı kırpılıp incelemeye gitsin.
                 motor_notu = "Yerel Ollama kapalı olduğu için el yazısı motorsuz okundu; alanlar incelemeye düştü."
                 temiz_motor, temiz_model, temiz_acik_model, son_duzeltme_bayrak = "kirpma", None, None, False

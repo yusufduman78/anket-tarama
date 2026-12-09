@@ -133,7 +133,8 @@ export function YuklemeEkrani({
       const oturumTam: OturumMeta = { ...sonuc.oturum, ozet: sonuc.ozet ?? undefined };
       if (sonuc.ozet) {
         setBilgi(
-          `Oturum oluşturuldu (${oturumTam.oturum_id}): ${sonuc.ozet.otomatik_kabul} otomatik kabul, ${sonuc.ozet.bekleyen} inceleme bekliyor.`,
+          `Oturum oluşturuldu (${oturumTam.oturum_id}): ${sonuc.ozet.otomatik_kabul} otomatik kabul, ${sonuc.ozet.bekleyen} inceleme bekliyor.` +
+            (oturumTam.el_yazisi_motor_notu ? ` ${oturumTam.el_yazisi_motor_notu}` : ""),
         );
       }
       setSonOkumaId(oturumTam.oturum_id);

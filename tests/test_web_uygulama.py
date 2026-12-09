@@ -760,6 +760,7 @@ class WebUygulamaTestleri(unittest.TestCase):
                 durum = client.get("/api/elyazisi/durum").json()
             self.assertEqual(durum["varsayilan_motor"], "hibrit")
             with mock.patch("uygulama.api.oturum.ollama_modellerini_listele", return_value=(False, [])), \
+                    mock.patch("uygulama.api.oturum.time.sleep"), \
                     mock.patch("uygulama.api.oturum.motor_olustur", wraps=__import__(
                         "uygulama.api.oturum", fromlist=["motor_olustur"]).motor_olustur) as olustur:
                 oku = client.post(
@@ -772,6 +773,21 @@ class WebUygulamaTestleri(unittest.TestCase):
             self.assertEqual(olustur.call_args.args[0], "kirpma")
             self.assertEqual(oturum["el_yazisi_motoru"], "kirpma")
             self.assertIn("Ollama kapalı", oturum["el_yazisi_motor_notu"])
+
+    def test_ollama_gec_yanit_verince_hibrit_korunur(self):
+        """Tek bir geç/başarısız Ollama yanıtı hibriti kırpıma düşürmemeli; birkaç kez denenir."""
+        from uygulama.api import oturum as ot
+
+        with mock.patch.object(ot, "ollama_modellerini_listele", side_effect=[(False, []), (True, ["m"])]) as liste, \
+                mock.patch.object(ot.time, "sleep") as uyku:
+            self.assertTrue(ot._ollama_erisilebilir())
+        self.assertEqual(liste.call_count, 2)
+        self.assertEqual(liste.call_args.kwargs["zaman_asimi"], 5.0)
+        uyku.assert_called_once()
+        with mock.patch.object(ot, "ollama_modellerini_listele", return_value=(False, [])) as liste, \
+                mock.patch.object(ot.time, "sleep"):
+            self.assertFalse(ot._ollama_erisilebilir())
+        self.assertEqual(liste.call_count, 3)
 
 if __name__ == "__main__":
     unittest.main()
