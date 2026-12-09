@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 210">
-  <!-- Anket Tarama logosu (#120): A ve ortasındaki tarama çizgisi -->
-  <path d="M78 14 H122 L180 200 H138 L100 74 L62 200 H20 Z" fill="#16307f" stroke="#e2e8f0" stroke-width="3" stroke-linejoin="round"/>
-  <rect x="0" y="132" width="200" height="13" rx="6.5" fill="#ff6b1a"/>
-  <rect x="0" y="136" width="200" height="5" rx="2.5" fill="#ffd2b8"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Anket Tarama sekme simgesi (#120): lacivert kare içinde beyaz A ve turuncu tarama çizgisi; docs/marka/logo-simge.svg ile aynı -->
+  <rect width="32" height="32" rx="8" fill="#16307f"/>
+  <path d="M13 5 H19 L27 27 H22 L16 11 L10 27 H5 Z" fill="#ffffff"/>
+  <rect x="2" y="19" width="28" height="3" rx="1.5" fill="#ff6b1a"/>
 </svg>
