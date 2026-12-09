@@ -5,8 +5,19 @@ import { cn } from "../lib/utils";
 /**
  * Anket Tarama logosu (#120): kalın A ve ortasındaki turuncu çizgi.
  * Çizgi tarayıcı ışığıdır; `taraniyor` açıkken A'nın üzerinde aşağı yukarı gezer.
+ * `tekGecis` açıkken bileşen her takıldığında (sayfa açılışı, sekme geçişi) ışık bir kez
+ * yukarıdan aşağı geçip yerine oturur.
  */
-export function Logo({ taraniyor = false, className }: { taraniyor?: boolean; className?: string }) {
+export function Logo({
+  taraniyor = false,
+  tekGecis = false,
+  className,
+}: {
+  taraniyor?: boolean;
+  tekGecis?: boolean;
+  className?: string;
+}) {
+  const isikSinifi = taraniyor ? "logo-tarama-isigi" : tekGecis ? "logo-tek-gecis" : undefined;
   const kimlik = useId().replace(/:/g, "");
   return (
     <svg
@@ -32,8 +43,8 @@ export function Logo({ taraniyor = false, className }: { taraniyor?: boolean; cl
         strokeLinejoin="round"
       />
       <g clipPath={`url(#cerceve-${kimlik})`}>
-        <g className={taraniyor ? "logo-tarama-isigi" : undefined}>
-          {taraniyor && <rect x="6" y="90" width="188" height="44" fill={`url(#iz-${kimlik})`} />}
+        <g className={isikSinifi}>
+          {(taraniyor || tekGecis) && <rect className={tekGecis && !taraniyor ? "logo-tek-gecis-iz" : undefined} x="6" y="90" width="188" height="44" fill={`url(#iz-${kimlik})`} />}
           <rect x="0" y="132" width="200" height="13" rx="6.5" fill="#ff6b1a" />
           <rect x="0" y="136" width="200" height="5" rx="2.5" fill="#ffd2b8" />
         </g>

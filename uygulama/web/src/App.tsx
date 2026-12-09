@@ -180,7 +180,8 @@ export default function App() {
           <header className="border-b border-border bg-card">
             <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6">
               <div className="flex items-center gap-3">
-                <Logo className="size-10" />
+                {/* key: sekme değişince yeniden takılır, tarama ışığı bir kez geçer */}
+                <Logo key={aktifSekme} tekGecis className="size-10" />
                 <div>
                   <h1 className="text-base font-bold tracking-tight sm:text-lg">Anket Tarama</h1>
                   <p className="text-xs text-muted-foreground">

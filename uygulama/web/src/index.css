@@ -176,6 +176,25 @@
 .logo-tarama-isigi {
   animation: logo-tarama 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
+/* Başlık logosu: sayfa açılışında ve sekme geçişinde ışık bir kez geçer */
+@keyframes logo-tek-gecis {
+  0% { transform: translateY(-106px); }
+  65% { transform: translateY(44px); }
+  100% { transform: translateY(0); }
+}
+@keyframes logo-tek-gecis-iz {
+  0%, 60% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.logo-tek-gecis {
+  animation: logo-tek-gecis 1.1s cubic-bezier(0.45, 0, 0.55, 1) 1 both;
+}
+.logo-tek-gecis-iz {
+  animation: logo-tek-gecis-iz 1.1s ease-out 1 both;
+}
 @media (prefers-reduced-motion: reduce) {
-  .logo-tarama-isigi { animation: none; }
+  .logo-tarama-isigi,
+  .logo-tek-gecis,
+  .logo-tek-gecis-iz { animation: none; }
+  .logo-tek-gecis-iz { opacity: 0; }
 }
