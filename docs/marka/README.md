@@ -7,7 +7,7 @@
 | [logo-hareketli.svg](logo-hareketli.svg) | Ana logo. Turuncu tarama ışığı A harfinin üstünde aşağı yukarı gezer (SVG animasyonu); açılış ekranı veya okuma sürerken yükleniyor göstergesi için. |
 | [logo-simge.svg](logo-simge.svg) | Hareketsiz küçük simge; tarayıcı sekmesi (16/32 px) ve başlık için. |
 
-**Fikir:** Kalın **A**, hem "Anket" hem "Tarama"nın baş harfi. Yatay çizgisi tarayıcı ışığı, içindeki tik okunan işaret, köşe kareleri formdaki hizalama kareleridir.
+**Fikir:** Kalın **A**, hem "Anket" hem "Tarama"nın baş harfi. Yatay çizgisi tarayıcı ışığıdır. Logoda A ve tarama ışığı dışında öğe yok; köşe kareleri ve tik sadelik için çıkarıldı.
 
 **Renkler:** lacivert `#16307f`, optik turuncu `#ff6b1a`, ışık çekirdeği `#ffd2b8`, açık kontur `#e2e8f0`.
 
