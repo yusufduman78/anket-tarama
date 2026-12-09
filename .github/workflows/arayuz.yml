@@ -24,7 +24,7 @@ concurrency:
 jobs:
   arayuz:
     name: Web arayüzü derlemesi
-    runs-on: [self-hosted, anket-tarama]  # GitHub dakika kotası yerine repo sahibinin Mac'i
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
       run:
