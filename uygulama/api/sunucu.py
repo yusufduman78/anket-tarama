@@ -26,7 +26,14 @@ from prototip.elyazisi.motor import (
 
 from .baski import BaskiDefteri, BaskiHatasi
 from .gorsel import gorsel_yonlendirici
-from .oturum import DEPO_KOKU, EL_YAZISI_MOTORLARI, PDF_KILIDI, OkumaHazirDegil, OturumYoneticisi
+from .oturum import (
+    DEPO_KOKU,
+    EL_YAZISI_MOTORLARI,
+    PDF_KILIDI,
+    VARSAYILAN_EL_YAZISI_MOTORU,
+    OkumaHazirDegil,
+    OturumYoneticisi,
+)
 
 YEREL_HOSTLAR = {"127.0.0.1", "localhost", "::1"}
 VARSAYILAN_WEB_DIST = DEPO_KOKU / "uygulama" / "web" / "dist"
@@ -132,6 +139,7 @@ def uygulama_olustur(
             "varsayilan_kisa_model": VARSAYILAN_KISA_MODEL,
             "varsayilan_acik_model": VARSAYILAN_ACIK_MODEL,
             "motorlar": list(EL_YAZISI_MOTORLARI),
+            "varsayilan_motor": VARSAYILAN_EL_YAZISI_MOTORU,
         }
 
     @app.get("/api/sablonlar")

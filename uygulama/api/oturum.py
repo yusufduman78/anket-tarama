@@ -16,7 +16,7 @@ import uuid
 import pymupdf
 
 from prototip.birlesik.akisi import disa_aktar, sozlesme_form_oku
-from prototip.elyazisi.motor import MetinMotoru, motor_olustur
+from prototip.elyazisi.motor import MetinMotoru, motor_olustur, ollama_modellerini_listele
 from prototip.inceleme.depo import KABUL_KARARLARI, IncelemeDeposu
 from prototip.sozlesme import okuyucu as sozlesme_okuyucu
 from prototip.sozlesme.nusha_kodu import nusha_kodu_sozlesmesini_dogrula
@@ -25,6 +25,8 @@ from prototip.sozlesme.nusha_kodu import nusha_kodu_sozlesmesini_dogrula
 # (el yazısı modeli beklenirken kilit serbest bırakılır).
 PDF_KILIDI = threading.RLock()
 EL_YAZISI_MOTORLARI = ("kapali", "kirpma", "ollama", "hibrit", "tesseract")
+OLLAMA_MOTORLARI = ("ollama", "hibrit")
+VARSAYILAN_EL_YAZISI_MOTORU = "hibrit"
 
 DEPO_KOKU = Path(__file__).resolve().parents[2]
 ADAY_FORM_KLASORU = DEPO_KOKU / "docs" / "arastirma" / "pilot-ornekleri" / "aday-form"
@@ -474,6 +476,7 @@ class OturumYoneticisi:
         temiz_model = (el_yazisi_model or "").strip() or None
         temiz_acik_model = (el_yazisi_acik_model or "").strip() or None
         son_duzeltme_bayrak = bool(el_yazisi_son_duzeltme)
+        motor_notu: str | None = None
 
         if motor_nesnesi is not None:
             aktif_motor: MetinMotoru | None = motor_nesnesi
@@ -484,6 +487,10 @@ class OturumYoneticisi:
         else:
             if temiz_motor not in EL_YAZISI_MOTORLARI:
                 raise ValueError(f"Desteklenmeyen el yazısı motoru: {el_yazisi_motoru!r}")
+            if temiz_motor in OLLAMA_MOTORLARI and not ollama_modellerini_listele()[0]:
+                # Varsayılan hibrit; Ollama kapalıysa okuma düşmesin, el yazısı kırpılıp incelemeye gitsin.
+                motor_notu = "Yerel Ollama kapalı olduğu için el yazısı motorsuz okundu; alanlar incelemeye düştü."
+                temiz_motor, temiz_model, temiz_acik_model, son_duzeltme_bayrak = "kirpma", None, None, False
             aktif_motor = motor_olustur(
                 temiz_motor,
                 model=temiz_model,
@@ -590,6 +597,7 @@ class OturumYoneticisi:
                 "sablon_surumu": sozlesme.geometri.get("sablon_surumu"),
                 "motor": None,
                 "el_yazisi_motoru": kayit_motoru,
+                "el_yazisi_motor_notu": motor_notu,
                 "el_yazisi_model": temiz_model,
                 "el_yazisi_acik_model": temiz_acik_model,
                 "el_yazisi_son_duzeltme": son_duzeltme_bayrak,

@@ -1,5 +1,5 @@
 import { CircleAlert, FileUp, FolderOpen, Layers, Loader2, ShieldCheck, Trash2 } from "lucide-react";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import {
   type ElYazisiDurum,
   type OturumMeta,
@@ -29,7 +29,13 @@ export function YuklemeEkrani({
   onOturumSil,
 }: Props) {
   const [sablonModu, setSablonModu] = useState<"yerlesik" | "ozel">("yerlesik");
-  const [yerlesikSablon, setYerlesikSablon] = useState<string>(sablonlar[0]?.id ?? "aday-v1");
+  // Varsayılan güncel basılan form: nüsha numaralı aday-v2 (toplu ve karışık tarama bu şablonla çalışır).
+  const [yerlesikSablon, setYerlesikSablon] = useState<string>("aday-v2");
+  useEffect(() => {
+    if (sablonlar.length > 0 && !sablonlar.some((s) => s.id === yerlesikSablon)) {
+      setYerlesikSablon(sablonlar[0].id);
+    }
+  }, [sablonlar, yerlesikSablon]);
   const [formId, setFormId] = useState<string>("ANK-YEREL-0001");
   const [gruplama, setGruplama] = useState<string>("");
   /** Her dosya ayrı bir form olarak okunur (#106). */
@@ -37,7 +43,9 @@ export function YuklemeEkrani({
   const cokDosya = pdfDosyalari.length > 1;
   const [geometriDosya, setGeometriDosya] = useState<File | null>(null);
   const [sablonPdfDosya, setSablonPdfDosya] = useState<File | null>(null);
-  const [elMotoru, setElMotoru] = useState<string>("kapali");
+  // Karar 0004: varsayılan iki geçişli hibrit; Ollama kapalıysa motorsuz kırpıma düşülür.
+  const [elMotoru, setElMotoru] = useState<string>("hibrit");
+  const motorElleSecildi = useRef(false);
   const [elModel, setElModel] = useState<string>("");
   const [elAcikModel, setElAcikModel] = useState<string>("");
   const [elSonDuzeltme, setElSonDuzeltme] = useState<boolean>(false);
@@ -52,11 +60,28 @@ export function YuklemeEkrani({
   const sonOkuma = oturumlar.find((o) => o.oturum_id === sonOkumaId) ?? null;
   const okumaSuruyor = sonOkuma?.okuma_durumu === "okunuyor";
 
+  const kuruluMu = (ad: string) => {
+    const kurulu = elDurum?.kurulu_modeller ?? [];
+    return kurulu.includes(ad) || (!ad.includes(":") && kurulu.includes(`${ad}:latest`));
+  };
+  const gerekenModeller =
+    elDurum?.ollama_erisilebilir && (elMotoru === "hibrit" || elMotoru === "ollama")
+      ? [
+          elModel.trim() || elDurum.varsayilan_kisa_model,
+          ...(elMotoru === "hibrit" ? [elAcikModel.trim() || elDurum.varsayilan_acik_model] : []),
+        ]
+      : [];
+  const eksikModeller = [...new Set(gerekenModeller)].filter((ad) => !kuruluMu(ad));
+
   useEffect(() => {
     let aktif = true;
     elYazisiDurumuGetir()
       .then((d) => {
-        if (aktif) setElDurum(d);
+        if (!aktif) return;
+        setElDurum(d);
+        if (!motorElleSecildi.current) {
+          setElMotoru(d.ollama_erisilebilir ? (d.varsayilan_motor ?? "hibrit") : "kirpma");
+        }
       })
       .catch(() => {
         // El yazısı durum ucu yanıt vermezse varsayılan yerel seçenekler korunur.
@@ -285,14 +310,17 @@ export function YuklemeEkrani({
                 >
                   {elDurum.ollama_erisilebilir
                     ? `Yerel Ollama hazır (${elDurum.kurulu_modeller.length} model)`
-                    : "Yerel Ollama kapalı"}
+                    : "Yerel Ollama kapalı · el yazısı motorsuz okunur"}
                 </span>
               )}
             </div>
             <select
               id="el-yazisi-motoru"
               value={elMotoru}
-              onChange={(e) => setElMotoru(e.target.value)}
+              onChange={(e) => {
+                motorElleSecildi.current = true;
+                setElMotoru(e.target.value);
+              }}
               className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
             >
               <option value="kapali">Kapalı (yalnızca ölçek ve işaretleme kutuları okunur)</option>
@@ -336,6 +364,14 @@ export function YuklemeEkrani({
                     </div>
                   )}
                 </div>
+                {eksikModeller.length > 0 && (
+                  <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs text-amber-900">
+                    Kurulu olmayan model: {eksikModeller.join(", ")}. Bu alanlar okunamayıp incelemeye düşer. Kurmak için
+                    terminalde: {eksikModeller.map((m) => (
+                      <code key={m} className="mx-0.5 rounded bg-white px-1 font-mono">ollama pull {m}</code>
+                    ))}
+                  </p>
+                )}
                 <datalist id="ollama-kurulu-modeller">
                   {(elDurum?.kurulu_modeller ?? []).map((ad) => (
                     <option key={ad} value={ad} />

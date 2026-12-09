@@ -751,5 +751,27 @@ class WebUygulamaTestleri(unittest.TestCase):
         self.assertIsNone(nusha_araligi_coz("  "))
 
 
+    def test_hibrit_varsayilan_ve_ollama_kapaliyken_kirpmaya_duser(self):
+        """Varsayılan motor hibrit; Ollama'ya ulaşılamazsa okuma düşmez, el yazısı kırpılıp incelemeye gider."""
+        with tempfile.TemporaryDirectory() as tmp:
+            app = uygulama_olustur(oturum_koku=Path(tmp) / "oturumlar", web_dist=Path(tmp) / "bos_dist")
+            client = TestClient(app, base_url="http://127.0.0.1")
+            with mock.patch("uygulama.api.sunucu.ollama_modellerini_listele", return_value=(False, [])):
+                durum = client.get("/api/elyazisi/durum").json()
+            self.assertEqual(durum["varsayilan_motor"], "hibrit")
+            with mock.patch("uygulama.api.oturum.ollama_modellerini_listele", return_value=(False, [])), \
+                    mock.patch("uygulama.api.oturum.motor_olustur", wraps=__import__(
+                        "uygulama.api.oturum", fromlist=["motor_olustur"]).motor_olustur) as olustur:
+                oku = client.post(
+                    "/api/oturumlar/oku",
+                    data={"form_id": "HIBRIT-KAPALI", "sayfa_gruplamasi": "doğrulanmış", "el_yazisi_motoru": "hibrit"},
+                    files={"pdf": ("aday-form-zor.pdf", ADAY_ZOR_PDF.read_bytes(), "application/pdf")},
+                )
+            self.assertEqual(oku.status_code, 200, oku.text)
+            oturum = oku.json()["oturum"]
+            self.assertEqual(olustur.call_args.args[0], "kirpma")
+            self.assertEqual(oturum["el_yazisi_motoru"], "kirpma")
+            self.assertIn("Ollama kapalı", oturum["el_yazisi_motor_notu"])
+
 if __name__ == "__main__":
     unittest.main()

@@ -111,6 +111,7 @@ export interface ElYazisiDurum {
   varsayilan_kisa_model: string;
   varsayilan_acik_model: string;
   motorlar: string[];
+  varsayilan_motor?: string;
 }
 
 export interface SecenekTanimi {
