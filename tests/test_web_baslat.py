@@ -66,5 +66,75 @@ class WebBaslatTesti(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
 
 
+
+class KurulumVeOllamaTesti(unittest.TestCase):
+    """Çift tık başlatıcısının ilk açılış kurulumu ve Ollama hazırlığı."""
+
+    def test_kurulum_gerekli_damga_ile_karar_verir(self) -> None:
+        from uygulama import kurulum
+
+        with tempfile.TemporaryDirectory() as td:
+            venv_dir, gereksinim = Path(td) / ".venv", Path(td) / "requirements.txt"
+            gereksinim.write_text("numpy\n", encoding="utf-8")
+            self.assertTrue(kurulum.kurulum_gerekli(venv_dir, gereksinim))  # ortam yok
+            py = kurulum.venv_python(venv_dir)
+            py.parent.mkdir(parents=True)
+            py.write_text("", encoding="utf-8")
+            self.assertTrue(kurulum.kurulum_gerekli(venv_dir, gereksinim))  # damga yok
+            (venv_dir / ".gereksinim-ozeti").write_text(kurulum.gereksinim_ozeti(gereksinim), encoding="utf-8")
+            self.assertFalse(kurulum.kurulum_gerekli(venv_dir, gereksinim))
+            gereksinim.write_text("numpy\nfastapi\n", encoding="utf-8")
+            self.assertTrue(kurulum.kurulum_gerekli(venv_dir, gereksinim))  # gereksinim değişti
+
+    def test_eksik_modeller(self) -> None:
+        from uygulama.baslat import eksik_modeller
+
+        self.assertEqual(eksik_modeller(["a:4b", "b:latest"], ("a:4b", "b", "c:1")), ["c:1"])
+        self.assertEqual(eksik_modeller([], ("a", "a")), ["a"])
+
+    def test_ollama_kapaliysa_baslatir_ve_eksik_modeli_indirir(self) -> None:
+        from unittest import mock
+
+        from uygulama import baslat
+
+        yanitlar = iter([(False, []), (True, ["qwen3.5:4b"]), (True, ["qwen3.5:4b", "mogan"])])
+        with mock.patch.object(baslat, "ollama_modellerini_listele", side_effect=lambda: next(yanitlar)), \
+                mock.patch.object(baslat, "ollama_komutu_bul", return_value="ollama"), \
+                mock.patch.object(baslat, "HIBRIT_MODELLERI", ("qwen3.5:4b", "mogan")), \
+                mock.patch.object(baslat.subprocess, "Popen") as popen, \
+                mock.patch.object(baslat.subprocess, "call", return_value=0) as call, \
+                mock.patch.object(baslat.time, "sleep"), \
+                mock.patch("builtins.print"):
+            ok, modeller = baslat.ollama_hazirla(model_indir=True)
+        self.assertTrue(ok)
+        self.assertEqual(popen.call_args.args[0], ["ollama", "serve"])
+        call.assert_called_once_with(["ollama", "pull", "mogan"])
+        self.assertIn("mogan", modeller)
+
+    def test_ollama_kurulu_degilse_uygulama_yine_acilir(self) -> None:
+        from unittest import mock
+
+        from uygulama import baslat
+
+        with mock.patch.object(baslat, "ollama_modellerini_listele", return_value=(False, [])), \
+                mock.patch.object(baslat, "ollama_komutu_bul", return_value=None), \
+                mock.patch.object(baslat.subprocess, "Popen") as popen, \
+                mock.patch.object(baslat.subprocess, "call") as call:
+            self.assertEqual(baslat.ollama_hazirla(), (False, []))
+        popen.assert_not_called()
+        call.assert_not_called()
+
+    def test_model_indirme_kapaliyken_indirmez(self) -> None:
+        from unittest import mock
+
+        from uygulama import baslat
+
+        with mock.patch.object(baslat, "ollama_modellerini_listele", return_value=(True, [])), \
+                mock.patch.object(baslat, "ollama_komutu_bul", return_value="ollama"), \
+                mock.patch.object(baslat.subprocess, "call") as call, \
+                mock.patch("builtins.print"):
+            baslat.ollama_hazirla(model_indir=False)
+        call.assert_not_called()
+
 if __name__ == "__main__":
     unittest.main()

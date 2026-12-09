@@ -11,3 +11,6 @@ olcum*.json
 uygulama/web/node_modules/
 uygulama/web/dist/
 *.tsbuildinfo
+
+# Sürüm zip çıktısı (uygulama/surum_paketle.py)
+dist-surum/

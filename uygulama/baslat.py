@@ -6,6 +6,7 @@ Kullanım:
 from __future__ import annotations
 
 import argparse
+import os
 from pathlib import Path
 import shutil
 import socket
@@ -19,7 +20,7 @@ import webbrowser
 
 import uvicorn
 
-from prototip.elyazisi.motor import ollama_modellerini_listele
+from prototip.elyazisi.motor import VARSAYILAN_ACIK_MODEL, VARSAYILAN_KISA_MODEL, ollama_modellerini_listele
 
 from .api.oturum import DEPO_KOKU, varsayilan_oturum_koku
 from .api.sunucu import uygulama_olustur, yerel_host_dogrula
@@ -59,6 +60,64 @@ def web_arayuzunu_derle(web_dizini: Path, zorla: bool = False) -> bool:
         subprocess.run([npm_komutu, "install"], cwd=str(web_dizini), check=True)
     subprocess.run([npm_komutu, "run", "build"], cwd=str(web_dizini), check=True)
     return True
+
+
+HIBRIT_MODELLERI = (VARSAYILAN_KISA_MODEL, VARSAYILAN_ACIK_MODEL)
+
+
+def ollama_komutu_bul() -> str | None:
+    """`ollama` komutunu PATH'te, yoksa macOS/Windows'un olağan kurulum yerlerinde ara."""
+    bulunan = shutil.which("ollama")
+    if bulunan:
+        return bulunan
+    adaylar = [Path("/Applications/Ollama.app/Contents/Resources/ollama"), Path("/usr/local/bin/ollama")]
+    yerel = os.environ.get("LOCALAPPDATA")
+    if yerel:
+        adaylar.append(Path(yerel) / "Programs" / "Ollama" / "ollama.exe")
+    return next((str(a) for a in adaylar if a.is_file()), None)
+
+
+def eksik_modeller(kurulu: list[str], gereken: tuple[str, ...] | None = None) -> list[str]:
+    """Kurulu listede olmayan modeller (etiketsiz ad `:latest` sayılır); varsayılan: hibrit modelleri."""
+    gereken = HIBRIT_MODELLERI if gereken is None else gereken
+    kume = set(kurulu)
+    return [m for m in dict.fromkeys(gereken) if m not in kume and not (":" not in m and f"{m}:latest" in kume)]
+
+
+def ollama_hazirla(model_indir: bool = True, bekleme_sn: float = 20.0) -> tuple[bool, list[str]]:
+    """Hibrit motor için Ollama'yı hazırla: kapalıysa başlat, eksik modelleri indir.
+
+    Ollama kurulu değilse ya da açılmazsa uygulama yine çalışır; el yazısı motorsuz okunur.
+    """
+    ok, modeller = ollama_modellerini_listele()
+    komut = ollama_komutu_bul()
+    if not ok and komut:
+        print("Ollama kapalı; başlatılıyor...", flush=True)
+        secenek: dict = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL, "stdin": subprocess.DEVNULL}
+        if os.name == "nt":
+            secenek["creationflags"] = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+        else:
+            secenek["start_new_session"] = True
+        try:
+            subprocess.Popen([komut, "serve"], **secenek)
+        except OSError as exc:
+            print(f"Ollama başlatılamadı: {exc}", flush=True)
+        son = time.monotonic() + bekleme_sn
+        while not ok and time.monotonic() < son:
+            time.sleep(1.0)
+            ok, modeller = ollama_modellerini_listele()
+    if not ok:
+        return ok, modeller
+    eksik = eksik_modeller(modeller)
+    if eksik and model_indir and komut:
+        for model in eksik:
+            print(f"Hibrit el yazısı modeli indiriliyor: {model} (bir kez; birkaç GB, sürebilir)...", flush=True)
+            if subprocess.call([komut, "pull", model]) != 0:
+                print(f"  {model} indirilemedi; bu model gereken alanlar incelemeye düşer.", flush=True)
+        ok, modeller = ollama_modellerini_listele()
+    elif eksik:
+        print(f"Eksik hibrit model: {', '.join(eksik)} (indirmek için: ollama pull <model>)", flush=True)
+    return ok, modeller
 
 
 def bos_port_bul(host: str, baslangic_port: int = 8000, deneme_sayisi: int = 11) -> int:
@@ -108,6 +167,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--yeniden-derle", action="store_true", help="web arayüzünü her durumda yeniden derle")
     ap.add_argument("--derleme-atla", action="store_true", help="web arayüzü derleme kontrolünü atla")
     ap.add_argument("--tarayici-acma", action="store_true", help="açılışta tarayıcıyı otomatik açma")
+    ap.add_argument("--model-indirme", action="store_true", help="eksik Ollama modellerini indirme")
     ap.add_argument("--log-duzeyi", default="warning", help="Uvicorn günlük düzeyi (varsayılan: warning)")
     args = ap.parse_args(argv)
 
@@ -117,13 +177,19 @@ def main(argv: list[str] | None = None) -> int:
     if not args.derleme_atla:
         if args.yeniden_derle or web_derlemesi_gerekli_mi(web_dizini):
             print("Web arayüzü derleniyor (uygulama/web/dist)...", flush=True)
-        web_arayuzunu_derle(web_dizini, zorla=args.yeniden_derle)
+        try:
+            web_arayuzunu_derle(web_dizini, zorla=args.yeniden_derle)
+        except RuntimeError as exc:
+            # Sürüm zip'inde arayüz derlenmiş gelir; Node.js yoksa mevcut derlemeyle devam et.
+            if not (web_dizini / "dist" / "index.html").is_file():
+                raise
+            print(f"Uyarı: {exc} Hazır derlenmiş arayüz kullanılıyor.", flush=True)
 
     secilen_port = bos_port_bul(args.host, args.port)
     host_metni = f"[{args.host}]" if ":" in args.host else args.host
     url = f"http://{host_metni}:{secilen_port}"
     oturum_koku = Path(args.oturum_klasoru) if args.oturum_klasoru else varsayilan_oturum_koku()
-    ollama_ok, modeller = ollama_modellerini_listele()
+    ollama_ok, modeller = ollama_hazirla(model_indir=not args.model_indirme)
 
     print("", flush=True)
     print("============================================================", flush=True)
@@ -134,10 +200,13 @@ def main(argv: list[str] | None = None) -> int:
     print(f"  Adres     : {url}", flush=True)
     print(f"  Oturumlar : {oturum_koku}", flush=True)
     if ollama_ok:
-        model_ozeti = ", ".join(modeller[:4]) + (" ..." if len(modeller) > 4 else "")
-        print(f"  Ollama    : Hazır ({len(modeller)} model: {model_ozeti or 'yok'})", flush=True)
+        eksik = eksik_modeller(modeller)
+        if eksik:
+            print(f"  Ollama    : Açık; eksik hibrit model: {', '.join(eksik)}", flush=True)
+        else:
+            print(f"  Ollama    : Hazır; hibrit modeller kurulu ({len(modeller)} model)", flush=True)
     else:
-        print("  Ollama    : Kapalı veya erişilemiyor (el yazısı için yerel Ollama açılabilir)", flush=True)
+        print("  Ollama    : Kapalı veya kurulu değil; el yazısı motorsuz okunup incelemeye düşer", flush=True)
     print("  Durdurma  : Bu pencerede Ctrl+C tuşlayın veya pencereyi kapatın.", flush=True)
     print("============================================================", flush=True)
 
