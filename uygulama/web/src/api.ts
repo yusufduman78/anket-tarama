@@ -51,6 +51,8 @@ export interface OturumMeta {
 
 export interface NushaOzeti {
   beklenen_aralik: string | null;
+  /** #103: aralık elle girilmez; Form Bas'ın baskı kaydından çıkarılır. */
+  aralik_kaynagi?: "baski_kaydi" | "elle" | null;
   eksik_nushalar: number[];
   aralik_disi: number[];
   tekrarlanan_nushalar: number[];

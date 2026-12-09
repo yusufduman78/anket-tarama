@@ -250,7 +250,6 @@ export default function App() {
 
             <TabsContent value="yukle">
               <YuklemeEkrani
-                sablonlar={sablonlar}
                 oturumlar={oturumlar}
                 aktifOturumId={aktifOturumId}
                 onOturumSec={handleOturumSec}
