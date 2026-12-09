@@ -1,0 +1,41 @@
+# Anket Tarama — demo sürümü ({SURUM})
+
+Taranmış anket formlarını yerel bilgisayarda okuyan prototip. Veriler bilgisayardan çıkmaz.
+Bu klasör `{COMMIT}` commit'inden hazırlandı.
+
+## Gerekenler
+
+| | |
+| --- | --- |
+| **Python 3.10+** (önerilen 3.12) | Şart. https://www.python.org/downloads/ — Windows'ta kurulumda **"Add python.exe to PATH"** kutusunu işaretleyin. |
+| **Ollama** | El yazısını okumak için. https://ollama.com/download — Kurulu değilse uygulama yine çalışır; el yazısı alanları onay ekranına boş düşer. |
+| İnternet | Yalnız ilk açılışta: Python paketleri ve el yazısı modelleri indirilir. Sonra çevrimdışı çalışır. |
+
+## Açma
+
+- **Windows:** `Demoyu Baslat (Windows).bat` dosyasına çift tıklayın.
+- **macOS:** `Demoyu Baslat (Mac).command` dosyasına **sağ tıklayıp "Aç"** deyin (ilk seferde Mac, internetten inen dosyayı böyle açtırır). Sonraki açılışlarda çift tık yeter.
+
+İlk açılışta pencerede sırayla şunlar olur:
+
+1. Python paketleri kurulur (birkaç dakika).
+2. Ollama kapalıysa başlatılır; el yazısı modelleri eksikse indirilir (`qwen3.5:4b` ve `MoganOCR-TR`, toplam ~6,6 GB; bağlantıya göre uzun sürebilir).
+3. Uygulama tarayıcıda açılır.
+
+Kapatmak için pencerede **Ctrl+C** yapın ya da pencereyi kapatın. Model indirmeyi atlamak isterseniz başlatıcıyı terminalden `--model-indirme` ile çalıştırın.
+
+## Kullanım
+
+1. **Form Bas:** "Kaç kişi?" yazın, numaralı PDF'i indirip yazıcıdan basın. Fotokopi çekmeyin: her kâğıdın numarası farklıdır.
+2. Formlar doldurulunca hepsini **istediğiniz sırayla tek PDF olarak** tarayın.
+3. **Tarama Yükle:** PDF'i seçip "Oku"ya basın. Şablon (aday-v2) ve el yazısı motoru (hibrit) hazır gelir. "Beklenen nüsha aralığı"na basılan aralığı yazarsanız eksik ya da tekrarlanan kâğıtlar raporlanır.
+4. **İnceleme:** Belirsiz işaretler ve el yazısı alanları önerisiyle gelir; Enter ile onaylayın ya da düzeltin.
+5. **Sonuçlar & İndir:** Katman A/B dosyalarını indirin.
+
+Denemek için örnek taramalar: `docs/arastirma/pilot-ornekleri/tarama-2026-12-09/` (beşini birlikte yükleyin, aralık `6-10`).
+
+## Sorun çıkarsa
+
+- **"Python bulunamadı":** Python'u kurup başlatıcıyı yeniden açın (Windows'ta PATH kutusu işaretli olmalı).
+- **Paketler kurulamadı:** İnternet bağlantısını kontrol edip yeniden açın. Bozulduysa klasördeki `.venv` klasörünü silip tekrar deneyin.
+- **El yazısı alanları boş geliyor:** Ollama kurulu ve açık mı bakın; uygulama açılırken pencerede "Ollama : Hazır" yazmalı.

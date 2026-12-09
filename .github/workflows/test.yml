@@ -28,10 +28,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Özel repoda dakikalar çarpanla sayılır: Linux 1x, Windows 2x, macOS 10x.
-        # PR'da yalnız Ubuntu; main'e birleşmede ve elle çalıştırmada kurumun işletim
-        # sistemi Windows da denenir. macOS geliştirici makinelerinde yerelde denenir.
-        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
+        # Repo public: GitHub makineleri ücretsiz. Her PR'da kurumun işletim sistemi
+        # Windows da denenir (#126). macOS geliştirici makinelerinde yerelde denenir.
+        os: [ubuntu-latest, windows-latest]
 
     steps:
       - name: Depoyu indir

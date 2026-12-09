@@ -263,9 +263,14 @@ export function SablonStudyosu({ onSablonKaydedildi }: Props) {
         {kayit && (
           <div role="status" className="rounded-xl border border-green-300 bg-green-50 px-4 py-3 text-sm text-green-900">
             <p className="flex items-center gap-2 font-semibold"><CheckCircle2 className="h-4 w-4" aria-hidden="true" /> {kayit.sablon_surumu} kaydedildi ({kayit.toplam_sayfa} sayfa).</p>
-            <p className="mt-1">Bu formu basabilir, dönen taramaları Tarama Yükle ekranında aynı adla okutabilirsiniz. Kaydedilen form değiştirilemez; değişiklik için yeni ad verin.</p>
+            <p className="mt-1">
+              {tanim.nusha_kodu
+                ? "Numaralı kâğıtları Form Bas ekranından kaç kişi için gerektiğini yazarak alın; dönen taramaları Tarama Yükle ekranında aynı adla okutun."
+                : "Bu formu basabilir, dönen taramaları Tarama Yükle ekranında aynı adla okutabilirsiniz."}{" "}
+              Kaydedilen form değiştirilemez; değişiklik için yeni ad verin.
+            </p>
             <p className="mt-2 flex flex-wrap gap-3">
-              <a className="inline-flex items-center gap-1 font-semibold underline" href={sablonDosyaUrl(kayit.sablon_surumu, "sablon.pdf")}><Download className="h-4 w-4" aria-hidden="true" /> Baskı PDF'i</a>
+              <a className="inline-flex items-center gap-1 font-semibold underline" href={sablonDosyaUrl(kayit.sablon_surumu, "sablon.pdf")}><Download className="h-4 w-4" aria-hidden="true" /> Boş şablon PDF'i</a>
               <a className="inline-flex items-center gap-1 font-semibold underline" href={sablonDosyaUrl(kayit.sablon_surumu, "geometri.json")}><Download className="h-4 w-4" aria-hidden="true" /> geometri.json</a>
             </p>
           </div>
@@ -290,6 +295,20 @@ export function SablonStudyosu({ onSablonKaydedildi }: Props) {
           {metin("sablon_surumu", "Formun kısa adı", "Dosya adı ve sayfa başlığı olur; ör. memnuniyet-2027")}
           {metin("baslik", "Başlık")}
           <MetinKutusu yol="yonerge" etiket="Yönerge" cokSatir deger={tanim.yonerge} sorun={sorunBul("yonerge")} onDegis={(v) => degistir((t) => ({ ...t, yonerge: v }))} />
+          <label className="flex items-start gap-2 text-sm text-slate-800">
+            <input
+              type="checkbox"
+              className="mt-0.5 h-4 w-4 accent-teal-700"
+              checked={tanim.nusha_kodu ?? false}
+              onChange={(e) => degistir((t) => ({ ...t, nusha_kodu: e.target.checked }))}
+            />
+            <span>
+              <span className="font-semibold">Her kâğıda nüsha numarası bas</span>
+              <span className="block text-xs text-slate-600">
+                Karışık taranan kâğıtlar formlara kendiliğinden ayrılır. Numaralı kâğıtlar Form Bas ekranından alınır; fotokopi çekilmemeli.
+              </span>
+            </span>
+          </label>
         </Bolum>
 
         <Bolum baslik={GRUP_BASLIKLARI.ust_alanlar.ad} sayi={tanim.ust_alanlar.length}>

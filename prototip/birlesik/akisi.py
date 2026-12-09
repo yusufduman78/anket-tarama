@@ -39,6 +39,7 @@ ONCELIK_1_GEREKCELERI = {
     "optik_kod_okunamadi",
     "nusha_kodu_okunamadi",
     "farkli_nusha_kodlari",
+    "tekrarlanan_nusha",
 }
 OLCEK_ALAN_KODLARI = tuple(olcek_okuyucu.alan_kodu(i) for i in range(olcek_okuyucu.SORU_SAYISI))
 TUM_ALAN_SIRASI = UST_ALAN_KODLARI + OLCEK_ALAN_KODLARI + ACIK_ALAN_KODLARI
@@ -260,15 +261,24 @@ def sozlesme_form_oku(
     motor: MetinMotoru | None = None,
     sozlukler: dict[str, list[str]] | None = None,
     pdf_kilidi=None,
+    okuma_sonucu: dict | None = None,
 ) -> dict:
-    """Bir anket PDF'ini `geometri.json` sözleşmesi ve sözleşme okuyucusu ile okuyup Katman A üret."""
-    with (pdf_kilidi if pdf_kilidi is not None else nullcontext()):
-        sonuc = sozlesme_okuyucu.oku(
-            pdf,
-            sozlesme,
-            sayfa_gruplamasi=sayfa_gruplamasi,
-            hizali_sayfalari_ekle=True,
-        )
+    """Bir anket PDF'ini `geometri.json` sözleşmesi ve sözleşme okuyucusu ile okuyup Katman A üret.
+
+    `okuma_sonucu` verilirse sözleşme okuyucusu yeniden çalıştırılmaz; ör. `toplu_oku`'nun nüsha
+    numarasına göre ayırdığı bir form (`hizali_sayfalari_ekle=True` ile) doğrudan Katman A'ya
+    çevrilir (#106). `pdf` bu durumda yalnız kaynak adı için kullanılır.
+    """
+    if okuma_sonucu is not None:
+        sonuc = okuma_sonucu
+    else:
+        with (pdf_kilidi if pdf_kilidi is not None else nullcontext()):
+            sonuc = sozlesme_okuyucu.oku(
+                pdf,
+                sozlesme,
+                sayfa_gruplamasi=sayfa_gruplamasi,
+                hizali_sayfalari_ekle=True,
+            )
     sablon_surumu = str(sozlesme.geometri.get("sablon_surumu") or "sozlesme")
     kaynak_ref = Path(pdf).name
     notlar = [f"sozlesme: {n}" for n in sonuc.get("notlar", [])]

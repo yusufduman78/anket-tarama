@@ -472,6 +472,38 @@ def calistir(klasor: Path) -> list[dict]:
     kontrol(b, "aynı nüsha kodlu tekrarlanan sayfa reddedildi",
             c_tekrar.get("birlesik_form_sayisi") == 0 and c_tekrar.get("inceleme_gerekcesi") == "tekrarlanan_sayfa",
             str(c_tekrar.get("inceleme_gerekcesi")))
+
+    # 8. aday-v2 toplu nüsha bölme (#106)
+    b = bolum("aday-v2 toplu nüsha bölme (#106)")
+    v2_39 = nusha_kodlu_goruntuler(aday / "aday-form-sentetik.pdf", 39, nc_v2)
+    t37 = tarama_taklidi(v2_sayfalar, "300 dpi")
+    t38 = tarama_taklidi(v2_38, "300 dpi")
+    t39 = tarama_taklidi(v2_39, "300 dpi")
+    karisik_deste = [t39[1], t37[0], bozuk_1, t38[0], t37[1], t38[1], t39[0]]
+    toplu = o.toplu_oku(karisik_deste, s_v2, beklenen_aralik=range(37, 42))
+    kontrol(b, "3 nüsha karışıktan ayrıldı ve 1 bozuk sayfa eşleşmeyenlere ayrıldı",
+            toplu["ozet"]["form_sayisi"] == 3
+            and len(toplu["formlar"]) == 3
+            and [(e["kaynak_sayfa"], e["gerekce"]) for e in toplu["eslesmeyen_sayfalar"]]
+            == [(3, "nusha_kodu_okunamadi")],
+            str(toplu["ozet"]))
+    kontrol(b, "eksik nüshalar [40, 41] ve form_id / kaynak_sayfalar doğru",
+            toplu["ozet"]["eksik_nushalar"] == [40, 41]
+            and [f["form_id"] for f in toplu["formlar"]] == ["N-000037", "N-000038", "N-000039"]
+            and toplu["formlar"][0]["kaynak_sayfalar"] == [2, 5]
+            and toplu["formlar"][1]["kaynak_sayfalar"] == [4, 6]
+            and toplu["formlar"][2]["kaynak_sayfalar"] == [7, 1],
+            str([(f["form_id"], f["kaynak_sayfalar"]) for f in toplu["formlar"]]))
+    kontrol(b, "toplu birleştirilen 3 formda yanlış otomatik kabul yok",
+            all(not form_karsilastir(f, ref_v2)["yanlis"]
+                and form_karsilastir(f, ref_v2)["otomatik"] == tekil(ref_v2)
+                for f in toplu["formlar"]))
+    fotokopi = o.toplu_oku([t37[0], t37[1], t37[0], t37[1]], s_v2)
+    kontrol(b, "fotokopi (aynı numarayla 2 form) tekrarlanan_nusha olarak reddedildi",
+            fotokopi["ozet"]["form_sayisi"] == 0
+            and fotokopi["ozet"]["tekrarlanan_nushalar"] == [37]
+            and fotokopi["formlar"][0].get("inceleme_gerekcesi") == "tekrarlanan_nusha",
+            str(fotokopi["ozet"]))
     return bolumler
 
 

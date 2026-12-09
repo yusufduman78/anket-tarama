@@ -38,3 +38,5 @@ Aynı boş formu kurgu değerlerle doldurup sayfaları bütün kenarları görü
 ## Fiziksel baskının taramaları
 
 Mevcut baskının 30 Kasım 2026'da 300 dpi gri tonla taranmış bir boş formu ve ekip üyelerince kurgu bilgilerle elle doldurulmuş nüshaları [tarama-2026-11-30](tarama-2026-11-30/README.md) klasöründe. Bu dosyaların cevap anahtarı henüz yok; programatik sentetik örneklerden ayrı raporlanır.
+
+Nüsha numaralı `aday-v2` baskısının 9 Aralık 2026'da taranan beş kurgu nüshası (N-000006–N-000010) [tarama-2026-12-09](tarama-2026-12-09/README.md) klasöründe. Bu kümenin de cevap anahtarı henüz yok.

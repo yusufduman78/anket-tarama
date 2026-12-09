@@ -1,15 +1,20 @@
 import { Lock, ScanText, TriangleAlert } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   type IncelemeOzeti,
+  okumaBitmedi,
+  okumaDurumuGetir,
+  oturumEtiketi,
   type OturumMeta,
   oturumlariGetir,
   oturumSil,
   type SablonBilgisi,
   sablonlariGetir,
 } from "./api";
+import { BaskiEkrani } from "./components/BaskiEkrani";
 import { IncelemeEkrani } from "./components/IncelemeEkrani";
+import { OkumaBekleniyor } from "./components/OkumaBekleniyor";
 import { OkumaOnizleme } from "./components/OkumaOnizleme";
 import { SablonStudyosu } from "./components/SablonStudyosu";
 import { SonuclarEkrani } from "./components/SonuclarEkrani";
@@ -56,8 +61,66 @@ export default function App() {
   const handleYeniOturum = useCallback((oturum: OturumMeta) => {
     setOturumlar((onceki) => [oturum, ...onceki]);
     setAktifOturumId(oturum.oturum_id);
-    setAktifSekme(oturum.ozet && oturum.ozet.bekleyen > 0 ? "inceleme" : "sonuclar");
+    // Okuma arka planda sürüyorsa yükleme ekranında ilerleme gösterilir; bitince aşağıdaki izleyici geçirir.
+    if (!okumaBitmedi(oturum)) {
+      setAktifSekme(oturum.ozet && oturum.ozet.bekleyen > 0 ? "inceleme" : "sonuclar");
+    }
   }, []);
+
+  // #106: arka planda okunan oturumların durumunu saniyede bir sorgula.
+  const sekmeRef = useRef(aktifSekme);
+  const aktifIdRef = useRef(aktifOturumId);
+  useEffect(() => {
+    sekmeRef.current = aktifSekme;
+    aktifIdRef.current = aktifOturumId;
+  }, [aktifSekme, aktifOturumId]);
+  const okunanIdler = oturumlar
+    .filter((o) => o.okuma_durumu === "okunuyor")
+    .map((o) => o.oturum_id)
+    .join(",");
+  useEffect(() => {
+    if (!okunanIdler) return;
+    let iptal = false;
+    let zamanlayici: number | undefined;
+    const sorgula = async () => {
+      for (const id of okunanIdler.split(",")) {
+        try {
+          const d = await okumaDurumuGetir(id);
+          if (iptal) return;
+          const yeni: OturumMeta = { ...d.oturum, ozet: d.ozet ?? undefined };
+          setOturumlar((onceki) => onceki.map((o) => (o.oturum_id === id ? yeni : o)));
+          if (d.oturum.okuma_durumu === "tamam") {
+            const bekleyen = d.ozet?.bekleyen ?? 0;
+            const hatali = d.oturum.hatali_form_sayisi ?? 0;
+            const aciklama = bekleyen > 0 ? `${bekleyen} alan inceleme bekliyor.` : "İnceleme bekleyen alan yok.";
+            if (d.oturum.el_yazisi_motor_notu) {
+              toast.warning("El yazısı motorsuz okundu", { description: d.oturum.el_yazisi_motor_notu, duration: 12000 });
+            }
+            if (hatali > 0) {
+              toast.warning(`${oturumEtiketi(d.oturum)} okundu; ${hatali} form okunamadı`, {
+                description: `${aciklama} Okunamayan formlar Sonuçlar ekranında listelenir.`,
+              });
+            } else {
+              toast.success(`${oturumEtiketi(d.oturum)} okundu`, { description: aciklama });
+            }
+            if (aktifIdRef.current === id && sekmeRef.current === "yukle") {
+              setAktifSekme(bekleyen > 0 ? "inceleme" : "sonuclar");
+            }
+          } else if (d.oturum.okuma_durumu !== "okunuyor") {
+            toast.error(`${oturumEtiketi(d.oturum)} okunamadı`, { description: d.oturum.okuma_hatasi ?? undefined });
+          }
+        } catch {
+          // Bağlantı kısa süre kopabilir; bir sonraki turda yeniden denenir.
+        }
+      }
+      if (!iptal) zamanlayici = window.setTimeout(sorgula, 1000);
+    };
+    zamanlayici = window.setTimeout(sorgula, 500);
+    return () => {
+      iptal = true;
+      window.clearTimeout(zamanlayici);
+    };
+  }, [okunanIdler]);
 
   const handleOzetGuncellendi = useCallback(
     (ozet: IncelemeOzeti) => {
@@ -100,6 +163,10 @@ export default function App() {
   );
 
   const aktifOturum = oturumlar.find((o) => o.oturum_id === aktifOturumId) ?? null;
+  const okumaBekleniyor = aktifOturum !== null && okumaBitmedi(aktifOturum);
+  const bekletme = okumaBekleniyor ? (
+    <OkumaBekleniyor oturum={aktifOturum} onYuklemeyeDon={() => setAktifSekme("yukle")} />
+  ) : null;
 
   return (
     <TooltipProvider>
@@ -135,7 +202,7 @@ export default function App() {
                     >
                       {oturumlar.map((o) => (
                         <option key={o.oturum_id} value={o.oturum_id}>
-                          {o.form_id} ({o.oturum_id})
+                          {oturumEtiketi(o)} ({o.oturum_id})
                         </option>
                       ))}
                     </select>
@@ -187,29 +254,33 @@ export default function App() {
             </TabsContent>
 
             <TabsContent value="inceleme">
-              <IncelemeEkrani
+              {bekletme ?? <IncelemeEkrani
                 oturumId={aktifOturumId}
                 onOzetGuncellendi={handleOzetGuncellendi}
                 onSonuclaraGit={() => setAktifSekme("sonuclar")}
                 onYenidenOkundu={handleYenidenOkundu}
                 onSayfalaraBak={() => setAktifSekme("okuma-onizleme")}
-              />
+              />}
             </TabsContent>
 
             <TabsContent value="sonuclar">
-              <SonuclarEkrani oturumId={aktifOturumId} />
+              {bekletme ?? <SonuclarEkrani oturumId={aktifOturumId} />}
             </TabsContent>
 
             <TabsContent value="sablon-studyosu">
               <SablonStudyosu onSablonKaydedildi={handleSablonKaydedildi} />
             </TabsContent>
 
+            <TabsContent value="form-bas">
+              <BaskiEkrani sablonlar={sablonlar} />
+            </TabsContent>
+
             <TabsContent value="okuma-onizleme">
-              <OkumaOnizleme
+              {bekletme ?? <OkumaOnizleme
                 oturumId={aktifOturumId}
                 onIncelemeyeGit={() => setAktifSekme("inceleme")}
                 onYenidenOkundu={handleYenidenOkundu}
-              />
+              />}
             </TabsContent>
           </main>
         </Tabs>
