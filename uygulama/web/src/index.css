@@ -14,32 +14,44 @@
 :root {
   --radius: 0.625rem;
 
-  --background: oklch(0.985 0.002 247.84);
+  /* Palet (#120, seçenek C): lacivert başlık bandı, lacivert tonlu zemin, turuncu = "buraya bak" */
+  --background: #eef1f7;
   --foreground: oklch(0.208 0.042 265.755);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.208 0.042 265.755);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.208 0.042 265.755);
 
-  /* Birincil renk: mevcut arayüzdeki teal-700 */
-  --primary: oklch(0.511 0.096 186.391);
-  --primary-foreground: oklch(0.984 0.014 180.72);
+  /* Birincil renk: logodaki lacivert */
+  --primary: #16307f;
+  --primary-foreground: #ffffff;
   --secondary: oklch(0.968 0.007 247.896);
   --secondary-foreground: oklch(0.279 0.041 260.031);
   --muted: oklch(0.968 0.007 247.896);
   --muted-foreground: oklch(0.554 0.046 257.417);
-  --accent: oklch(0.953 0.051 180.801);
-  --accent-foreground: oklch(0.386 0.063 188.416);
+  --accent: #eef2fb;
+  --accent-foreground: #16307f;
+
+  /* Vurgu: logodaki tarama ışığı. Dolgu/çizgi için --vurgu, yazı için --vurgu-yazi (4,5:1 üstü) */
+  --vurgu: #ff6b1a;
+  --vurgu-yazi: #b8460f;
+  --vurgu-zemin: #fff3ea;
+
+  /* Başlık bandı */
+  --bant: #16307f;
+  --bant-yazi: #ffffff;
+  --bant-soluk: #c9d3f0;
 
   /* Durum renkleri: önem derecesi ve gerekçe ayrımı */
   --destructive: oklch(0.577 0.245 27.325);
   --basari: oklch(0.527 0.154 150.069);
-  --uyari: oklch(0.555 0.163 48.998);
+  /* Uyarı sarı: turuncu vurguyla karışmasın */
+  --uyari: #a16207;
   --bilgi: oklch(0.488 0.217 264.376);
 
-  --border: oklch(0.929 0.013 255.508);
-  --input: oklch(0.869 0.022 252.894);
-  --ring: oklch(0.6 0.118 184.704);
+  --border: #d6dceb;
+  --input: #c2cbe0;
+  --ring: #2a46a8;
 }
 
 .dark {
@@ -50,14 +62,22 @@
   --popover: oklch(0.208 0.042 265.755);
   --popover-foreground: oklch(0.968 0.007 247.896);
 
-  --primary: oklch(0.704 0.123 182.503);
-  --primary-foreground: oklch(0.208 0.042 265.755);
+  --primary: #93a8e6;
+  --primary-foreground: #0b1226;
   --secondary: oklch(0.279 0.041 260.031);
   --secondary-foreground: oklch(0.968 0.007 247.896);
   --muted: oklch(0.279 0.041 260.031);
   --muted-foreground: oklch(0.704 0.04 256.788);
-  --accent: oklch(0.3 0.05 185);
-  --accent-foreground: oklch(0.91 0.093 180.426);
+  --accent: #1c2a55;
+  --accent-foreground: #c9d3f0;
+
+  --vurgu: #ff8a4c;
+  --vurgu-yazi: #ff8a4c;
+  --vurgu-zemin: #2a1a12;
+
+  --bant: #0f1a3d;
+  --bant-yazi: #ffffff;
+  --bant-soluk: #a3b4e8;
 
   --destructive: oklch(0.704 0.191 22.216);
   --basari: oklch(0.792 0.209 151.711);
@@ -66,7 +86,7 @@
 
   --border: oklch(1 0 0 / 12%);
   --input: oklch(1 0 0 / 18%);
-  --ring: oklch(0.6 0.118 184.704);
+  --ring: #93a8e6;
 }
 
 @theme inline {
@@ -93,6 +113,24 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-vurgu: var(--vurgu);
+  --color-vurgu-yazi: var(--vurgu-yazi);
+  --color-vurgu-zemin: var(--vurgu-zemin);
+  --color-bant: var(--bant);
+  --color-bant-yazi: var(--bant-yazi);
+  --color-bant-soluk: var(--bant-soluk);
+
+  /* Lacivert ölçeği: ekranlardaki doğrudan renk sınıfları (eski teal-*) için; 700 = logo laciverti */
+  --color-marka-50: #eef2fb;
+  --color-marka-100: #dce4f6;
+  --color-marka-200: #c2cfee;
+  --color-marka-300: #9aaee0;
+  --color-marka-400: #6f89cc;
+  --color-marka-500: #4a66b5;
+  --color-marka-600: #2a46a8;
+  --color-marka-700: #16307f;
+  --color-marka-800: #0f2463;
+  --color-marka-900: #0b1a4a;
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);

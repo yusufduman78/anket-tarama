@@ -54,7 +54,7 @@ export function FormOkunmadi({ oturumId, gerekce, onYenidenOkundu, onSayfalaraBa
               type="button"
               onClick={yenidenOku}
               disabled={okunuyor}
-              className="inline-flex items-center gap-2 rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white hover:bg-teal-800 disabled:bg-slate-400"
+              className="inline-flex items-center gap-2 rounded-lg bg-marka-700 px-4 py-2 font-semibold text-white hover:bg-marka-800 disabled:bg-slate-400"
             >
               {okunuyor ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
