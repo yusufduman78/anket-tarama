@@ -79,13 +79,10 @@ class NushaDayaniklilikTesti(unittest.TestCase):
         self.assertEqual(kirp_12_kesik["dogru"], 0)
         self.assertEqual(kirp_12_kesik["gerekceler"].get("kose_bulunamadi"), len(ALT_KUME_NUSHA_NOLARI))
 
-        # Salt siyah Bayer yarım ton %100 okunurken açık toner (0.35+) eklendiğinde köşeler düşer.
-        self.assertEqual(
-            self._bul("yarim_ton", "Bayer 4×4 (siyah)")[0]["dogru"], len(ALT_KUME_NUSHA_NOLARI)
-        )
-        yt_toner = self._bul("yarim_ton", "Bayer 4×4 + gri 0.35")[0]
-        self.assertEqual(yt_toner["dogru"], 0)
-        self.assertEqual(yt_toner["gerekceler"].get("kose_bulunamadi"), len(ALT_KUME_NUSHA_NOLARI))
+        # Yarım ton, açık toner (0.35) eklense de okunur: köşe aramasındaki morfolojik
+        # kapatma, karenin içine düşen beyaz noktaları doldurur (#129).
+        for siddet in ("Bayer 4×4 (siyah)", "Bayer 4×4 + gri 0.35"):
+            self.assertEqual(self._bul("yarim_ton", siddet)[0]["dogru"], len(ALT_KUME_NUSHA_NOLARI), siddet)
 
         # Şerit üstü kalem, leke ve zımba engelleri CRC-5 / bit çerçevesiyle reddedilir.
         for s in self._bul("serit_bozulma"):
