@@ -227,6 +227,7 @@ def kose_bul(gri: np.ndarray, s: Sozlesme) -> list[tuple[float, float]] | None:
         if roi.size == 0 or int(roi.max()) - int(roi.min()) < KOSE_KARSITLIK:
             return None
         _, bw = cv2.threshold(roi, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
+        bw = cv2.morphologyEx(bw, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_RECT, (5, 5)))
         n, _, st, mer = cv2.connectedComponentsWithStats(bw)
         en_iyi = None
         for i in range(1, n):

@@ -44,6 +44,17 @@ class SozlesmeOkuyucuTesti(unittest.TestCase):
             c = o.oku([olc.kodu_gri_bas(self.sentetik[0], self.s, yarim_ton)], self.s)
             self.assertEqual(c["hizalama"][0]["sayfa"], 1, c["notlar"])
 
+    def test_benekli_taranan_kose_karesi_bulunur(self):
+        """Açık tonerle benekli çıkan köşe karesi doluluk eşiğine takılmamalı (#129)."""
+        g = olc.tarama_taklidi(self.sentetik, "300 dpi")[0].copy()
+        cx, cy = o.kose_bul(g, self.s)[0]  # tarama taklidi sayfayı kaydırır: karenin gerçek yeri
+        yari = self.s.geometri["kose_isaretleri"]["boyut_mm"] * g.shape[1] / self.s.sayfa_mm[0] / 2 + 2
+        x0, x1, y0, y1 = int(cx - yari), int(cx + yari), int(cy - yari), int(cy + yari)
+        yy, xx = np.mgrid[y0:y1, x0:x1]
+        g[y0:y1, x0:x1][(xx + yy) % 3 == 0] = 255  # karenin üçte biri beyaz benek: doluluk ~0,67
+        c = o.oku([g], self.s)
+        self.assertEqual(c["hizalama"][0]["sayfa"], 1, c["notlar"])
+
     def test_bozuk_optik_kod_sayfayi_reddeder(self):
         bozuk = self.sentetik[0].copy()
         oc = self.s.geometri["optik_kod"]
