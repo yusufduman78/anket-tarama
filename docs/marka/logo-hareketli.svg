@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="210" viewBox="0 0 200 210" role="img">
+  <title>Anket Tarama logosu (hareketli tarama ışığı)</title>
+  <defs>
+    <linearGradient id="iz" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff6b1a" stop-opacity="0"/>
+      <stop offset="1" stop-color="#ff6b1a" stop-opacity="0.45"/>
+    </linearGradient>
+    <clipPath id="cerceve"><rect width="200" height="210"/></clipPath>
+  </defs>
+  <path d="M78 14 H122 L180 200 H138 L100 74 L62 200 H20 Z" fill="#16307f" stroke="#e2e8f0" stroke-width="3" stroke-linejoin="round"/>
+  <g clip-path="url(#cerceve)">
+    <g>
+      <animateTransform attributeName="transform" type="translate" values="0,-120;0,30;0,-120" dur="2.4s"
+        repeatCount="indefinite" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1"/>
+      <rect x="6" y="104" width="188" height="44" fill="url(#iz)"/>
+      <rect x="0" y="146" width="200" height="13" rx="6.5" fill="#ff6b1a"/>
+      <rect x="0" y="150" width="200" height="5" rx="2.5" fill="#ffd2b8"/>
+    </g>
+  </g>
+</svg>

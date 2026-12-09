@@ -9,6 +9,7 @@ import {
   oturumEtiketi,
   taramaOku,
 } from "../api";
+import { Logo } from "./Logo";
 import { OkumaIlerlemesi } from "./OkumaIlerlemesi";
 
 interface Props {
@@ -395,14 +396,17 @@ export function YuklemeEkrani({
             <label htmlFor="tarama-pdf" className="block text-sm font-medium text-slate-700">
               Doldurulmuş / Taranmış Form PDF'leri
             </label>
+            <div className="mt-1 flex items-center gap-3">
             <input
               id="tarama-pdf"
               type="file"
               multiple
               accept=".pdf,application/pdf,.png,.jpg,.jpeg"
               onChange={(e) => setPdfDosyalari(Array.from(e.target.files ?? []))}
-              className="mt-1 block w-full rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-700 file:mr-3 file:rounded-md file:border-0 file:bg-teal-700 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-teal-800"
+              className="block w-full min-w-0 flex-1 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-700 file:mr-3 file:rounded-md file:border-0 file:bg-teal-700 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-teal-800"
             />
+            <Logo taraniyor={yukleniyor || okumaSuruyor} className="size-11" />
+            </div>
           </div>
 
           <p className="-mt-2 text-xs text-slate-500">
