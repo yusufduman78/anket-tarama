@@ -93,6 +93,9 @@ export default function App() {
             const bekleyen = d.ozet?.bekleyen ?? 0;
             const hatali = d.oturum.hatali_form_sayisi ?? 0;
             const aciklama = bekleyen > 0 ? `${bekleyen} alan inceleme bekliyor.` : "İnceleme bekleyen alan yok.";
+            if (d.oturum.el_yazisi_motor_notu) {
+              toast.warning("El yazısı motorsuz okundu", { description: d.oturum.el_yazisi_motor_notu, duration: 12000 });
+            }
             if (hatali > 0) {
               toast.warning(`${oturumEtiketi(d.oturum)} okundu; ${hatali} form okunamadı`, {
                 description: `${aciklama} Okunamayan formlar Sonuçlar ekranında listelenir.`,

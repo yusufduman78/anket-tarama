@@ -32,6 +32,7 @@ export interface OturumMeta {
   notlar: string[];
   motor?: string | null;
   el_yazisi_motoru?: string | null;
+  el_yazisi_motor_notu?: string | null;
   ozet?: IncelemeOzeti;
   /** #106: eski oturumlarda yoktur ve tamamlanmış sayılır. */
   okuma_durumu?: OkumaDurumu;
