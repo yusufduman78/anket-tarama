@@ -1,4 +1,4 @@
-import { Lock, ScanText, TriangleAlert } from "lucide-react";
+import { Lock, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -12,6 +12,7 @@ import {
   type SablonBilgisi,
   sablonlariGetir,
 } from "./api";
+import { Logo } from "./components/Logo";
 import { BaskiEkrani } from "./components/BaskiEkrani";
 import { IncelemeEkrani } from "./components/IncelemeEkrani";
 import { OkumaBekleniyor } from "./components/OkumaBekleniyor";
@@ -179,9 +180,7 @@ export default function App() {
           <header className="border-b border-border bg-card">
             <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6">
               <div className="flex items-center gap-3">
-                <div className="flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-                  <ScanText className="size-5" aria-hidden="true" />
-                </div>
+                <Logo className="size-10" />
                 <div>
                   <h1 className="text-base font-bold tracking-tight sm:text-lg">Anket Tarama</h1>
                   <p className="text-xs text-muted-foreground">

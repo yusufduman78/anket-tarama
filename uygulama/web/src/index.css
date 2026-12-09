@@ -167,3 +167,15 @@
 @media (prefers-reduced-motion: reduce) {
   [role="progressbar"] > div { animation: none !important; left: 0; width: 100%; opacity: 0.4; }
 }
+
+/* Logo tarama ışığı (#120): A'nın ortasındaki çizgi okuma sürerken aşağı yukarı gezer */
+@keyframes logo-tarama {
+  0%, 100% { transform: translateY(-106px); }
+  50% { transform: translateY(44px); }
+}
+.logo-tarama-isigi {
+  animation: logo-tarama 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .logo-tarama-isigi { animation: none; }
+}

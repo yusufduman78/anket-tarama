@@ -1,6 +1,8 @@
 # Logo önerisi (#120)
 
-> **Durum:** Öneri. Ekip kararı bekleniyor; uygulamadaki simge henüz değiştirilmedi.
+> **Durum:** Öneri, ekip kararı bekleniyor. Bu PR logoyu uygulamaya da yerleştiriyor:
+> - Başlıkta ve sekme simgesinde hareketsiz A duruyor.
+> - Okuma sürerken dosya seçme alanının yanındaki logoda ortadaki çizgi tarama ışığı gibi aşağı yukarı geziyor (`uygulama/web/src/components/Logo.tsx`).
 
 | Dosya | Kullanım |
 | --- | --- |
