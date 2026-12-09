@@ -22,16 +22,15 @@ concurrency:
 
 jobs:
   test:
-    name: Python 3.12 (${{ matrix.ad }})
-    runs-on: ${{ matrix.makine }}
-    timeout-minutes: 15
+    name: Python 3.12 (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        # Bu ay GitHub dakika kotası bitti: testler repo sahibinin Mac'indeki
-        # self-hosted çalıştırıcıda koşar (kotaya sayılmaz). Windows (kurum işletim
-        # sistemi) yalnız Actions sekmesinden elle çalıştırınca, GitHub makinesinde.
-        include: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '[{"ad":"self-hosted macOS","makine":["self-hosted","anket-tarama"]},{"ad":"windows-latest","makine":"windows-latest"}]' || '[{"ad":"self-hosted macOS","makine":["self-hosted","anket-tarama"]}]') }}
+        # Repo public: GitHub makineleri ücretsiz. Her PR'da kurumun işletim sistemi
+        # Windows da denenir (#126). macOS geliştirici makinelerinde yerelde denenir.
+        os: [ubuntu-latest, windows-latest]
 
     steps:
       - name: Depoyu indir
@@ -41,14 +40,7 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get install -y --no-install-recommends fonts-liberation
 
-      - name: Python ortami (self-hosted Mac)
-        if: runner.environment == 'self-hosted'
-        run: |
-          python3 -m venv "$RUNNER_TEMP/venv"
-          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
-
       - name: Python kur
-        if: runner.environment != 'self-hosted'
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
