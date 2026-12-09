@@ -40,7 +40,7 @@ export function FormOkunmadi({ oturumId, gerekce, onYenidenOkundu, onSayfalaraBa
       </p>
       {gerekce === "belirsiz_eslesme" && cokFormlu ? (
         <p className="mt-2">
-          Bu oturumda birden çok form var. Her PDF tek kişinin formuysa taramaları Tarama Yükle ekranından
+          Bu oturumda birden çok form var. Her PDF tek kişinin formuysa taramaları Tara ekranından
           &quot;Doğrulanmış&quot; sayfa gruplamasıyla yeniden yükleyin.
         </p>
       ) : gerekce === "belirsiz_eslesme" ? (
@@ -75,7 +75,7 @@ export function FormOkunmadi({ oturumId, gerekce, onYenidenOkundu, onSayfalaraBa
           </div>
         </div>
       ) : (
-        <p className="mt-2">Sorunu giderip PDF&apos;i Tarama Yükle ekranından yeniden yükleyin.</p>
+        <p className="mt-2">Sorunu giderip PDF&apos;i Tara ekranından yeniden yükleyin.</p>
       )}
       {hata && <p className="mt-2 font-semibold text-rose-800">{hata}</p>}
     </div>

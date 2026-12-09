@@ -117,6 +117,7 @@ def uygulama_olustur(
 
     # Basılan nüsha numaraları oturumların yanında, depo dışında tutulur (#105).
     defter = BaskiDefteri(yonetici.kok_dizin.parent)
+    yonetici.baski_defteri = defter  # eksik nüshalar baskı kaydından hesaplanır (#103)
     dist_dizini = Path(web_dist) if web_dist is not None else VARSAYILAN_WEB_DIST
 
     @app.get("/api/saglik")
@@ -183,7 +184,7 @@ def uygulama_olustur(
         pdf: list[UploadFile] = File(...),
         form_id: str = Form("FORM-0001"),
         sayfa_gruplamasi: str | None = Form(None),
-        yerlesik_sablon: str | None = Form("aday-v1"),
+        yerlesik_sablon: str | None = Form(None),  # boşsa şablon taramadan tanınır (#103)
         geometri: UploadFile | None = File(None),
         sablon_pdf: UploadFile | None = File(None),
         el_yazisi_motoru: str | None = Form(None),
