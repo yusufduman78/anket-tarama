@@ -32,6 +32,12 @@ export function OkumaOnizleme({ oturumId, onIncelemeyeGit, onYenidenOkundu }: Pr
   const [hata, setHata] = useState<string | null>(null);
   const [sayfaIdx, setSayfaIdx] = useState(0);
   const [seciliKod, setSeciliKod] = useState<string | null>(null);
+  /** Çok formlu oturumda önizlenen form (#106); null ise ilk form. */
+  const [formId, setFormId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setFormId(null);
+  }, [oturumId]);
 
   useEffect(() => {
     setVeri(null);
@@ -40,13 +46,13 @@ export function OkumaOnizleme({ oturumId, onIncelemeyeGit, onYenidenOkundu }: Pr
     setSeciliKod(null);
     if (!oturumId) return;
     const iptal = new AbortController();
-    onizlemeGetir(oturumId, iptal.signal)
+    onizlemeGetir(oturumId, iptal.signal, formId)
       .then(setVeri)
       .catch((err: unknown) => {
         if (!iptal.signal.aborted) setHata(err instanceof Error ? err.message : "Önizleme yüklenemedi.");
       });
     return () => iptal.abort();
-  }, [oturumId]);
+  }, [oturumId, formId]);
 
   // Aynı form sayfası iki kez taranmışsa alan kodu tekrarlanır; sıra sayfayla birlikte tutulur.
   const bekleyenler = useMemo(
@@ -93,10 +99,57 @@ export function OkumaOnizleme({ oturumId, onIncelemeyeGit, onYenidenOkundu }: Pr
     setSeciliKod(hedef.kod);
   };
 
+  const formlar = veri.formlar ?? [];
+  const formSira = veri.form_id ? formlar.indexOf(veri.form_id) : 0;
+
   return (
     <div className="space-y-4">
+      {formlar.length > 1 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm">
+          <label htmlFor="onizleme-form" className="font-medium text-slate-700">
+            Form
+          </label>
+          <select
+            id="onizleme-form"
+            value={veri.form_id ?? ""}
+            onChange={(e) => setFormId(e.target.value)}
+            className="h-8 min-w-48 rounded-md border border-slate-300 bg-white px-2 text-sm"
+          >
+            {formlar.map((f) => (
+              <option key={f} value={f}>
+                {f}
+              </option>
+            ))}
+          </select>
+          <span className="text-xs text-slate-500">
+            {formSira + 1}/{formlar.length}
+          </span>
+          <button
+            type="button"
+            disabled={formSira <= 0}
+            onClick={() => setFormId(formlar[formSira - 1])}
+            className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-200 disabled:opacity-40"
+          >
+            Önceki form
+          </button>
+          <button
+            type="button"
+            disabled={formSira >= formlar.length - 1}
+            onClick={() => setFormId(formlar[formSira + 1])}
+            className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-200 disabled:opacity-40"
+          >
+            Sonraki form
+          </button>
+        </div>
+      )}
       {!veri.form_okundu && (
-        <FormOkunmadi key={oturumId} oturumId={oturumId} gerekce={veri.inceleme_gerekcesi} onYenidenOkundu={onYenidenOkundu} />
+        <FormOkunmadi
+          key={`${oturumId}-${veri.form_id ?? ""}`}
+          oturumId={oturumId}
+          gerekce={veri.inceleme_gerekcesi}
+          onYenidenOkundu={onYenidenOkundu}
+          cokFormlu={formlar.length > 1}
+        />
       )}
       {veri.form_okundu && veri.eksik_sayfalar.length > 0 && (
         <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">

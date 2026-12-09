@@ -1,6 +1,15 @@
-import { FileUp, FolderOpen, Layers, Loader2, ShieldCheck, Trash2 } from "lucide-react";
-import { FormEvent, useEffect, useState } from "react";
-import { type ElYazisiDurum, type OturumMeta, type SablonBilgisi, elYazisiDurumuGetir, taramaOku } from "../api";
+import { CircleAlert, FileUp, FolderOpen, Layers, Loader2, ShieldCheck, Trash2 } from "lucide-react";
+import { FormEvent, useEffect, useRef, useState } from "react";
+import {
+  type ElYazisiDurum,
+  type OturumMeta,
+  type SablonBilgisi,
+  elYazisiDurumuGetir,
+  okumaBitmedi,
+  oturumEtiketi,
+  taramaOku,
+} from "../api";
+import { OkumaIlerlemesi } from "./OkumaIlerlemesi";
 
 interface Props {
   sablonlar: SablonBilgisi[];
@@ -20,26 +29,59 @@ export function YuklemeEkrani({
   onOturumSil,
 }: Props) {
   const [sablonModu, setSablonModu] = useState<"yerlesik" | "ozel">("yerlesik");
-  const [yerlesikSablon, setYerlesikSablon] = useState<string>(sablonlar[0]?.id ?? "aday-v1");
+  // Varsayılan güncel basılan form: nüsha numaralı aday-v2 (toplu ve karışık tarama bu şablonla çalışır).
+  const [yerlesikSablon, setYerlesikSablon] = useState<string>("aday-v2");
+  useEffect(() => {
+    if (sablonlar.length > 0 && !sablonlar.some((s) => s.id === yerlesikSablon)) {
+      setYerlesikSablon(sablonlar[0].id);
+    }
+  }, [sablonlar, yerlesikSablon]);
   const [formId, setFormId] = useState<string>("ANK-YEREL-0001");
   const [gruplama, setGruplama] = useState<string>("");
-  const [pdfDosya, setPdfDosya] = useState<File | null>(null);
+  /** Her dosya ayrı bir form olarak okunur (#106). */
+  const [pdfDosyalari, setPdfDosyalari] = useState<File[]>([]);
+  const cokDosya = pdfDosyalari.length > 1;
   const [geometriDosya, setGeometriDosya] = useState<File | null>(null);
   const [sablonPdfDosya, setSablonPdfDosya] = useState<File | null>(null);
-  const [elMotoru, setElMotoru] = useState<string>("kapali");
+  // Karar 0004: varsayılan iki geçişli hibrit; Ollama kapalıysa motorsuz kırpıma düşülür.
+  const [elMotoru, setElMotoru] = useState<string>("hibrit");
+  const motorElleSecildi = useRef(false);
   const [elModel, setElModel] = useState<string>("");
   const [elAcikModel, setElAcikModel] = useState<string>("");
   const [elSonDuzeltme, setElSonDuzeltme] = useState<boolean>(false);
+  /** Nüsha kodlu (aday-v2) şablonda beklenen nüsha numaraları, ör. "1-200" (#106). */
+  const [nushaAraligi, setNushaAraligi] = useState<string>("");
   const [elDurum, setElDurum] = useState<ElYazisiDurum | null>(null);
   const [yukleniyor, setYukleniyor] = useState<boolean>(false);
   const [hata, setHata] = useState<string | null>(null);
   const [bilgi, setBilgi] = useState<string | null>(null);
+  /** Bu ekrandan başlatılan son okuma; ilerlemesi gönder düğmesinin altında gösterilir (#106). */
+  const [sonOkumaId, setSonOkumaId] = useState<string | null>(null);
+  const sonOkuma = oturumlar.find((o) => o.oturum_id === sonOkumaId) ?? null;
+  const okumaSuruyor = sonOkuma?.okuma_durumu === "okunuyor";
+
+  const kuruluMu = (ad: string) => {
+    const kurulu = elDurum?.kurulu_modeller ?? [];
+    return kurulu.includes(ad) || (!ad.includes(":") && kurulu.includes(`${ad}:latest`));
+  };
+  const gerekenModeller =
+    elDurum?.ollama_erisilebilir && (elMotoru === "hibrit" || elMotoru === "ollama")
+      ? [
+          elModel.trim() || elDurum.varsayilan_kisa_model,
+          ...(elMotoru === "hibrit" ? [elAcikModel.trim() || elDurum.varsayilan_acik_model] : []),
+        ]
+      : [];
+  const eksikModeller = [...new Set(gerekenModeller)].filter((ad) => !kuruluMu(ad));
 
   useEffect(() => {
     let aktif = true;
     elYazisiDurumuGetir()
       .then((d) => {
-        if (aktif) setElDurum(d);
+        if (!aktif) return;
+        setElDurum(d);
+        if (!motorElleSecildi.current) {
+          setElMotoru(d.ollama_erisilebilir ? (d.varsayilan_motor ?? "hibrit") : "kirpma");
+        }
       })
       .catch(() => {
         // El yazısı durum ucu yanıt vermezse varsayılan yerel seçenekler korunur.
@@ -51,7 +93,7 @@ export function YuklemeEkrani({
 
   async function gonder(e: FormEvent) {
     e.preventDefault();
-    if (!pdfDosya) {
+    if (pdfDosyalari.length === 0) {
       setHata("Lütfen taranmış bir PDF veya sayfa görüntüsü seçin.");
       return;
     }
@@ -65,9 +107,10 @@ export function YuklemeEkrani({
     setYukleniyor(true);
     try {
       const veri = new FormData();
-      veri.append("pdf", pdfDosya);
+      for (const dosya of pdfDosyalari) veri.append("pdf", dosya);
       veri.append("form_id", formId.trim() || "ANK-YEREL-0001");
       veri.append("sayfa_gruplamasi", gruplama);
+      if (nushaAraligi.trim()) veri.append("beklenen_nusha_araligi", nushaAraligi.trim());
       if (sablonModu === "yerlesik") {
         veri.append("yerlesik_sablon", yerlesikSablon);
       } else {
@@ -87,10 +130,13 @@ export function YuklemeEkrani({
         }
       }
       const sonuc = await taramaOku(veri);
-      const oturumTam: OturumMeta = { ...sonuc.oturum, ozet: sonuc.ozet };
-      setBilgi(
-        `Oturum oluşturuldu (${oturumTam.oturum_id}): ${sonuc.ozet.otomatik_kabul} otomatik kabul, ${sonuc.ozet.bekleyen} inceleme bekliyor.`,
-      );
+      const oturumTam: OturumMeta = { ...sonuc.oturum, ozet: sonuc.ozet ?? undefined };
+      if (sonuc.ozet) {
+        setBilgi(
+          `Oturum oluşturuldu (${oturumTam.oturum_id}): ${sonuc.ozet.otomatik_kabul} otomatik kabul, ${sonuc.ozet.bekleyen} inceleme bekliyor.`,
+        );
+      }
+      setSonOkumaId(oturumTam.oturum_id);
       onYeniOturum(oturumTam);
     } catch (err) {
       setHata(err instanceof Error ? err.message : "Tarama işlenemedi.");
@@ -125,11 +171,15 @@ export function YuklemeEkrani({
               <input
                 id="form-id"
                 type="text"
-                value={formId}
+                value={cokDosya ? "" : formId}
+                disabled={cokDosya}
                 onChange={(e) => setFormId(e.target.value)}
                 className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-2 focus:outline-teal-600/20"
-                placeholder="ANK-YEREL-0001"
+                placeholder={cokDosya ? "Dosya adlarından alınır" : "ANK-YEREL-0001"}
               />
+              {cokDosya && (
+                <p className="mt-1 text-xs text-slate-500">Birden çok dosyada her formun kimliği dosya adıdır.</p>
+              )}
             </div>
 
             <div>
@@ -146,6 +196,25 @@ export function YuklemeEkrani({
                 <option value="doğrulanmış">Doğrulanmış (bu PDF&apos;teki sayfaların tek kişiye ait olduğunu onaylıyorum)</option>
               </select>
             </div>
+          </div>
+
+          <div>
+            <label htmlFor="nusha-araligi" className="block text-sm font-medium text-slate-700">
+              Beklenen nüsha aralığı <span className="font-normal text-slate-500">(yalnız nüsha kodlu aday-v2 formlar, isteğe bağlı)</span>
+            </label>
+            <input
+              id="nusha-araligi"
+              type="text"
+              value={nushaAraligi}
+              onChange={(e) => setNushaAraligi(e.target.value)}
+              placeholder="Örn. 1-200"
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-2 focus:outline-teal-600/20"
+            />
+            <p className="mt-1 text-xs text-slate-500">
+              Nüsha kodlu şablonda taramadaki sayfalar dosyadan bağımsız olarak nüsha numarasına göre formlara ayrılır;
+              form kimliği nüsha kodudur (N-000037) ve sayfa gruplaması gerekmez. Aralık verilirse hiç taranmamış
+              nüshalar Sonuçlar ekranında listelenir.
+            </p>
           </div>
 
           <fieldset className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
@@ -241,14 +310,17 @@ export function YuklemeEkrani({
                 >
                   {elDurum.ollama_erisilebilir
                     ? `Yerel Ollama hazır (${elDurum.kurulu_modeller.length} model)`
-                    : "Yerel Ollama kapalı"}
+                    : "Yerel Ollama kapalı · el yazısı motorsuz okunur"}
                 </span>
               )}
             </div>
             <select
               id="el-yazisi-motoru"
               value={elMotoru}
-              onChange={(e) => setElMotoru(e.target.value)}
+              onChange={(e) => {
+                motorElleSecildi.current = true;
+                setElMotoru(e.target.value);
+              }}
               className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
             >
               <option value="kapali">Kapalı (yalnızca ölçek ve işaretleme kutuları okunur)</option>
@@ -292,6 +364,14 @@ export function YuklemeEkrani({
                     </div>
                   )}
                 </div>
+                {eksikModeller.length > 0 && (
+                  <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs text-amber-900">
+                    Kurulu olmayan model: {eksikModeller.join(", ")}. Bu alanlar okunamayıp incelemeye düşer. Kurmak için
+                    terminalde: {eksikModeller.map((m) => (
+                      <code key={m} className="mx-0.5 rounded bg-white px-1 font-mono">ollama pull {m}</code>
+                    ))}
+                  </p>
+                )}
                 <datalist id="ollama-kurulu-modeller">
                   {(elDurum?.kurulu_modeller ?? []).map((ad) => (
                     <option key={ad} value={ad} />
@@ -312,16 +392,23 @@ export function YuklemeEkrani({
 
           <div>
             <label htmlFor="tarama-pdf" className="block text-sm font-medium text-slate-700">
-              Doldurulmuş / Taranmış Form PDF
+              Doldurulmuş / Taranmış Form PDF'leri
             </label>
             <input
               id="tarama-pdf"
               type="file"
+              multiple
               accept=".pdf,application/pdf,.png,.jpg,.jpeg"
-              onChange={(e) => setPdfDosya(e.target.files?.[0] ?? null)}
+              onChange={(e) => setPdfDosyalari(Array.from(e.target.files ?? []))}
               className="mt-1 block w-full rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-700 file:mr-3 file:rounded-md file:border-0 file:bg-teal-700 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-teal-800"
             />
           </div>
+
+          <p className="-mt-2 text-xs text-slate-500">
+            {pdfDosyalari.length > 1
+              ? `${pdfDosyalari.length} dosya seçildi; her dosya ayrı bir form olarak okunur (nüsha kodlu şablonda sayfalar nüsha koduna göre bölünür).`
+              : "Birden çok dosya seçebilirsiniz; her dosya ayrı bir form olarak okunur (nüsha kodlu şablonda sayfalar nüsha koduna göre bölünür)."}
+          </p>
 
           {hata && (
             <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800">
@@ -331,6 +418,16 @@ export function YuklemeEkrani({
           {bilgi && (
             <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800">
               {bilgi}
+            </div>
+          )}
+
+          {sonOkuma && okumaSuruyor && (
+            <div role="status" className="rounded-lg border border-border bg-muted/40 px-3.5 py-3">
+              <p className="mb-2 text-sm font-medium text-foreground">{oturumEtiketi(sonOkuma)} okunuyor</p>
+              <OkumaIlerlemesi ilerleme={sonOkuma.ilerleme} />
+              <p className="mt-2 text-xs text-muted-foreground">
+                Okuma bitince inceleme ekranı açılır. Bu sırada başka bir tarama da yükleyebilirsiniz.
+              </p>
             </div>
           )}
 
@@ -344,7 +441,7 @@ export function YuklemeEkrani({
             ) : (
               <FileUp className="h-4 w-4" aria-hidden="true" />
             )}
-            {yukleniyor ? "Sözleşme Okuyucu Çalışıyor..." : "Oku ve İnceleme Kuyruğunu Hazırla"}
+            {yukleniyor ? "Tarama yükleniyor..." : "Oku ve İnceleme Kuyruğunu Hazırla"}
           </button>
         </form>
       </section>
@@ -378,7 +475,7 @@ export function YuklemeEkrani({
                     className="min-w-0 flex-1 text-left"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-slate-900">{o.form_id}</span>
+                      <span className="font-semibold text-slate-900">{oturumEtiketi(o)}</span>
                       <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
                         <Layers className="h-3 w-3" aria-hidden="true" />
                         {o.sablon_surumu ?? o.sablon_id}
@@ -387,6 +484,17 @@ export function YuklemeEkrani({
                     <div className="mt-1 truncate text-xs text-slate-500">
                       {o.girdi_dosyasi} · {o.oturum_id}
                     </div>
+                    {o.okuma_durumu === "okunuyor" && (
+                      <div className="mt-2">
+                        <OkumaIlerlemesi ilerleme={o.ilerleme} kucuk />
+                      </div>
+                    )}
+                    {okumaBitmedi(o) && o.okuma_durumu !== "okunuyor" && (
+                      <div className="mt-2 flex items-start gap-1.5 text-xs text-rose-700">
+                        <CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span>{o.okuma_hatasi ?? "Okuma tamamlanamadı."}</span>
+                      </div>
+                    )}
                     {o.ozet && (
                       <div className="mt-2 flex flex-wrap gap-2 text-xs">
                         <span className="rounded bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700">
