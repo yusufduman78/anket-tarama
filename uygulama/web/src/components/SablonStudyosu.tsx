@@ -29,7 +29,7 @@ const GRUP_BASLIKLARI: Record<SoruGrubu, { ad: string; ekle: string }> = {
   acik_uclu_sorular: { ad: "Açık uçlu sorular", ekle: "Açık uçlu soru ekle" },
   ek_sorular: { ad: "Diğer sorular", ekle: "" },
 };
-const GIRDI = "w-full rounded-lg border bg-white px-3 py-1.5 text-sm text-slate-900 focus:outline-2 focus:outline-teal-600/40";
+const GIRDI = "w-full rounded-lg border bg-white px-3 py-1.5 text-sm text-slate-900 focus:outline-2 focus:outline-marka-600/40";
 
 const SURUKLEME_METINLERI = {
   screenReaderInstructions: { draggable: "Soruyu taşımak için boşluk tuşuna basın, ok tuşlarıyla yerini değiştirin, boşlukla bırakın. Vazgeçmek için Escape." },
@@ -253,7 +253,7 @@ export function SablonStudyosu({ onSablonKaydedildi }: Props) {
               ))}
             </select>
           </label>
-          <button type="button" onClick={kaydet} disabled={!guncel || !onizleme?.kaydedilebilir || kaydediliyor} className="inline-flex items-center gap-2 rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-slate-300">
+          <button type="button" onClick={kaydet} disabled={!guncel || !onizleme?.kaydedilebilir || kaydediliyor} className="inline-flex items-center gap-2 rounded-lg bg-marka-700 px-4 py-2 text-sm font-semibold text-white hover:bg-marka-800 disabled:cursor-not-allowed disabled:bg-slate-300">
             {kaydediliyor ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Save className="h-4 w-4" aria-hidden="true" />}
             {kaydediliyor ? "Okuyucuyla sınanıyor…" : "Formu kaydet"}
           </button>
@@ -278,7 +278,7 @@ export function SablonStudyosu({ onSablonKaydedildi }: Props) {
         {silinen && (
           <p role="status" className="flex items-center justify-between rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm text-slate-700">
             {silinen.soru.alan_kodu} silindi.
-            <button type="button" onClick={geriAl} className="font-semibold text-teal-800 underline">Geri al</button>
+            <button type="button" onClick={geriAl} className="font-semibold text-marka-800 underline">Geri al</button>
           </p>
         )}
         {!kayit && sorunlar.length > 0 && (
@@ -298,7 +298,7 @@ export function SablonStudyosu({ onSablonKaydedildi }: Props) {
           <label className="flex items-start gap-2 text-sm text-slate-800">
             <input
               type="checkbox"
-              className="mt-0.5 h-4 w-4 accent-teal-700"
+              className="mt-0.5 h-4 w-4 accent-marka-700"
               checked={tanim.nusha_kodu ?? false}
               onChange={(e) => degistir((t) => ({ ...t, nusha_kodu: e.target.checked }))}
             />
@@ -356,7 +356,7 @@ export function SablonStudyosu({ onSablonKaydedildi }: Props) {
             {/* Fareyle kestirme; klavyeyle aynı sorulara soldaki listeden ulaşılır. */}
             <svg viewBox={`0 0 ${s.genislik} ${s.yukseklik}`} className="absolute inset-0 h-full w-full" aria-hidden="true">
               {s.alanlar.map((a) => (
-                <rect key={a.alan_kodu} x={a.konum.x * s.genislik} y={a.konum.y * s.yukseklik} width={a.konum.w * s.genislik} height={a.konum.h * s.yukseklik} onClick={() => soruyaGit(a.alan_kodu)} className="cursor-pointer fill-teal-600 hover:opacity-15" opacity={a.alan_kodu === seciliKod ? 0.2 : 0} />
+                <rect key={a.alan_kodu} x={a.konum.x * s.genislik} y={a.konum.y * s.yukseklik} width={a.konum.w * s.genislik} height={a.konum.h * s.yukseklik} onClick={() => soruyaGit(a.alan_kodu)} className="cursor-pointer fill-marka-600 hover:opacity-15" opacity={a.alan_kodu === seciliKod ? 0.2 : 0} />
               ))}
             </svg>
           </div>
@@ -434,7 +434,7 @@ function SecenekListesi({ yol, ad, secenekler, sabit, sorunlar, onDegis }: Secen
         })}
       </ol>
       {!sabit && secenekler.length < 12 && (
-        <button type="button" onClick={() => onDegis([...secenekler, ""])} className="ml-7 mt-1.5 text-xs font-semibold text-teal-800 hover:underline">Seçenek ekle</button>
+        <button type="button" onClick={() => onDegis([...secenekler, ""])} className="ml-7 mt-1.5 text-xs font-semibold text-marka-800 hover:underline">Seçenek ekle</button>
       )}
     </fieldset>
   );
@@ -458,7 +458,7 @@ function SoruSatiri({ soru, yol, sira, tur, metinAnahtari, secili, sorunlar, onD
   const id = elemanId(`${yol}/${metinAnahtari}`);
   const kendi = sorunlar.filter((s) => s.yol === `${yol}/${metinAnahtari}` || s.yol === yol || (!s.yol && s.alan_kodu === soru.alan_kodu));
   return (
-    <li ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }} onFocus={onOdak} className={`rounded-xl border bg-white p-2 ${secili ? "border-teal-600" : "border-slate-200"} ${isDragging ? "relative z-10 shadow-lg" : ""}`}>
+    <li ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }} onFocus={onOdak} className={`rounded-xl border bg-white p-2 ${secili ? "border-marka-600" : "border-slate-200"} ${isDragging ? "relative z-10 shadow-lg" : ""}`}>
       <div className="flex items-start gap-1.5">
         <button type="button" ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label={`${sira}. soruyu taşı`} className="mt-1 cursor-grab touch-none rounded p-1 text-slate-400 hover:bg-slate-100"><GripVertical className="h-4 w-4" aria-hidden="true" /></button>
         <div className="min-w-0 flex-1 space-y-2">

@@ -169,7 +169,7 @@ export function OkumaOnizleme({ oturumId, onIncelemeyeGit, onYenidenOkundu }: Pr
                 setSeciliKod(null);
               }}
               className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                idx === sayfaIdx ? "bg-teal-700 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                idx === sayfaIdx ? "bg-marka-700 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
               }`}
             >
               {s.hizalandi ? `Sayfa ${s.sayfa_no}` : `${s.sira}. tarama · okunamadı`}
@@ -316,7 +316,7 @@ function AlanAyrintisi({ alan, esikler, onIncelemeyeGit }: { alan: OnizlemeAlani
                 </div>
                 <div className="relative mt-1 h-2 rounded-full bg-slate-100" aria-hidden="true">
                   <div className="h-2 rounded-full bg-slate-500" style={{ width: `${Math.min(100, ((k.doluluk ?? 0) / tavan) * 100)}%` }} />
-                  <span className="absolute -top-0.5 h-3 w-0.5 bg-teal-700" style={{ left: `${(esikler.isaret / tavan) * 100}%` }} />
+                  <span className="absolute -top-0.5 h-3 w-0.5 bg-marka-700" style={{ left: `${(esikler.isaret / tavan) * 100}%` }} />
                 </div>
               </li>
             ))}
@@ -332,7 +332,7 @@ function AlanAyrintisi({ alan, esikler, onIncelemeyeGit }: { alan: OnizlemeAlani
         </p>
       )}
       {alan.sinif !== "kabul" && (
-        <button type="button" onClick={onIncelemeyeGit} className="w-full rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white hover:bg-teal-800">
+        <button type="button" onClick={onIncelemeyeGit} className="w-full rounded-lg bg-marka-700 px-4 py-2 font-semibold text-white hover:bg-marka-800">
           İnceleme ekranına geç
         </button>
       )}

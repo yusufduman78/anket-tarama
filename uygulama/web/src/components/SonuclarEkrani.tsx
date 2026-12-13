@@ -88,9 +88,9 @@ export function SonuclarEkrani({ oturumId }: Props) {
               <div className="text-xs font-medium text-emerald-700">Otomatik Kabul</div>
               <div className="mt-1 text-2xl font-bold text-emerald-900">{veri.ozet.otomatik_kabul}</div>
             </div>
-            <div className="rounded-xl border border-teal-200 bg-teal-50/50 p-4">
-              <div className="text-xs font-medium text-teal-700">İnsan Onay / Düzeltme</div>
-              <div className="mt-1 text-2xl font-bold text-teal-900">
+            <div className="rounded-xl border border-marka-200 bg-marka-50/50 p-4">
+              <div className="text-xs font-medium text-marka-700">İnsan Onay / Düzeltme</div>
+              <div className="mt-1 text-2xl font-bold text-marka-900">
                 {veri.ozet.incelemede_onaylandi + veri.ozet.incelemede_duzeltildi}
               </div>
             </div>
@@ -102,7 +102,7 @@ export function SonuclarEkrani({ oturumId }: Props) {
 
           <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
             <div className="mb-3 flex items-center gap-2">
-              <FileSpreadsheet className="h-5 w-5 text-teal-700" aria-hidden="true" />
+              <FileSpreadsheet className="h-5 w-5 text-marka-700" aria-hidden="true" />
               <h3 className="text-base font-semibold text-slate-900">Kesinleşen Dosyaları İndir</h3>
             </div>
             <div className="flex flex-wrap gap-2.5">
@@ -111,7 +111,7 @@ export function SonuclarEkrani({ oturumId }: Props) {
                   key={dosya}
                   href={indirmeUrl(oturumId, dosya)}
                   download={dosya}
-                  className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-800 transition hover:border-teal-600 hover:bg-teal-50 hover:text-teal-900"
+                  className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-800 transition hover:border-marka-600 hover:bg-marka-50 hover:text-marka-900"
                 >
                   <Download className="h-3.5 w-3.5" aria-hidden="true" />
                   {DOSYA_ETIKETLERI[dosya] ?? dosya}
@@ -146,7 +146,7 @@ export function SonuclarEkrani({ oturumId }: Props) {
                   </thead>
                   <tbody>
                     {veri.form_ozetleri!.map((f) => (
-                      <tr key={f.form_id} className={formFiltre === f.form_id ? "bg-teal-50" : "hover:bg-slate-50"}>
+                      <tr key={f.form_id} className={formFiltre === f.form_id ? "bg-marka-50" : "hover:bg-slate-50"}>
                         <th scope="row" className="whitespace-nowrap border-b border-slate-100 px-3 py-2 font-semibold text-slate-900">
                           {f.form_id}
                         </th>

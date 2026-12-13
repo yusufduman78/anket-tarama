@@ -176,7 +176,7 @@ export function YuklemeEkrani({
                 value={cokDosya ? "" : formId}
                 disabled={cokDosya}
                 onChange={(e) => setFormId(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-2 focus:outline-teal-600/20"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-marka-600 focus:outline-2 focus:outline-marka-600/20"
                 placeholder={cokDosya ? "Dosya adlarından alınır" : "ANK-YEREL-0001"}
               />
               {cokDosya && (
@@ -192,7 +192,7 @@ export function YuklemeEkrani({
                 id="sayfa-gruplamasi"
                 value={gruplama}
                 onChange={(e) => setGruplama(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-2 focus:outline-teal-600/20"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-marka-600 focus:outline-2 focus:outline-marka-600/20"
               >
                 <option value="">Gruplamasız (varsayılan — çok sayfalı form güvenlik incelemesine gider)</option>
                 <option value="doğrulanmış">Doğrulanmış (bu PDF&apos;teki sayfaların tek kişiye ait olduğunu onaylıyorum)</option>
@@ -210,7 +210,7 @@ export function YuklemeEkrani({
               value={nushaAraligi}
               onChange={(e) => setNushaAraligi(e.target.value)}
               placeholder="Örn. 1-200"
-              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-2 focus:outline-teal-600/20"
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-marka-600 focus:outline-2 focus:outline-marka-600/20"
             />
             <p className="mt-1 text-xs text-slate-500">
               Nüsha kodlu şablonda taramadaki sayfalar dosyadan bağımsız olarak nüsha numarasına göre formlara ayrılır;
@@ -230,7 +230,7 @@ export function YuklemeEkrani({
                   name="sablonModu"
                   checked={sablonModu === "yerlesik"}
                   onChange={() => setSablonModu("yerlesik")}
-                  className="accent-teal-700"
+                  className="accent-marka-700"
                 />
                 Yerleşik Şablon Seç
               </label>
@@ -240,7 +240,7 @@ export function YuklemeEkrani({
                   name="sablonModu"
                   checked={sablonModu === "ozel"}
                   onChange={() => setSablonModu("ozel")}
-                  className="accent-teal-700"
+                  className="accent-marka-700"
                 />
                 Özel <code className="rounded bg-slate-200/70 px-1 text-xs">geometri.json</code> + Boş PDF Yükle
               </label>
@@ -384,7 +384,7 @@ export function YuklemeEkrani({
                     type="checkbox"
                     checked={elSonDuzeltme}
                     onChange={(e) => setElSonDuzeltme(e.target.checked)}
-                    className="accent-teal-700"
+                    className="accent-marka-700"
                   />
                   Kısa alanlarda 2. katman Türkçe düzeltme önerisi üret (orijinal okunan metin korunur)
                 </label>
@@ -403,7 +403,7 @@ export function YuklemeEkrani({
               multiple
               accept=".pdf,application/pdf,.png,.jpg,.jpeg"
               onChange={(e) => setPdfDosyalari(Array.from(e.target.files ?? []))}
-              className="block w-full min-w-0 flex-1 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-700 file:mr-3 file:rounded-md file:border-0 file:bg-teal-700 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-teal-800"
+              className="block w-full min-w-0 flex-1 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-700 file:mr-3 file:rounded-md file:border-0 file:bg-marka-700 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-marka-800"
             />
             <Logo taraniyor={yukleniyor || okumaSuruyor} className="size-11" />
             </div>
@@ -439,7 +439,7 @@ export function YuklemeEkrani({
           <button
             type="submit"
             disabled={yukleniyor}
-            className="inline-flex items-center gap-2 rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-lg bg-marka-700 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-marka-800 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {yukleniyor ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -453,7 +453,7 @@ export function YuklemeEkrani({
 
       <aside className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-5">
         <div className="mb-4 flex items-center gap-2">
-          <FolderOpen className="h-5 w-5 text-teal-700" aria-hidden="true" />
+          <FolderOpen className="h-5 w-5 text-marka-700" aria-hidden="true" />
           <h2 className="text-lg font-semibold text-slate-900">Yerel Oturumlar</h2>
         </div>
 
@@ -470,7 +470,7 @@ export function YuklemeEkrani({
                   key={o.oturum_id}
                   className={`flex items-start gap-2 rounded-xl border p-3.5 transition ${
                     secili
-                      ? "border-teal-600 bg-teal-50/70 ring-2 ring-teal-600/15"
+                      ? "border-marka-600 bg-marka-50/70 ring-2 ring-marka-600/15"
                       : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
                   }`}
                 >

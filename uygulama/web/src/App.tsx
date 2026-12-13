@@ -177,14 +177,16 @@ export default function App() {
           onValueChange={(deger) => setAktifSekme(deger as AnaSekmeId)}
           className="gap-0"
         >
-          <header className="border-b border-border bg-card">
+          <header className="bg-bant text-bant-yazi">
             <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6">
               <div className="flex items-center gap-3">
                 {/* key: sekme değişince yeniden takılır, tarama ışığı bir kez geçer */}
-                <Logo key={aktifSekme} tekGecis className="size-10" />
+                <div className="rounded-xl bg-white p-1 shadow-sm">
+                  <Logo key={aktifSekme} tekGecis className="size-9" />
+                </div>
                 <div>
                   <h1 className="text-base font-bold tracking-tight sm:text-lg">Anket Tarama</h1>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs text-bant-soluk">
                     Yerel Sözleşmeli Okuma, İnsan İncelemesi (HITL) ve Katman A/B Dışa Aktarım
                   </p>
                 </div>
@@ -192,13 +194,13 @@ export default function App() {
 
               <div className="flex flex-wrap items-center gap-3">
                 {aktifOturum && (
-                  <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <label className="flex items-center gap-2 text-xs text-bant-soluk">
                     <span>Aktif Oturum:</span>
                     <select
                       aria-label="Aktif oturum"
                       value={aktifOturum.oturum_id}
                       onChange={(e) => setAktifOturumId(e.target.value)}
-                      className="h-8 rounded-md border border-input bg-background px-2.5 text-xs font-medium text-foreground shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                      className="h-8 rounded-md border border-white/25 bg-white/10 px-2.5 text-xs font-medium text-bant-yazi outline-none focus-visible:ring-[3px] focus-visible:ring-white/40 [&>option]:text-foreground"
                     >
                       {oturumlar.map((o) => (
                         <option key={o.oturum_id} value={o.oturum_id}>
@@ -211,7 +213,7 @@ export default function App() {
 
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <Badge variant="basari" tabIndex={0} className="px-3 py-1 font-semibold">
+                    <Badge variant="basari" tabIndex={0} className="border-white/25 bg-white/10 px-3 py-1 font-semibold text-bant-yazi">
                       <Lock aria-hidden="true" />
                       127.0.0.1 · Çevrimdışı
                     </Badge>
@@ -224,9 +226,13 @@ export default function App() {
             </div>
 
             <nav className="mx-auto max-w-7xl px-4 sm:px-6" aria-label="Ana uygulama sekmeleri">
-              <TabsList aria-label="Çalışma ekranları" className="flex overflow-x-auto">
+              <TabsList aria-label="Çalışma ekranları" className="flex overflow-x-auto text-bant-soluk">
                 {ANA_SEKMELER.map((sekme) => (
-                  <TabsTrigger key={sekme.id} value={sekme.id}>
+                  <TabsTrigger
+                    key={sekme.id}
+                    value={sekme.id}
+                    className="hover:text-bant-yazi focus-visible:ring-white/40 data-[state=active]:text-bant-yazi data-[state=active]:after:bg-vurgu"
+                  >
                     {sekme.etiket}
                   </TabsTrigger>
                 ))}

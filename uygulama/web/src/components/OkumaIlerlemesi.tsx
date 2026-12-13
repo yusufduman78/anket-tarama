@@ -73,9 +73,9 @@ export function OkumaIlerlemesi({ ilerleme, kucuk = false }: { ilerleme: Ilerlem
         className={cn("relative overflow-hidden rounded-full bg-muted", kucuk ? "h-1" : "h-2")}
       >
         {oran === null ? (
-          <div className="absolute inset-y-0 w-1/3 animate-[ilerleme-kayan_1.4s_ease-in-out_infinite] rounded-full bg-primary/70" />
+          <div className="absolute inset-y-0 w-1/3 animate-[ilerleme-kayan_1.4s_ease-in-out_infinite] rounded-full bg-vurgu/80" />
         ) : (
-          <div className="h-full rounded-full bg-primary transition-[width] duration-500" style={{ width: `${oran}%` }} />
+          <div className="h-full rounded-full bg-vurgu transition-[width] duration-500" style={{ width: `${oran}%` }} />
         )}
       </div>
     </div>
