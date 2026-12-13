@@ -751,6 +751,68 @@ class WebUygulamaTestleri(unittest.TestCase):
         self.assertIsNone(nusha_araligi_coz("  "))
 
 
+    def test_sablon_taramadaki_koddan_taninir(self):
+        """#103: şablon sorulmaz; gerçek aday-v2 taraması ve aday-v1 PDF'i kendi koduyla tanınır."""
+        gercek_tarama = Path("docs") / "arastirma" / "pilot-ornekleri" / "tarama-2026-12-09" / "nusha-06.pdf"
+        with tempfile.TemporaryDirectory() as tmp:
+            oturum_koku = Path(tmp) / "oturumlar"
+            client = TestClient(uygulama_olustur(oturum_koku=oturum_koku, web_dist=Path(tmp) / "bos_dist"),
+                                base_url="http://127.0.0.1")
+            for dosya, beklenen in ((gercek_tarama, "aday-v2"), (ADAY_ZOR_PDF, "aday-v1")):
+                with self.subTest(dosya=dosya.name):
+                    y = client.post("/api/oturumlar/oku",
+                                    files={"pdf": (dosya.name, dosya.read_bytes(), "application/pdf")})
+                    self.assertEqual(y.status_code, 200, y.text)
+                    self.assertEqual(y.json()["oturum"]["sablon_id"], beklenen)
+
+            # Kodu olmayan sayfa: oturum bırakmadan anlaşılır hata
+            import pymupdf
+
+            with pymupdf.open() as bos:
+                bos.new_page()
+                bos_pdf = bos.tobytes()
+            once = set(oturum_koku.iterdir())
+            y = client.post("/api/oturumlar/oku", files={"pdf": ("bos.pdf", bos_pdf, "application/pdf")})
+            self.assertEqual(y.status_code, 400)
+            self.assertIn("tanınmadı", y.json()["detail"])
+            self.assertEqual(set(oturum_koku.iterdir()), once)
+
+    def test_eksik_nushalar_baski_kaydindan_hesaplanir(self):
+        """#103: aralık sorulmaz; taranan nüshanın basıldığı baskıdaki gelmeyen kâğıtlar raporlanır."""
+        gercek_tarama = Path("docs") / "arastirma" / "pilot-ornekleri" / "tarama-2026-12-09" / "nusha-06.pdf"
+        with tempfile.TemporaryDirectory() as tmp:
+            client = TestClient(uygulama_olustur(oturum_koku=Path(tmp) / "oturumlar", web_dist=Path(tmp) / "bos_dist"),
+                                base_url="http://127.0.0.1")
+            b = client.post("/api/baskilar", json={"sablon_id": "aday-v2", "adet": 10})
+            self.assertEqual(b.status_code, 201, b.text)
+            y = client.post("/api/oturumlar/oku",
+                            files={"pdf": ("nusha-06.pdf", gercek_tarama.read_bytes(), "application/pdf")})
+            self.assertEqual(y.status_code, 200, y.text)
+            nusha = y.json()["oturum"]["nusha_ozeti"]
+            self.assertEqual(nusha["beklenen_aralik"], "1-10")
+            self.assertEqual(nusha["aralik_kaynagi"], "baski_kaydi")
+            self.assertEqual(nusha["eksik_nushalar"], [1, 2, 3, 4, 5, 7, 8, 9, 10])
+
+    def test_baskidan_eksik_nushalar_yalniz_ilgili_baskilar(self):
+        from uygulama.api.oturum import OturumYoneticisi
+
+        class SahteDefter:
+            def listele(self):
+                return [
+                    {"sablon_id": "aday-v2", "ilk_no": 1, "son_no": 5},
+                    {"sablon_id": "aday-v2", "ilk_no": 6, "son_no": 8},
+                    {"sablon_id": "aday-v2", "ilk_no": 9, "son_no": 12},
+                    {"sablon_id": "baska", "ilk_no": 13, "son_no": 20},
+                ]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            y = OturumYoneticisi(Path(tmp) / "oturumlar")
+            self.assertEqual(y._baskidan_eksik_nushalar("aday-v2", {2}), (None, []))  # defter bağlı değil
+            y.baski_defteri = SahteDefter()
+            self.assertEqual(y._baskidan_eksik_nushalar("aday-v2", {2, 10}), ("1-5, 9-12", [1, 3, 4, 5, 9, 11, 12]))
+            self.assertEqual(y._baskidan_eksik_nushalar("aday-v2", {99}), (None, []))
+            self.assertEqual(y._baskidan_eksik_nushalar("aday-v2", set()), (None, []))
+
     def test_hibrit_varsayilan_ve_ollama_kapaliyken_kirpmaya_duser(self):
         """Varsayılan motor hibrit; Ollama'ya ulaşılamazsa okuma düşmez, el yazısı kırpılıp incelemeye gider."""
         with tempfile.TemporaryDirectory() as tmp:

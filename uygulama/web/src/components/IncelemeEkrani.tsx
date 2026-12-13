@@ -335,7 +335,7 @@ export function IncelemeEkrani({
   if (!oturumId) {
     return (
       <div className="rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
-        Önce <strong className="text-foreground">Tarama Yükle</strong> sekmesinden bir form okuyun veya mevcut bir oturum seçin.
+        Önce <strong className="text-foreground">Tara</strong> sekmesinden bir form okuyun veya mevcut bir oturum seçin.
       </div>
     );
   }

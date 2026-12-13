@@ -103,6 +103,8 @@ OKUMA_YARIDA = "yarida_kaldi"  # okuma sürerken sunucu kapandı
 
 
 EN_COK_GIRDI = 500  # bir oturumda en çok PDF (200 formluk pilot için pay bırakır)
+OTOMATIK_SABLON = "otomatik"  # şablon taramadaki optik koddan bulunur (#103)
+SABLON_TANIMA_SAYFASI = 6  # şablonu tanımak için en çok bakılan sayfa
 
 
 def _benzersiz(ad: str, kullanilan: set[str], ayirac: str = "-") -> str:
@@ -252,6 +254,8 @@ class OturumYoneticisi:
         self.kok_dizin.mkdir(parents=True, exist_ok=True)
         # Şablon Stüdyosu'nda kaydedilen formlar (#76), oturumların yanında ve yine depo dışında
         self.sablon_koku = self.kok_dizin.parent / "sablonlar"
+        # Form Bas'ın baskı defteri; sunucu bağlar. Eksik nüshalar buradan hesaplanır (#103).
+        self.baski_defteri = None
         self._kilit = threading.Lock()
         self._depolar: dict[str, IncelemeDeposu] = {}
         # Bu süreçte arka planda okunan oturumların anlık ilerlemesi (#106)
@@ -298,6 +302,60 @@ class OturumYoneticisi:
                 "nusha_kodlu": bool(geom.get("nusha_kodu")),
             })
         return sonuc
+
+    def _sablonu_tani(self, girdi_yollari: list[Path], en_cok_sayfa: int = SABLON_TANIMA_SAYFASI) -> str:
+        """Taramadaki ilk sayfaların optik kodundan hangi şablon olduğunu bul (#103).
+
+        Optik kod şablon kodunu taşır; kullanıcıya şablon sorulmaz. Nüsha kodlu şablonlar önce
+        denenir. İlk sayfalardan hiçbiri tanınmazsa anlaşılır bir hata verilir.
+        """
+        adaylar = []
+        for tanim in self._sablon_tanimlari():
+            if not Path(tanim["geometri"]).is_file() or not Path(tanim["sablon_pdf"]).is_file():
+                continue
+            try:
+                s = sozlesme_okuyucu.sozlesme_yukle(tanim["geometri"], tanim["sablon_pdf"])
+            except Exception:
+                continue  # bozuk kayıtlı şablon tanımayı düşürmesin
+            adaylar.append((nusha_kodu_sozlesmesini_dogrula(s.geometri) is None, tanim["id"], s))
+        adaylar.sort(key=lambda a: a[0])  # nüsha kodlular önce
+        yukleyiciler = sozlesme_okuyucu.sayfa_yukleyicileri([str(y) for y in girdi_yollari])
+        for yukle in yukleyiciler[:en_cok_sayfa]:
+            gri = yukle()
+            for _kodsuz, sablon_id, s in adaylar:
+                h = sozlesme_okuyucu.sayfa_hizala(gri, s)
+                # Nüsha kodu okunamasa da optik kod tuttuysa şablon bellidir.
+                if h.basarili or h.sayfa is not None:
+                    return sablon_id
+        raise ValueError(
+            "Taramadaki form tanınmadı. Sayfaların dört köşe işareti ve üstteki kod şeridi "
+            "taramada görünür olmalı."
+        )
+
+    def _baskidan_eksik_nushalar(self, sablon_id: str, okunan: set[int]) -> tuple[str | None, list[int]]:
+        """Taranan nüshaların geldiği baskıları bul; o baskılarda olup taramada olmayanları döndür.
+
+        Kullanıcı aralık girmez: Form Bas her baskıyı kaydeder (#105). Dönen aralık metni
+        "1-100" ya da "1-100, 201-250" biçimindedir. Baskı kaydı yoksa (None, []).
+        """
+        if self.baski_defteri is None or not okunan:
+            return None, []
+        try:
+            baskilar = self.baski_defteri.listele()
+        except Exception:
+            return None, []
+        ilgili = [
+            b for b in baskilar
+            if b.get("sablon_id") == sablon_id and any(b["ilk_no"] <= n <= b["son_no"] for n in okunan)
+        ]
+        if not ilgili:
+            return None, []
+        ilgili.sort(key=lambda b: b["ilk_no"])
+        beklenen: set[int] = set()
+        for b in ilgili:
+            beklenen.update(range(int(b["ilk_no"]), int(b["son_no"]) + 1))
+        aralik = ", ".join(f"{b['ilk_no']}-{b['son_no']}" for b in ilgili)
+        return aralik, sorted(beklenen - okunan)
 
     def _yerlesik_sablon_bul(self, sablon_id: str) -> dict:
         for tanim in self._sablon_tanimlari():
@@ -450,7 +508,7 @@ class OturumYoneticisi:
         pdf_bayt: bytes | None = None,
         form_id: str = "FORM-0001",
         sayfa_gruplamasi: str | None = None,
-        yerlesik_sablon: str | None = "aday-v1",
+        yerlesik_sablon: str | None = OTOMATIK_SABLON,
         geometri_bayt: bytes | None = None,
         sablon_pdf_bayt: bytes | None = None,
         el_yazisi_motoru: str | None = None,
@@ -574,7 +632,10 @@ class OturumYoneticisi:
                 bos_pdf_yol.write_bytes(sablon_pdf_bayt)
                 sablon_etiket = "ozel"
             else:
-                secilen = yerlesik_sablon or "aday-v1"
+                secilen = (yerlesik_sablon or "").strip()
+                if secilen in ("", OTOMATIK_SABLON):
+                    with PDF_KILIDI:
+                        secilen = self._sablonu_tani([girdi_dir / f["girdi_dosyasi"] for f in formlar])
                 tanim = self._yerlesik_sablon_bul(secilen)
                 geom_yol.write_bytes(Path(tanim["geometri"]).read_bytes())
                 bos_pdf_yol.write_bytes(Path(tanim["sablon_pdf"]).read_bytes())
@@ -690,9 +751,19 @@ class OturumYoneticisi:
                     "notlar": list(e.get("notlar", [])),
                 }))
             ozet = toplu.get("ozet", {})
+            beklenen_aralik_metni = (beklenen_nusha_araligi or "").strip() or None
+            eksikler = ozet.get("eksik_nushalar", [])
+            aralik_kaynagi = "elle" if beklenen_aralik_metni else None
+            if beklenen_nushalar is None:
+                # Aralık sorulmaz; taranan nüshaların basıldığı baskılardan çıkarılır (#103).
+                okunan = {int(f["nusha_no"]) for f in toplu["formlar"] if f.get("nusha_no") is not None}
+                baski_araligi, baski_eksikleri = self._baskidan_eksik_nushalar(sablon_etiket, okunan)
+                if baski_araligi:
+                    beklenen_aralik_metni, eksikler, aralik_kaynagi = baski_araligi, baski_eksikleri, "baski_kaydi"
             meta["nusha_ozeti"] = {
-                "beklenen_aralik": (beklenen_nusha_araligi or "").strip() or None,
-                "eksik_nushalar": ozet.get("eksik_nushalar", []),
+                "beklenen_aralik": beklenen_aralik_metni,
+                "aralik_kaynagi": aralik_kaynagi,
+                "eksik_nushalar": eksikler,
                 "aralik_disi": ozet.get("aralik_disi", []),
                 "tekrarlanan_nushalar": ozet.get("tekrarlanan_nushalar", []),
                 "eslesmeyen_sayfalar": [

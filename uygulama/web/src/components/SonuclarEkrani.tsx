@@ -256,19 +256,19 @@ function NushaPaneli({ ozet }: { ozet: NonNullable<SonuclarYaniti["oturum"]["nus
       aria-labelledby="nusha-baslik"
     >
       <h3 id="nusha-baslik" className="mb-2 text-base font-semibold text-slate-900">
-        Nüsha denetimi{ozet.beklenen_aralik ? ` · beklenen ${ozet.beklenen_aralik}` : ""}
+        Kâğıt denetimi{ozet.beklenen_aralik ? ` · basılan ${ozet.beklenen_aralik}` : ""}
       </h3>
       {!sorunVar && (
         <p className="text-sm text-emerald-800">
           {ozet.beklenen_aralik
-            ? "Beklenen bütün nüshalar tarandı; tekrar eden nüsha veya eşleşmeyen sayfa yok."
-            : "Tekrar eden nüsha veya eşleşmeyen sayfa yok. Eksik nüsha denetimi için yüklemede beklenen aralığı girin."}
+            ? "Basılan bütün kâğıtlar tarandı."
+            : "Tekrar eden ya da tanınmayan sayfa yok."}
         </p>
       )}
       <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
         {ozet.eksik_nushalar.length > 0 && (
           <>
-            <dt className="font-medium text-amber-900">Taranmamış nüshalar ({ozet.eksik_nushalar.length})</dt>
+            <dt className="font-medium text-amber-900">Gelmeyen kâğıtlar ({ozet.eksik_nushalar.length})</dt>
             <dd className="text-slate-800">{araliklariKisalt(ozet.eksik_nushalar)}</dd>
           </>
         )}

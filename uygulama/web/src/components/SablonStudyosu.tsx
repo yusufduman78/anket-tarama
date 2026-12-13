@@ -265,8 +265,8 @@ export function SablonStudyosu({ onSablonKaydedildi }: Props) {
             <p className="flex items-center gap-2 font-semibold"><CheckCircle2 className="h-4 w-4" aria-hidden="true" /> {kayit.sablon_surumu} kaydedildi ({kayit.toplam_sayfa} sayfa).</p>
             <p className="mt-1">
               {tanim.nusha_kodu
-                ? "Numaralı kâğıtları Form Bas ekranından kaç kişi için gerektiğini yazarak alın; dönen taramaları Tarama Yükle ekranında aynı adla okutun."
-                : "Bu formu basabilir, dönen taramaları Tarama Yükle ekranında aynı adla okutabilirsiniz."}{" "}
+                ? "Numaralı kâğıtları Form Bas ekranından kaç kişi için gerektiğini yazarak alın; dönen taramaları Tara ekranında okutun."
+                : "Bu formu basabilir, dönen taramaları Tara ekranında okutabilirsiniz."}{" "}
               Kaydedilen form değiştirilemez; değişiklik için yeni ad verin.
             </p>
             <p className="mt-2 flex flex-wrap gap-3">

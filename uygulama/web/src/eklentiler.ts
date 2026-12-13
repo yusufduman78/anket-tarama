@@ -12,7 +12,7 @@ export interface SekmeTanimi {
 }
 
 export const ANA_SEKMELER: SekmeTanimi[] = [
-  { id: "yukle", etiket: "Tarama Yükle" },
+  { id: "yukle", etiket: "Tara" },
   { id: "inceleme", etiket: "İnceleme (HITL)" },
   { id: "sonuclar", etiket: "Sonuçlar & İndir" },
   { id: "sablon-studyosu", etiket: "Şablon Stüdyosu" },

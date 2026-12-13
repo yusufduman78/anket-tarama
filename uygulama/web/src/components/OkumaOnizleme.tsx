@@ -66,7 +66,7 @@ export function OkumaOnizleme({ oturumId, onIncelemeyeGit, onYenidenOkundu }: Pr
   if (!oturumId) {
     return (
       <p className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-600">
-        Önce <strong>Tarama Yükle</strong> sekmesinden bir form okuyun ya da oturum seçin.
+        Önce <strong>Tara</strong> sekmesinden bir form okuyun ya da oturum seçin.
       </p>
     );
   }
