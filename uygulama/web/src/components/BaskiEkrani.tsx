@@ -52,7 +52,8 @@ export function BaskiEkrani({ sablonlar, seciliSablonId, onSablonSec }: Props) {
   const sayfa = sablon?.toplam_sayfa ?? null;
 
   const bas = async () => {
-    if (!sablon || !adetGecerli) return;
+    // Baskı hazırlanırken Enter ikinci bir numara aralığı ayırmasın.
+    if (!sablon || !adetGecerli || hazirlaniyor) return;
     setHazirlaniyor(true);
     setHata(null);
     setSon(null);
@@ -89,7 +90,10 @@ export function BaskiEkrani({ sablonlar, seciliSablonId, onSablonSec }: Props) {
           <span className="font-medium text-slate-800">Form</span>
           <select
             value={sablon?.id ?? ""}
-            onChange={(e) => onSablonSec(e.target.value)}
+            onChange={(e) => {
+              setSon(null); // önceki formun indirme bağlantısı kalmasın
+              onSablonSec(e.target.value);
+            }}
             className="mt-1 h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-900"
           >
             {!sablon && <option value="" disabled>Form seçin</option>}

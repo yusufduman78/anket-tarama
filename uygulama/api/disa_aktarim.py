@@ -83,6 +83,10 @@ def sonuc_tablosu(sutunlar: list[str], satirlar: list[dict], sozluk: dict[str, d
             basliklar.append({"kod": kod, "ad": bilgi.get("ad", kod), "metin": bilgi.get("metin", kod)})
     yeni_satirlar = []
     for satir in satirlar:
+        # Hiç okunamamış formun (eşleşmeyen sayfa, köşe bulunamadı) bütün cevapları boştur; Excel'de
+        # boş bırakılmış bir formdan ayırt edilemeyip örneklem sayısını şişirmesin diye alınmaz.
+        if str(satir.get("birlesik_form_sayisi", "")).strip() == "0":
+            continue
         yeni = {}
         for kod in goster:
             deger = satir.get(kod) or ""
@@ -99,18 +103,28 @@ def sonuc_tablosu(sutunlar: list[str], satirlar: list[dict], sozluk: dict[str, d
 # Kararı veren bilgisayar hesabı denetim kaydında kalır (geri alma ve kararların yeniden yüklenmesi
 # buna dayanır), ama paylaşılan çıktılara girmez (#137 incelemesi, repo herkese açık).
 KISISEL_SUTUNLAR = ("duzelten_kullanici",)
+# Tam dosya yolu bilgisayar hesabını içerir (/Users/<ad>/…, C:\\Users\\<ad>\\…); yalnız dosya adı kalır.
+YOL_SUTUNLARI = ("kirpim_referansi", "kaynak_goruntu", "kaynak_girdi")
+
+
+def _dosya_adi(deger):
+    return re.split(r"[\\/]", deger)[-1] if isinstance(deger, str) and deger else deger
 
 
 def kisisel_sutunsuz(icerik: bytes, ad: str) -> bytes:
     """CSV ya da JSONL içeriğinden kişisel sütunları çıkarır; biçimi (BOM, satır sonu) korur."""
     if ad.endswith(".jsonl"):
         satirlar = []
-        for satir in icerik.decode("utf-8").splitlines():
+        # JSONL kayıtlarını LF ayırır. Yanıtın içindeki Unicode ayırıcılar veriye aittir.
+        for satir in icerik.decode("utf-8").split("\n"):
             if not satir.strip():
                 continue
             kayit = json.loads(satir)
             for k in KISISEL_SUTUNLAR:
                 kayit.pop(k, None)
+            for k in YOL_SUTUNLARI:
+                if k in kayit:
+                    kayit[k] = _dosya_adi(kayit[k])
             satirlar.append(json.dumps(kayit, ensure_ascii=False))
         return ("\n".join(satirlar) + ("\n" if satirlar else "")).encode("utf-8")
     if ad.endswith(".csv"):
@@ -120,19 +134,21 @@ def kisisel_sutunsuz(icerik: bytes, ad: str) -> bytes:
         if not okuyucu:
             return icerik
         atilacak = {i for i, b in enumerate(okuyucu[0]) if b in KISISEL_SUTUNLAR}
-        if not atilacak:
+        yollar = {i for i, b in enumerate(okuyucu[0]) if b in YOL_SUTUNLARI}
+        if not atilacak and not yollar:
             return icerik
         cikti = io.StringIO(newline="")
         yazici = csv.writer(cikti, lineterminator="\r\n" if "\r\n" in metin else "\n")
-        for satir in okuyucu:
-            yazici.writerow([h for i, h in enumerate(satir) if i not in atilacak])
+        yazici.writerow([h for i, h in enumerate(okuyucu[0]) if i not in atilacak])
+        for satir in okuyucu[1:]:
+            yazici.writerow([_dosya_adi(h) if i in yollar else h for i, h in enumerate(satir) if i not in atilacak])
         return (codecs.BOM_UTF8 if bom else b"") + cikti.getvalue().encode("utf-8")
     return icerik
 
 
 # --- En küçük geçerli .xlsx yazıcısı -------------------------------------------------------------
 
-_YASAK_KARAKTER = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f]")
+_YASAK_KARAKTER = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
 _OLCEK_SAYISI = re.compile(r"[1-9][0-9]{0,13}")
 
 
