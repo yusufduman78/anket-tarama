@@ -66,7 +66,9 @@ SATIR_PLANI: list[dict] = [
     {"no": 15, "grup": "hafif_kursun_kalem", "tur": "hafif_tik", "cols": [3], "durum": "tek seçim", "deger": "3", "karar": "otomatik kabul"},
     {"no": 16, "grup": "hafif_kursun_kalem", "tur": "hafif_x", "cols": [1], "durum": "tek seçim", "deger": "1", "karar": "otomatik kabul"},
     {"no": 17, "grup": "hafif_kursun_kalem", "tur": "hafif_cizgi", "cols": [5], "durum": "tek seçim", "deger": "5", "karar": "otomatik kabul"},
-    {"no": 18, "grup": "zor_vaka_inceleme", "tur": "tasma_2_3", "cols": [2], "durum": "inceleme", "deger": None, "karar": "insan incelemesi gerekli"},
+    # 18: 2. kutudan çıkıp sütun çizgisini geçen ama 3. kutuya girmeyen tik. Önceden incelemeye
+    # gidiyordu; işarete bağlı taşma artık tek işaret sayılır (kutuya giren mürekkep yine incelemede).
+    {"no": 18, "grup": "tasma_kabul", "tur": "tasma_2_3", "cols": [2], "durum": "tek seçim", "deger": "2", "karar": "otomatik kabul"},
     {"no": 19, "grup": "zor_vaka_inceleme", "tur": "sinirda_4_5", "cols": [4, 5], "durum": "inceleme", "deger": None, "karar": "insan incelemesi gerekli"},
     {"no": 20, "grup": "zor_vaka_inceleme", "tur": "cift_tik_1_5", "cols": [1, 5], "durum": "inceleme", "deger": None, "karar": "insan incelemesi gerekli"},
     {"no": 21, "grup": "zor_vaka_inceleme", "tur": "hafif_x2_tik3", "cols": [2, 3], "durum": "inceleme", "deger": None, "karar": "insan incelemesi gerekli"},

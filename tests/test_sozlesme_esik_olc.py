@@ -34,7 +34,8 @@ class SozlesmeEsikOlcTesti(unittest.TestCase):
             m = kayit["sentetik"][kosul]
             self.assertEqual(m["satir_sayisi"], 26)
             self.assertEqual(m["yanlis_oto"], 0, f"{kosul}: {m['yanlis_detay']}")
-            self.assertEqual(m["zor_vaka_yakalanan"], 6)
+            # 18. satır (kutuya girmeyen taşma) artık otomatik kabul; kalan 5 zor vaka incelemede.
+            self.assertEqual(m["zor_vaka_yakalanan"], 5)
             self.assertEqual(m["hafif_kursun_dogru"], 3)
             self.assertEqual(m["bos_dogru"], 3)
 

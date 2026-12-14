@@ -69,6 +69,9 @@ KOMPAKT_CEVRE_YATAY_MM = 4.5        # kutu çevresi genişlik ölçüm yarıçap
 KOMPAKT_CEVRE_DIKEY_MM = 3.0        # kutu çevresi dikey pay (satır içi 1,0 mm payla sınırlı)
 KOMPAKT_CEVRE_EN_AZ_MM2 = 0.12      # çevre sınırlayıcı kutusu bileşen en az alanı
 KOMPAKT_KUTU_ICI_GENISLIK_MM = 5.5  # bu genişlik içinde birden çok parça varsa kelime/dağınık iz sayılır
+# Parçalar kutu içinin enine ve boyuna bu oranını birlikte kaplıyorsa yazı değil işarettir
+# (kesik çizgili çarpı, karalama, daire). Kutuya yazılan kısa kelime boyuna bu kadar yayılmaz.
+KOMPAKT_ISARET_KAPSAMA = 0.6
 
 # Koridor taşması denetimi (#59 B3 uyarlaması: kutular arasına taşan ya da koridora konulan işaret)
 KORIDOR_DIKEY_PAY_MM = 1.8          # satır üst/alt tablo çizgilerinden içeride bırakılan pay
@@ -77,6 +80,9 @@ KORIDOR_SECILI_PAY_MM = 2.0         # seçili kutu çevresinde büyük normal X 
 KORIDOR_CERCEVE_DIS_MM = 0.8        # seçili olmayan kutunun yerel çerçeve maskesi dış payı
 KORIDOR_BILESEN_EN_AZ_MM2 = 0.25    # tek koridor bileşeni en az alanı (gürültü/leke eleme)
 KORIDOR_ALAN_ESIK_MM2 = 0.70        # toplam koridor alanı bu değer ve üstüyse incelemeye gider
+# Seçili kutudaki işarete kopmadan bağlı taşma (tikin kuyruğu, çarpının kolu) koridor sayılmaz.
+# Basılı kutu çerçevesi maskelendiği için çizgi çerçevede kesilir; bu kapanış o boşluğu kapatır.
+KORIDOR_BAGLANTI_KAPANIS_MM = 0.8
 
 INCELEME = "insan incelemesi gerekli"
 KABUL = "otomatik kabul"
@@ -439,8 +445,15 @@ def _kutu_ici_tek_iz_degil(
     bw_ic_c = cv2.morphologyEx(bw_ic, cv2.MORPH_CLOSE, k_elips)
     mm2_per_px = 1.0 / (s.px_mm ** 2)
     n_ic, _, st_ic, _ = cv2.connectedComponentsWithStats(bw_ic_c, connectivity=8)
-    ic_n_close = sum(1 for i in range(1, n_ic) if st_ic[i, cv2.CC_STAT_AREA] * mm2_per_px >= KOMPAKT_IC_EN_AZ_MM2)
-    if ic_n_close <= 1:
+    parcalar = [i for i in range(1, n_ic) if st_ic[i, cv2.CC_STAT_AREA] * mm2_per_px >= KOMPAKT_IC_EN_AZ_MM2]
+    if len(parcalar) <= 1:
+        return False
+    # Parçalar kutuyu enine ve boyuna kaplıyorsa kesik çizilmiş bir işarettir (çarpı, karalama, daire).
+    px0 = min(int(st_ic[i, cv2.CC_STAT_LEFT]) for i in parcalar)
+    px1 = max(int(st_ic[i, cv2.CC_STAT_LEFT] + st_ic[i, cv2.CC_STAT_WIDTH]) for i in parcalar)
+    py0 = min(int(st_ic[i, cv2.CC_STAT_TOP]) for i in parcalar)
+    py1 = max(int(st_ic[i, cv2.CC_STAT_TOP] + st_ic[i, cv2.CC_STAT_HEIGHT]) for i in parcalar)
+    if (px1 - px0) >= KOMPAKT_ISARET_KAPSAMA * bw_ic.shape[1] and (py1 - py0) >= KOMPAKT_ISARET_KAPSAMA * bw_ic.shape[0]:
         return False
 
     # Kutu çerçevesinin dışındaki gerçek kayık çarpı kollarının yanlışlıkla takılmaması için
@@ -525,6 +538,47 @@ def _kutuyu_banttan_gizle(
     bant[cer_mask] = 0
 
 
+def _secili_isarete_bagli_tasmayi_sil(
+    bant: np.ndarray,
+    baski_maskesi: np.ndarray,
+    t_bx0: int,
+    t_by0: int,
+    kutular: list[dict],
+    olcumler: list[KutuOlcumu],
+    secili_kume: set[int],
+    s: Sozlesme,
+) -> None:
+    """Seçili kutunun içindeki mürekkebe kopmadan bağlanan bileşenleri banttan sil.
+
+    Tikin kuyruğu ya da büyük çarpının kolu koridora uzansa da tek bir işarettir. Başka kutuya giren
+    mürekkep zaten kutu ölçümünde (belirsiz işaret / kutuda iz) yakalanır; işarete bağlı olmayan
+    ayrı bir çizgi (karalanıp bırakılmış ikinci cevap gibi) koridorda kalır ve incelemeye gider.
+    """
+    if not secili_kume:
+        return
+    bh, bw_im = bant.shape
+    cekirdek_px = max(3, int(round(KORIDOR_BAGLANTI_KAPANIS_MM * s.px_mm)) | 1)
+    cekirdek = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (cekirdek_px, cekirdek_px))
+    murekkep = (bant >= FARK_ESIK).astype(np.uint8)
+    # Basılı çizgiler (kutu çerçevesi, tablo sütun çizgisi) maskelendiği için üstünden geçen çizgi
+    # orada kesilir. Yalnız mürekkebin hemen yanındaki basılı pikseller köprü sayılır; böylece
+    # bağlantı çizgi boyunca yayılıp başka bir işarete ulaşmaz.
+    kopru = cv2.dilate(murekkep, cekirdek) & baski_maskesi.astype(np.uint8)
+    bw = cv2.morphologyEx(murekkep | kopru, cv2.MORPH_CLOSE, cekirdek)
+    n, etiket, _, _ = cv2.connectedComponentsWithStats(bw, connectivity=8)
+    if n <= 1:
+        return
+    bagli: set[int] = set()
+    for j in secili_kume:
+        dx_j, dy_j = olcumler[j].kayma_px
+        x0, y0, x1, y1 = s.kutu_px(kutular[j], pay_mm=KUTU_IC_PAY_MM)
+        ic = etiket[max(0, y0 + dy_j - t_by0):min(bh, y1 + dy_j - t_by0),
+                    max(0, x0 + dx_j - t_bx0):min(bw_im, x1 + dx_j - t_bx0)]
+        bagli.update(int(v) for v in np.unique(ic) if v)
+    if bagli:
+        bant[np.isin(etiket, list(bagli))] = 0
+
+
 def _yatay_koridor_alani_mm2(
     duz: np.ndarray,
     sab_dengeli: np.ndarray,
@@ -567,6 +621,9 @@ def _yatay_koridor_alani_mm2(
     bant_sab = sab_dengeli[s_by0:s_by1, s_bx0:s_bx1].astype(np.int16)
     bant = np.clip(bant_sab - bant_tar, 0, 255).astype(np.uint8)
     bant[sab_maske[s_by0:s_by1, s_bx0:s_bx1]] = 0
+    _secili_isarete_bagli_tasmayi_sil(
+        bant, sab_maske[s_by0:s_by1, s_bx0:s_bx1], t_bx0, t_by0, kutular, olcumler, secili_kume, s
+    )
     kenar_px = int(round(KORIDOR_KENAR_PAY_MM * s.px_mm))
     bant[:, :kenar_px] = 0
     bant[:, max(0, bant.shape[1] - kenar_px):] = 0
