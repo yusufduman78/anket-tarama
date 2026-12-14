@@ -1,5 +1,5 @@
 import { CircleAlert, CircleCheck, Download, FileSpreadsheet, Loader2 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { araliklariKisalt, excelUrl, type FormOzeti, indirmeUrl, sonuclariGetir, type SonuclarYaniti } from "../api";
 import { gerekceMetni } from "../gerekceler";
 import { cn } from "../lib/utils";
@@ -42,11 +42,16 @@ export function SonuclarEkrani({ oturumId, onIncelemeyeGit }: Props) {
   const [veri, setVeri] = useState<SonuclarYaniti | null>(null);
   const [hata, setHata] = useState<string | null>(null);
 
+  // Taramalar arasında hızlı geçişte eski yanıt yenisinin üstüne yazmasın.
+  const sonIstek = useRef(oturumId);
+  sonIstek.current = oturumId;
+
   const yukle = useCallback(async () => {
     if (!oturumId) return;
     setHata(null);
     try {
-      setVeri(await sonuclariGetir(oturumId));
+      const v = await sonuclariGetir(oturumId);
+      if (sonIstek.current === oturumId) setVeri(v);
     } catch (err) {
       setHata(err instanceof Error ? err.message : "Sonuçlar alınamadı.");
     }
@@ -91,7 +96,7 @@ export function SonuclarEkrani({ oturumId, onIncelemeyeGit }: Props) {
   const tablodakiler = new Set(satirlar.map((s) => s.form_id));
   // Okunamayan formlar dışa aktarımda yok; tabloda durumlarıyla yine görünsünler.
   const okunamayanlar = formlar.filter((f) => !tablodakiler.has(f.form_id));
-  const excelDisindaKalan = okunamayanlar.filter((f) => f.okuma_durumu === "hata").length;
+  const excelDisindaKalan = okunamayanlar.length;
   const bekleyen = veri.ozet.bekleyen;
   const zaman = new Date(veri.oturum.olusturma_zamani_utc);
   const formSayisi = formlar.length || satirlar.length;

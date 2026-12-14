@@ -1,6 +1,7 @@
 """Sonuçların soru adlı tablosu ve Excel dosyası (`uygulama/api/disa_aktarim.py`) testleri (#103)."""
 
 import io
+import json
 import unittest
 import zipfile
 from xml.dom import minidom
@@ -86,6 +87,20 @@ class DisaAktarimTestleri(unittest.TestCase):
         self.assertIn("1 = Katılıyorum", sorular)
 
 
+    def test_okunamayan_form_excele_bos_satir_olarak_girmez(self):
+        sutunlar = ["form_id", "birlesik_form_sayisi", "OLCEK_01"]
+        satirlar = [
+            {"form_id": "N-1", "birlesik_form_sayisi": "1", "OLCEK_01": "3"},
+            {"form_id": "ESLESMEYEN-1", "birlesik_form_sayisi": "0", "OLCEK_01": ""},
+        ]
+        _, tablo = sonuc_tablosu(sutunlar, satirlar, {})
+        self.assertEqual([s["form_id"] for s in tablo], ["N-1"])
+
+    def test_xmlde_gecersiz_karakter_temizlenir(self):
+        veri = xlsx_yaz([("S", [["h"], ["a\ufffeb\uffff"]])])
+        with zipfile.ZipFile(io.BytesIO(veri)) as z:
+            ElementTree.fromstring(z.read("xl/worksheets/sheet1.xml"))
+
     def test_indirilen_dosyada_karar_verenin_hesabi_yok(self):
         csv_icerik = "\ufeffform_id,alan_kodu,duzelten_kullanici,son_deger\r\nF1,OLCEK_01,ayse,\"3, kesin\"\r\n".encode("utf-8")
         temiz = kisisel_sutunsuz(csv_icerik, "katman_a.csv")
@@ -97,9 +112,28 @@ class DisaAktarimTestleri(unittest.TestCase):
         temiz = kisisel_sutunsuz(jsonl, "katman_a.jsonl").decode("utf-8")
         self.assertNotIn("ayse", temiz)
         self.assertIn("Çok iyi", temiz)
+        # Kırpım ve kaynak yolları bilgisayar hesabını içerir; yalnız dosya adı kalır.
+        yollu = (
+            "form_id,kirpim_referansi,kaynak_goruntu\r\n"
+            "F1,/Users/ayse/Library/x/kirpimlar/F1_UST.png,C:\\Users\\ayse\\tarama.pdf\r\n"
+        ).encode("utf-8")
+        temiz = kisisel_sutunsuz(yollu, "inceleme_kuyrugu.csv").decode("utf-8")
+        self.assertNotIn("ayse", temiz)
+        self.assertIn("F1,F1_UST.png,tarama.pdf", temiz)
+        temiz = kisisel_sutunsuz('{"kirpim_referansi": "/Users/ayse/k.png"}\n'.encode("utf-8"), "katman_a.jsonl")
+        self.assertNotIn("ayse", temiz.decode("utf-8"))
         # Sütun yoksa dosya aynen döner.
         b = "form_id,OLCEK_01\n1,2\n".encode("utf-8")
         self.assertIs(kisisel_sutunsuz(b, "katman_b.csv"), b)
+
+    def test_jsonl_yanit_icerisindeki_unicode_satir_ayiricilarini_korur(self):
+        yanit = "Birinci satır\u2028ikinci satır\u0085son bölüm"
+        kayit = {"form_id": "F1", "duzelten_kullanici": "sentetik-operatör", "son_deger": yanit}
+        icerik = (json.dumps(kayit, ensure_ascii=False) + "\n").encode("utf-8")
+
+        temiz = kisisel_sutunsuz(icerik, "katman_a.jsonl")
+        self.assertEqual(json.loads(temiz), {"form_id": "F1", "son_deger": yanit})
+
 
 if __name__ == "__main__":
     unittest.main()
