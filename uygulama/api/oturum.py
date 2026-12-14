@@ -932,9 +932,18 @@ class OturumYoneticisi:
         if not yol:
             raise ValueError("Kırpım yolu belirtilmedi.")
         aday = Path(yol)
-        hedef = aday.resolve() if aday.is_absolute() else (kirpim_koku / aday).resolve()
+        # macOS/Linux ve Windows yolları her iki sistemde de mutlak sayılır ("/…", "C:\\…", "\\\\sunucu").
+        mutlak = aday.is_absolute() or bool(re.match(r"^([A-Za-z]:)?[\\/]", yol))
+        hedef = aday.resolve() if mutlak else (kirpim_koku / aday).resolve()
         if not hedef.is_relative_to(kirpim_koku):
-            raise PermissionError("Oturum kırpım klasörü dışındaki dosyalara erişim yasak.")
+            # Kayıtlarda tam yol tutulur. Oturum klasörü taşınmış ya da başka bilgisayardan
+            # (Windows yolu) gelmişse dosya bu oturumun kırpım klasöründe adıyla aranır.
+            # Yalnız bu klasördeki dosyalar verilir; göreli "../" kaçışları yine reddedilir.
+            ad = re.split(r"[\\/]", yol)[-1]
+            yedek = (kirpim_koku / ad).resolve() if mutlak and ad else None
+            if yedek is None or yedek.parent != kirpim_koku or not yedek.is_file():
+                raise PermissionError("Oturum kırpım klasörü dışındaki dosyalara erişim yasak.")
+            hedef = yedek
         if not hedef.is_file():
             raise FileNotFoundError(f"Kırpım dosyası bulunamadı: {yol}")
         return hedef
