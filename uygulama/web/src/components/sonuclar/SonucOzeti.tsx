@@ -1,9 +1,9 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import type { TabloSutunu } from "../../api";
 
 /**
  * Özet grafikleri (#103). Tablonun o an gösterdiği formlardan hesaplanır; filtre değişince grafik de değişir.
- * - Ölçek soruları: nötr şıkka ortalanmış yığılmış çubuk (bir uç mavi, öbür uç kırmızı, orta gri).
+ * - Ölçek soruları: her şıkkın kendi sütunu var; çubuklar sütunun sol çizgisinden başlar (sütun genişliği = %100).
  * - Tek seçimli sorular (Cinsiyet gibi): şık başına yatay çubuk, tek renk.
  * Rakamlar tabloda da var; grafik yalnız dağılımı bir bakışta göstermek için.
  */
@@ -82,7 +82,9 @@ export function SonucOzeti({ sutunlar, satirlar, bekleyenler }: Props) {
           ))}
         </div>
       )}
-      {olcekler.length > 0 && <OlcekGrafigi sutunlar={olcekler} satirlar={satirlar} bekliyor={bekliyor} />}
+      {olcekGruplari(olcekler).map((grup) => (
+        <OlcekGrafigi key={grup[0].kod} sutunlar={grup} satirlar={satirlar} bekliyor={bekliyor} />
+      ))}
     </section>
   );
 }
@@ -121,106 +123,89 @@ function TekSecimGrafigi({ sutun, satirlar, bekliyor }: { sutun: TabloSutunu; sa
   );
 }
 
-interface Ipucu {
-  soru: string;
-  etiket: string;
-  sayi: number;
-  pay: number;
-  x: number;
-  y: number;
+/** Aynı şıkları kullanan ölçekler tek başlık altında toplanır; farklı şıklı ölçek kendi sütunlarını alır. */
+function olcekGruplari(olcekler: TabloSutunu[]): TabloSutunu[][] {
+  const gruplar = new Map<string, TabloSutunu[]>();
+  for (const s of olcekler) {
+    const anahtar = JSON.stringify((s.secenekler ?? []).map((o) => [o.kod, o.etiket]));
+    gruplar.set(anahtar, [...(gruplar.get(anahtar) ?? []), s]);
+  }
+  return [...gruplar.values()];
 }
 
 function OlcekGrafigi({ sutunlar, satirlar, bekliyor }: { sutunlar: TabloSutunu[]; satirlar: Record<string, string>[]; bekliyor: Bekliyor }) {
-  const [ipucu, setIpucu] = useState<Ipucu | null>(null);
-
-  // Şık kümesi en çok kullanılan ölçek; gösterge buna göre (formdaki bütün ölçekler genelde aynı şıkları kullanır).
-  const ornek = sutunlar[0].secenekler ?? [];
-  const renkler = olcekRenkleri(ornek.length);
-
+  const secenekler = sutunlar[0].secenekler ?? [];
+  const renkler = olcekRenkleri(secenekler.length);
   const veriler = useMemo(
     () =>
       sutunlar.map((s) => {
-        const secenekler = s.secenekler ?? [];
-        const sayim = secenekler.map((o) => satirlar.filter((r) => r[s.kod] === o.kod || r[s.kod] === o.etiket).length);
-        const n = sayim.reduce((a, b) => a + b, 0);
-        const paylar = sayim.map((x) => (n ? x / n : 0));
-        const k = secenekler.length;
-        const yari = Math.floor(k / 2);
-        const notr = k % 2 ? paylar[yari] : 0;
-        const sol = paylar.slice(0, yari).reduce((a, b) => a + b, 0) + notr / 2;
-        const sag = paylar.slice(k - yari).reduce((a, b) => a + b, 0) + notr / 2;
-        const yanitsiz = yanitsizMetni(yanitsizlar(satirlar, s.kod, bekliyor));
-        return { s, sayim, n, paylar, sol, sag, yanitsiz, renkler: olcekRenkleri(k) };
+        const sayim = (s.secenekler ?? []).map((o) => satirlar.filter((r) => r[s.kod] === o.kod || r[s.kod] === o.etiket).length);
+        return { s, sayim, n: sayim.reduce((a, b) => a + b, 0), yanitsiz: yanitsizMetni(yanitsizlar(satirlar, s.kod, bekliyor)) };
       }),
     [sutunlar, satirlar, bekliyor],
   );
 
-  // Ortak eksen: en uzun sol ve sağ kol sığsın; orta çizgi nötrün ortası.
-  const solAlan = Math.max(0.5, ...veriler.map((v) => v.sol));
-  const sagAlan = Math.max(0.5, ...veriler.map((v) => v.sag));
-  const genislik = solAlan + sagAlan;
-
   return (
-    <figure className="relative space-y-3" onMouseLeave={() => setIpucu(null)}>
+    <figure className="space-y-3">
       <figcaption className="text-sm font-medium">Ölçek soruları</figcaption>
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-label="Şıklar">
-        {ornek.map((o, i) => (
-          <li key={o.kod} className="flex items-center gap-1.5">
-            <span className="size-2.5 rounded-[3px]" style={{ background: renkler[i] }} aria-hidden="true" />
-            {o.etiket}
-          </li>
-        ))}
-      </ul>
-      <ul className="space-y-1.5">
-        {veriler.map(({ s, sayim, n, paylar, sol, yanitsiz, renkler: r }) => {
-          let x = (solAlan - sol) / genislik;
-          return (
-            <li key={s.kod} className="grid grid-cols-[4.5rem_1fr_3.5rem] items-center gap-2 text-xs sm:grid-cols-[minmax(6rem,14rem)_1fr_3.5rem]">
-              <span className="truncate font-medium" title={s.metin}>
-                <span className="sm:hidden">{s.ad}</span>
-                <span className="hidden sm:inline">{s.metin || s.ad}</span>
-              </span>
-              <span className="relative h-5" role="img" aria-label={`${s.metin || s.ad}: ${(s.secenekler ?? []).map((o, i) => `${o.etiket} ${sayim[i]}`).join(", ")}`}>
-                <span className="absolute inset-y-[-2px] w-px bg-border" style={{ left: `${(solAlan / genislik) * 100}%` }} aria-hidden="true" />
-                {n > 0 &&
-                  paylar.map((p, i) => {
-                    const sol = x;
-                    x += p / genislik;
-                    if (!p) return null;
-                    const o = (s.secenekler ?? [])[i];
-                    return (
-                      <span
-                        key={o.kod}
-                        className="absolute inset-y-0 flex items-center justify-center overflow-hidden rounded-[4px] border-x border-card text-[10px] font-medium tabular-nums"
-                        style={{ left: `${sol * 100}%`, width: `${(p / genislik) * 100}%`, background: r[i], color: yaziRengi(r[i]) }}
-                        onMouseEnter={(e) => {
-                          const kutu = (e.currentTarget.closest("figure") as HTMLElement).getBoundingClientRect();
-                          const b = e.currentTarget.getBoundingClientRect();
-                          setIpucu({ soru: s.ad, etiket: o.etiket, sayi: sayim[i], pay: p, x: b.left + b.width / 2 - kutu.left, y: b.top - kutu.top });
-                        }}
-                      >
-                        {p / genislik >= 0.07 ? yuzde(p) : ""}
-                      </span>
-                    );
-                  })}
-                {n === 0 && <span className="absolute inset-y-0 flex items-center text-muted-foreground">yanıt yok</span>}
-              </span>
-              <span className="text-right tabular-nums text-muted-foreground" title={yanitsiz || undefined}>
-                {n} kişi
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-      {ipucu && (
-        <div
-          role="tooltip"
-          className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full rounded-md border border-border bg-popover px-2 py-1 text-xs shadow-md"
-          style={{ left: ipucu.x, top: ipucu.y - 4 }}
-        >
-          <span className="font-medium">{ipucu.soru}</span> · {ipucu.etiket}: {ipucu.sayi} kişi ({yuzde(ipucu.pay)})
-        </div>
-      )}
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[40rem] table-fixed border-collapse text-xs">
+          <colgroup>
+            <col className="w-[26%]" />
+            {secenekler.map((o) => (
+              <col key={o.kod} />
+            ))}
+            <col className="w-14" />
+          </colgroup>
+          <thead>
+            <tr className="align-bottom text-left text-muted-foreground">
+              <th scope="col" className="pb-2 font-normal">
+                <span className="sr-only">Soru</span>
+              </th>
+              {secenekler.map((o, i) => (
+                <th key={o.kod} scope="col" className="border-l border-border px-2 pb-2 font-normal">
+                  <span className="mr-1.5 inline-block size-2.5 rounded-[3px]" style={{ background: renkler[i] }} aria-hidden="true" />
+                  {o.etiket}
+                </th>
+              ))}
+              <th scope="col" className="border-l border-border pb-2 text-right font-normal">
+                Yanıt
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {veriler.map(({ s, sayim, n, yanitsiz }) => (
+              <tr key={s.kod}>
+                <th scope="row" className="truncate py-1 pr-3 text-left font-medium" title={s.metin}>
+                  {s.metin || s.ad}
+                </th>
+                {secenekler.map((o, i) => {
+                  const pay = n ? sayim[i] / n : 0;
+                  const icte = pay >= 0.5;
+                  return (
+                    <td key={o.kod} className="border-l border-border py-1 pr-2" title={`${o.etiket}: ${sayim[i]} kişi (${yuzde(pay)})`}>
+                      {sayim[i] > 0 && (
+                        <span className="flex h-5 items-center gap-1 tabular-nums">
+                          <span
+                            className="flex h-full shrink-0 items-center justify-end rounded-r-[4px] pr-1.5 text-[10px] font-medium"
+                            style={{ width: `${pay * 100}%`, background: renkler[i], color: yaziRengi(renkler[i]) }}
+                          >
+                            {icte && yuzde(pay)}
+                          </span>
+                          {!icte && <span className="text-[10px] font-medium">{yuzde(pay)}</span>}
+                        </span>
+                      )}
+                    </td>
+                  );
+                })}
+                <td className="border-l border-border py-1 text-right tabular-nums text-muted-foreground" title={yanitsiz || undefined}>
+                  {n} kişi
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </figure>
   );
 }
