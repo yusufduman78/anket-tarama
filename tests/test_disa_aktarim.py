@@ -6,7 +6,7 @@ import zipfile
 from xml.dom import minidom
 from xml.etree import ElementTree
 
-from uygulama.api.disa_aktarim import soru_sozlugu, sonuc_excel, sonuc_tablosu, xlsx_yaz
+from uygulama.api.disa_aktarim import kisisel_sutunsuz, soru_sozlugu, sonuc_excel, sonuc_tablosu, xlsx_yaz
 
 GEOMETRI = {
     "ust_alanlar": [{"alan_kodu": "UST_BOLUM", "soru_turu": "kisa_yazi", "etiket": "Bölümü", "secenekler": "[]"}],
@@ -85,6 +85,21 @@ class DisaAktarimTestleri(unittest.TestCase):
         self.assertIn("Birinci soru", sorular)
         self.assertIn("1 = Katılıyorum", sorular)
 
+
+    def test_indirilen_dosyada_karar_verenin_hesabi_yok(self):
+        csv_icerik = "\ufeffform_id,alan_kodu,duzelten_kullanici,son_deger\r\nF1,OLCEK_01,ayse,\"3, kesin\"\r\n".encode("utf-8")
+        temiz = kisisel_sutunsuz(csv_icerik, "katman_a.csv")
+        self.assertTrue(temiz.startswith(b"\xef\xbb\xbf"))
+        self.assertEqual(
+            temiz.decode("utf-8-sig"), 'form_id,alan_kodu,son_deger\r\nF1,OLCEK_01,"3, kesin"\r\n'
+        )
+        jsonl = '{"form_id": "F1", "duzelten_kullanici": "ayse", "son_deger": "Çok iyi"}\n'.encode("utf-8")
+        temiz = kisisel_sutunsuz(jsonl, "katman_a.jsonl").decode("utf-8")
+        self.assertNotIn("ayse", temiz)
+        self.assertIn("Çok iyi", temiz)
+        # Sütun yoksa dosya aynen döner.
+        b = "form_id,OLCEK_01\n1,2\n".encode("utf-8")
+        self.assertIs(kisisel_sutunsuz(b, "katman_b.csv"), b)
 
 if __name__ == "__main__":
     unittest.main()

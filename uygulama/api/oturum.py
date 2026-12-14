@@ -21,7 +21,7 @@ from prototip.inceleme.depo import KABUL_KARARLARI, IncelemeDeposu
 from prototip.sozlesme import okuyucu as sozlesme_okuyucu
 from prototip.sozlesme.nusha_kodu import nusha_kodu_sozlesmesini_dogrula
 
-from .disa_aktarim import soru_sozlugu, sonuc_excel, sonuc_tablosu
+from .disa_aktarim import kisisel_sutunsuz, soru_sozlugu, sonuc_excel, sonuc_tablosu
 
 # PyMuPDF aynı anda birden çok iş parçacığından kullanılamaz; yalnızca PDF açan/çizen adımlar bu kilidi alır
 # (el yazısı modeli beklenirken kilit serbest bırakılır).
@@ -1012,3 +1012,8 @@ class OturumYoneticisi:
         if not yol.is_file():
             raise FileNotFoundError(f"Dosya bulunamadı: {dosya_adi}")
         return yol, INDIRILEBILIR_DOSYALAR[dosya_adi]
+
+    def indirilecek_icerik(self, oturum_id: str, dosya_adi: str) -> tuple[bytes, str]:
+        """İndirilen çıktı; kararı verenin bilgisayar hesabı çıkarılmış olarak (#137)."""
+        yol, media_type = self.indirilebilir_dosya_yolu(oturum_id, dosya_adi)
+        return kisisel_sutunsuz(yol.read_bytes(), dosya_adi), media_type
