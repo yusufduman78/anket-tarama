@@ -250,11 +250,16 @@ class TopluOkumaTesti(unittest.TestCase):
     def test_form_isleyici_her_formu_alir_ve_goruntuler_birikmez(self) -> None:
         karisik = [self.g38[1], self.g37[0], self.g37[1], self.g38[0]]
         gelenler: list[tuple[str, list[int]]] = []
+        toplamlar: list[int] = []
 
         def isle(form: dict) -> None:
+            self.assertEqual(toplamlar, [2])
             gelenler.append((form["form_id"], sorted(form["hizali_sayfalar"])))
 
-        sonuc = o.toplu_oku(karisik, self.s_v2, hizali_sayfalari_ekle=True, form_isleyici=isle)
+        sonuc = o.toplu_oku(
+            karisik, self.s_v2, hizali_sayfalari_ekle=True, form_isleyici=isle,
+            gruplama_tamamlandi=toplamlar.append,
+        )
         self.assertEqual(gelenler, [("N-000037", [1, 2]), ("N-000038", [1, 2])])
         for form in sonuc["formlar"]:
             self.assertNotIn("hizali_sayfalar", form)

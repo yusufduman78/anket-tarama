@@ -92,6 +92,9 @@ ESIK_PROFILLERI: list[dict] = [
 _ESIK_ANAHTARLARI = ("ISARET_ESIK", "BELIRSIZ_ESIK", "FARK_ESIK", "KORIDOR_ALAN_ESIK_MM2")
 
 
+ZOR_VAKA_SAYISI = sum(1 for m in SATIR_PLANI if m["grup"] == "zor_vaka_inceleme")
+
+
 @contextmanager
 def _esik_ayarla(ayar: dict):
     """Ölçüm süresince `prototip.sozlesme.okuyucu` eşiklerini geçici olarak değiştir ve geri yükle."""
@@ -322,7 +325,7 @@ def markdown_ozet(rapor: dict) -> str:
         for kosul, m in kayit_p["sentetik"].items():
             satirlar.append(
                 f"| `{ad}` | `{kosul}` | {m['dogru_oto']}/26 | {m['yanlis_oto']}/{m['oto_toplam']} | "
-                f"{m['inceleme']}/26 | {m['zor_vaka_yakalanan']}/6 | {m['hafif_kursun_dogru']}/3 | {m['bos_dogru']}/3 |"
+                f"{m['inceleme']}/26 | {m['zor_vaka_yakalanan']}/{ZOR_VAKA_SAYISI} | {m['hafif_kursun_dogru']}/3 | {m['bos_dogru']}/3 |"
             )
 
     if rapor["fiziksel_formlar"]:
