@@ -95,7 +95,7 @@ def sonuc_tablosu(sutunlar: list[str], satirlar: list[dict], sozluk: dict[str, d
 # --- En küçük geçerli .xlsx yazıcısı -------------------------------------------------------------
 
 _YASAK_KARAKTER = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f]")
-_SAYI = re.compile(r"-?(0|[1-9]\d*)(\.\d+)?")  # baştaki sıfır korunur (ör. "0532…")
+_OLCEK_SAYISI = re.compile(r"[1-9][0-9]{0,13}")
 
 
 def _sutun_harfi(i: int) -> str:
@@ -109,7 +109,7 @@ def _sutun_harfi(i: int) -> str:
 
 def _hucre(ref: str, deger, kalin: bool) -> str:
     stil = ' s="1"' if kalin else ""
-    if isinstance(deger, (int, float)) or (isinstance(deger, str) and _SAYI.fullmatch(deger) and len(deger) < 15):
+    if isinstance(deger, (int, float)):
         return f'<c r="{ref}"{stil}><v>{deger}</v></c>'
     metin = escape(_YASAK_KARAKTER.sub("", str(deger)))
     return f'<c r="{ref}" t="inlineStr"{stil}><is><t xml:space="preserve">{metin}</t></is></c>'
@@ -210,7 +210,17 @@ def xlsx_yaz(sayfalar: list[tuple[str, list[list]]]) -> bytes:
 
 def sonuc_excel(basliklar: list[dict], satirlar: list[dict], sozluk: dict[str, dict]) -> bytes:
     """İki sayfa: "Yanıtlar" (form başına bir satır) ve "Sorular" (sütun adı → soru metni, seçenekler)."""
-    yanitlar = [[b["ad"] for b in basliklar]] + [[s.get(b["kod"], "") for b in basliklar] for s in satirlar]
+    olcek_kodlari = {kod for kod, bilgi in sozluk.items() if bilgi["tur"] == "olcek"}
+    yanitlar: list[list[str | int]] = [[b["ad"] for b in basliklar]]
+    for satir in satirlar:
+        hucreler: list[str | int] = []
+        for baslik in basliklar:
+            kod = baslik["kod"]
+            deger = satir.get(kod, "")
+            if kod in olcek_kodlari and isinstance(deger, str) and _OLCEK_SAYISI.fullmatch(deger):
+                deger = int(deger)
+            hucreler.append(deger)
+        yanitlar.append(hucreler)
     sorular = [["Sütun", "Soru", "Seçenekler", "Kod"]]
     for b in basliklar:
         if b["kod"] == "form_id":
