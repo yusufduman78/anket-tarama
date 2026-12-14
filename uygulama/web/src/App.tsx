@@ -14,11 +14,10 @@ import {
 } from "./api";
 import { AyarlarEkrani } from "./components/AyarlarEkrani";
 import { Logo } from "./components/Logo";
-import { BaskiEkrani } from "./components/BaskiEkrani";
+import { FormlarEkrani } from "./components/FormlarEkrani";
 import { IncelemeEkrani } from "./components/IncelemeEkrani";
 import { OkumaBekleniyor } from "./components/OkumaBekleniyor";
 import { OkumaOnizleme } from "./components/OkumaOnizleme";
-import { SablonStudyosu } from "./components/SablonStudyosu";
 import { SonuclarEkrani } from "./components/SonuclarEkrani";
 import { YuklemeEkrani } from "./components/YuklemeEkrani";
 import { Alert, AlertDescription } from "./components/ui/alert";
@@ -269,12 +268,8 @@ export default function App() {
               )}
             </TabsContent>
 
-            <TabsContent value="sablon-studyosu">
-              <SablonStudyosu onSablonKaydedildi={handleSablonKaydedildi} />
-            </TabsContent>
-
-            <TabsContent value="form-bas">
-              <BaskiEkrani sablonlar={sablonlar} />
+            <TabsContent value="formlar">
+              <FormlarEkrani sablonlar={sablonlar} onSablonKaydedildi={handleSablonKaydedildi} />
             </TabsContent>
 
             <TabsContent value="okuma-onizleme">

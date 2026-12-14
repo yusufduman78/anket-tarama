@@ -1,7 +1,7 @@
 import { closestCenter, DndContext, type DragEndEvent, KeyboardSensor, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { AlertTriangle, CheckCircle2, Download, GripVertical, Loader2, Plus, Save, Trash2, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Download, GripVertical, Loader2, Plus, Printer, Save, Trash2, X } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import {
   type FormTanimi,
@@ -20,6 +20,8 @@ import { SORU_GRUPLARI, type SoruGrubu, soruEkle, taslakAc, taslakGecerli } from
 
 interface Props {
   onSablonKaydedildi: () => void;
+  /** Kaydedilen formu basmaya geç (Formlar ekranı). */
+  onBas?: (sablonId: string) => void;
 }
 
 const TASLAK_ANAHTARI = "anket-tarama.studyo-taslak";
@@ -60,7 +62,13 @@ function taslakYaz(tanim: FormTanimi) {
   }
 }
 
-export function SablonStudyosu({ onSablonKaydedildi }: Props) {
+const GRUP_TURU: Partial<Record<SoruGrubu, string>> = {
+  ust_alanlar: "kisa_yazi",
+  olcek_sorulari: "olcek",
+  acik_uclu_sorular: "acik_uclu",
+};
+
+export function SablonStudyosu({ onSablonKaydedildi, onBas }: Props) {
   const [baslangic, setBaslangic] = useState<StudyoBaslangici | null>(null);
   const [tanim, setTanim] = useState<FormTanimi | null>(null);
   const [onizleme, setOnizleme] = useState<StudyoOnizlemesi | null>(null);
@@ -219,7 +227,8 @@ export function SablonStudyosu({ onSablonKaydedildi }: Props) {
               soru={soru}
               yol={`${grup}/${i}`}
               sira={i + 1}
-              tur={baslangic.soru_turleri.find((t) => t.tur === soru.soru_turu)}
+              // Sabit gruplarda (üst bilgi, ölçek, açık uçlu) tür yazılmaz; gruptan anlaşılır.
+              tur={baslangic.soru_turleri.find((t) => t.tur === (soru.soru_turu ?? GRUP_TURU[grup]))}
               metinAnahtari={grup === "ust_alanlar" || (soru.metin === undefined && soru.etiket !== undefined) ? "etiket" : "metin"}
               secili={soru.alan_kodu === seciliKod}
               sorunlar={sorunlar}
@@ -233,6 +242,19 @@ export function SablonStudyosu({ onSablonKaydedildi }: Props) {
     </DndContext>
   );
 
+  // Kullanıcıya alan kodu (OLCEK_08) değil, sorunun kendisi gösterilir (#103).
+  const soruBul = (kod: string): Soru | null => {
+    for (const grup of SORU_GRUPLARI) {
+      const bulunan = tanim[grup]?.find((s) => s.alan_kodu === kod);
+      if (bulunan) return bulunan;
+    }
+    return null;
+  };
+  const soruAdi = (soru: Soru): string => {
+    const metin = (soru.metin || soru.etiket || "").trim();
+    return metin ? (metin.length > 40 ? `“${metin.slice(0, 40)}…”` : `“${metin}”`) : "Adsız soru";
+  };
+
   const ekleDugmesi = (grup: SoruGrubu, tur: string, ad: string) => (
     <button key={tur} type="button" onClick={() => ekle(grup, tur)} className="inline-flex items-center gap-1 rounded-lg border border-dashed border-slate-400 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
       <Plus className="h-3.5 w-3.5" aria-hidden="true" /> {ad}
@@ -244,12 +266,14 @@ export function SablonStudyosu({ onSablonKaydedildi }: Props) {
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3">
           <label className="flex items-center gap-2 text-xs text-slate-600">
-            Baştan başla:
+            Yeniden başla:
             <select value="" onChange={(e) => e.target.value && yeniTaslak(e.target.value)} className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-slate-800">
               <option value="">seçin</option>
               <option value="bos">Boş form</option>
               {baslangic.yerlesik_tanimlar.map((t) => (
-                <option key={t.sablon_surumu} value={t.sablon_surumu}>{t.sablon_surumu} kopyası</option>
+                <option key={t.sablon_surumu} value={t.sablon_surumu}>
+                  {t.baslik || t.sablon_surumu} örneği{t.nusha_kodu ? " (numaralı)" : ""}
+                </option>
               ))}
             </select>
           </label>
@@ -263,21 +287,20 @@ export function SablonStudyosu({ onSablonKaydedildi }: Props) {
         {kayit && (
           <div role="status" className="rounded-xl border border-green-300 bg-green-50 px-4 py-3 text-sm text-green-900">
             <p className="flex items-center gap-2 font-semibold"><CheckCircle2 className="h-4 w-4" aria-hidden="true" /> {kayit.sablon_surumu} kaydedildi ({kayit.toplam_sayfa} sayfa).</p>
-            <p className="mt-1">
-              {tanim.nusha_kodu
-                ? "Numaralı kâğıtları Form Bas ekranından kaç kişi için gerektiğini yazarak alın; dönen taramaları Tara ekranında okutun."
-                : "Bu formu basabilir, dönen taramaları Tara ekranında okutabilirsiniz."}{" "}
-              Kaydedilen form değiştirilemez; değişiklik için yeni ad verin.
-            </p>
-            <p className="mt-2 flex flex-wrap gap-3">
-              <a className="inline-flex items-center gap-1 font-semibold underline" href={sablonDosyaUrl(kayit.sablon_surumu, "sablon.pdf")}><Download className="h-4 w-4" aria-hidden="true" /> Boş şablon PDF'i</a>
-              <a className="inline-flex items-center gap-1 font-semibold underline" href={sablonDosyaUrl(kayit.sablon_surumu, "geometri.json")}><Download className="h-4 w-4" aria-hidden="true" /> geometri.json</a>
+            <p className="mt-2 flex flex-wrap items-center gap-3">
+              {tanim.nusha_kodu && onBas ? (
+                <button type="button" onClick={() => onBas(kayit.sablon_surumu)} className="inline-flex items-center gap-1.5 rounded-lg bg-marka-700 px-3 py-1.5 font-semibold text-white hover:bg-marka-800">
+                  <Printer className="h-4 w-4" aria-hidden="true" /> Bas
+                </button>
+              ) : (
+                <a className="inline-flex items-center gap-1 font-semibold underline" href={sablonDosyaUrl(kayit.sablon_surumu, "sablon.pdf")}><Download className="h-4 w-4" aria-hidden="true" /> Boş form PDF'i</a>
+              )}
             </p>
           </div>
         )}
         {silinen && (
           <p role="status" className="flex items-center justify-between rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm text-slate-700">
-            {silinen.soru.alan_kodu} silindi.
+            {soruAdi(silinen.soru)} silindi.
             <button type="button" onClick={geriAl} className="font-semibold text-marka-800 underline">Geri al</button>
           </p>
         )}
@@ -285,7 +308,10 @@ export function SablonStudyosu({ onSablonKaydedildi }: Props) {
           <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
             <p className="flex items-center gap-2 font-semibold"><AlertTriangle className="h-4 w-4" aria-hidden="true" /> Kaydetmeden önce düzeltilecek {sorunlar.length} şey var:</p>
             <ul className="mt-1 list-disc space-y-0.5 pl-6">
-              {sorunlar.slice(0, 8).map((s, i) => <li key={i}>{s.alan_kodu && <strong>{s.alan_kodu}: </strong>}{s.mesaj}</li>)}
+              {sorunlar.slice(0, 8).map((s, i) => {
+                const soru = s.alan_kodu ? soruBul(s.alan_kodu) : null;
+                return <li key={i}>{soru && <strong>{soruAdi(soru)}: </strong>}{s.mesaj}</li>;
+              })}
               {sorunlar.length > 8 && <li>ve {sorunlar.length - 8} tane daha</li>}
             </ul>
           </div>
@@ -305,7 +331,7 @@ export function SablonStudyosu({ onSablonKaydedildi }: Props) {
             <span>
               <span className="font-semibold">Her kâğıda nüsha numarası bas</span>
               <span className="block text-xs text-slate-600">
-                Karışık taranan kâğıtlar formlara kendiliğinden ayrılır. Numaralı kâğıtlar Form Bas ekranından alınır; fotokopi çekilmemeli.
+                Karışık taranan kâğıtlar formlara kendiliğinden ayrılır. Numaralı kâğıtlar Formlar ekranından basılır; fotokopi çekilmemeli.
               </span>
             </span>
           </label>
@@ -462,7 +488,7 @@ function SoruSatiri({ soru, yol, sira, tur, metinAnahtari, secili, sorunlar, onD
       <div className="flex items-start gap-1.5">
         <button type="button" ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label={`${sira}. soruyu taşı`} className="mt-1 cursor-grab touch-none rounded p-1 text-slate-400 hover:bg-slate-100"><GripVertical className="h-4 w-4" aria-hidden="true" /></button>
         <div className="min-w-0 flex-1 space-y-2">
-          <label htmlFor={id} className="flex items-center gap-2 text-xs text-slate-500">{sira}. {tur?.ad} <code className="text-[11px]">{soru.alan_kodu}</code></label>
+          <label htmlFor={id} className="flex items-center gap-2 text-xs text-slate-500">{sira}. {tur?.ad}</label>
           <textarea id={id} rows={1} value={soru[metinAnahtari] ?? ""} aria-invalid={kendi.length > 0} onChange={(e) => onDegis({ [metinAnahtari]: e.target.value })} className={`${GIRDI} field-sizing-content resize-none ${kendi.length ? "border-amber-600" : "border-slate-300"}`} />
           {kendi.map((s, i) => <p key={i} className="text-xs text-amber-800">{s.mesaj}</p>)}
           {soru.secenekler && (

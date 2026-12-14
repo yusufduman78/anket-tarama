@@ -271,7 +271,7 @@ class OturumYoneticisi:
         kayitlilar = [
             {
                 "id": yol.parent.name,
-                "ad": f"{yol.parent.name} (Stüdyo)",
+                "ad": yol.parent.name,
                 "aciklama": "Şablon Stüdyosu'nda kaydedilen form",
                 "geometri": yol,
                 "sablon_pdf": yol.parent / "sablon.pdf",

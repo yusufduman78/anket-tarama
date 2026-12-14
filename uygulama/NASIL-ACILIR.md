@@ -26,7 +26,7 @@ Kapatmak için pencerede **Ctrl+C** yapın ya da pencereyi kapatın. Model indir
 
 ## Kullanım
 
-1. **Form Bas:** "Kaç kişi?" yazın, numaralı PDF'i indirip yazıcıdan basın. Fotokopi çekmeyin: her kâğıdın numarası farklıdır.
+1. **Formlar:** "Kaç kişi?" yazın, numaralı PDF'i indirip yazıcıdan basın. Fotokopi çekmeyin: her kâğıdın numarası farklıdır.
 2. Formlar doldurulunca hepsini **istediğiniz sırayla tek PDF olarak** tarayın.
 3. **Tarama Yükle:** PDF'i seçip "Oku"ya basın. Şablon (aday-v2) ve el yazısı motoru (hibrit) hazır gelir. "Beklenen nüsha aralığı"na basılan aralığı yazarsanız eksik ya da tekrarlanan kâğıtlar raporlanır.
 4. **İnceleme:** Belirsiz işaretler ve el yazısı alanları önerisiyle gelir; Enter ile onaylayın ya da düzeltin.
