@@ -142,6 +142,17 @@ class WebUygulamaTestleri(unittest.TestCase):
             self.assertEqual(png.headers["content-type"], "image/png")
             self.assertTrue(png.content.startswith(b"\x89PNG"))
 
+            # Oturum klasörü taşınınca kayıttaki eski tam yol yine aynı kırpımı bulmalı.
+            kirpim_adi = olcek_02["kirpim_referansi"].replace("\\", "/").split("/")[-1]
+            for eski_yol in (
+                f"/baska/bilgisayar/oturumlar/{oturum_id}/kirpimlar/{kirpim_adi}",
+                f"C:\\Users\\biri\\AppData\\oturumlar\\{oturum_id}\\kirpimlar\\{kirpim_adi}",
+            ):
+                tasinmis = client.get(f"/api/oturumlar/{oturum_id}/kirpim", params={"yol": eski_yol})
+                self.assertEqual(tasinmis.status_code, 200, eski_yol)
+            olmayan = client.get(f"/api/oturumlar/{oturum_id}/kirpim", params={"yol": "/etc/passwd"})
+            self.assertEqual(olmayan.status_code, 403)
+
             # Kırpım klasörü dışına çıkma (path traversal) engellenmeli
             kacak = client.get(f"/api/oturumlar/{oturum_id}/kirpim", params={"yol": "../../oturum.json"})
             self.assertEqual(kacak.status_code, 403)
