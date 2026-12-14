@@ -91,6 +91,7 @@ export function SonuclarEkrani({ oturumId, onIncelemeyeGit }: Props) {
   const tablodakiler = new Set(satirlar.map((s) => s.form_id));
   // Okunamayan formlar dışa aktarımda yok; tabloda durumlarıyla yine görünsünler.
   const okunamayanlar = formlar.filter((f) => !tablodakiler.has(f.form_id));
+  const excelDisindaKalan = okunamayanlar.filter((f) => f.okuma_durumu === "hata").length;
   const bekleyen = veri.ozet.bekleyen;
   const zaman = new Date(veri.oturum.olusturma_zamani_utc);
   const formSayisi = formlar.length || satirlar.length;
@@ -112,6 +113,15 @@ export function SonuclarEkrani({ oturumId, onIncelemeyeGit }: Props) {
         </Button>
       </div>
 
+      {excelDisindaKalan > 0 && (
+        <p role="status" className="flex items-center gap-2 rounded-xl border border-uyari/30 bg-uyari/10 px-4 py-3 text-sm text-uyari">
+          <CircleAlert className="size-4 shrink-0" aria-hidden="true" />
+          <span>
+            <strong>{excelDisindaKalan} form</strong> okunamadı ve Excel dosyasına eklenmedi.
+          </span>
+        </p>
+      )}
+
       {bekleyen > 0 ? (
         <div
           role="status"
@@ -127,7 +137,7 @@ export function SonuclarEkrani({ oturumId, onIncelemeyeGit }: Props) {
             İncelemeye git
           </Button>
         </div>
-      ) : (
+      ) : excelDisindaKalan === 0 && (
         <p role="status" className="flex items-center gap-2 rounded-xl border border-basari/30 bg-basari/10 px-4 py-3 text-sm text-basari">
           <CircleCheck className="size-4 shrink-0" aria-hidden="true" />
           Bütün alanlar kesinleşti.
