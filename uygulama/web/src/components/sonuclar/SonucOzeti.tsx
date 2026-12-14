@@ -1,33 +1,18 @@
-import { useMemo } from "react";
+import { ChartPie } from "lucide-react";
+import { type MouseEvent, useMemo, useRef, useState } from "react";
 import type { TabloSutunu } from "../../api";
+import { olcekRenkleri, sirasizRenkler, yaziRengi, yuzde } from "./renkler";
+import { type SoruDagilimi, SoruPastasi } from "./SoruPastasi";
 
 /**
  * Özet grafikleri (#103). Tablonun o an gösterdiği formlardan hesaplanır; filtre değişince grafik de değişir.
  * - Ölçek soruları: her şıkkın kendi sütunu var; çubuklar sütunun sol çizgisinden başlar (sütun genişliği = %100).
  * - Tek seçimli sorular (Cinsiyet gibi): şık başına yatay çubuk, tek renk.
+ * - Bir soruya tıklanınca o sorunun pasta grafiği açılır.
  * Rakamlar tabloda da var; grafik yalnız dağılımı bir bakışta göstermek için.
  */
 
-// Ölçek renkleri: iki uç (mavi ↔ kırmızı) ve gri orta. Doğrulayıcıyla denetlendi (CVD ΔE ≥ 12).
-const UC_A = ["#1f5fae", "#7aaee8"];
-const UC_B = ["#f08f8f", "#c0302f"];
-const NOTR = "#d4d4d4";
 const TEK_RENK = "#1f5fae";
-
-function olcekRenkleri(n: number): string[] {
-  const yari = Math.floor(n / 2);
-  const sol = Array.from({ length: yari }, (_, i) => (yari === 1 ? UC_A[0] : UC_A[Math.round((i * (UC_A.length - 1)) / (yari - 1))]));
-  const sag = Array.from({ length: yari }, (_, i) => (yari === 1 ? UC_B[1] : UC_B[Math.round((i * (UC_B.length - 1)) / (yari - 1))]));
-  return n % 2 ? [...sol, NOTR, ...sag] : [...sol, ...sag];
-}
-
-/** Açık zemin üstünde koyu, koyu zemin üstünde beyaz yazı. */
-function yaziRengi(hex: string): string {
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.5 ? "#1a1a1a" : "#ffffff";
-}
-
-const yuzde = (x: number) => `%${Math.round(x * 100)}`;
 
 interface Props {
   sutunlar: TabloSutunu[];
@@ -37,6 +22,24 @@ interface Props {
 }
 
 type Bekliyor = (satir: Record<string, string>, kod: string) => boolean;
+
+type SoruAc = (e: MouseEvent<HTMLElement>, dagilim: SoruDagilimi) => void;
+
+/** Soru adı: klavyeyle de açılabilsin diye düğme. Tıklama, satırın ya da grafiğin kendi işleyicisine çıkar. */
+function SoruDugmesi({ metin, title }: { metin: string; title: string }) {
+  return (
+    <button
+      type="button"
+      data-soru-ac
+      aria-haspopup="dialog"
+      title={title}
+      className="flex max-w-full cursor-pointer items-center gap-1.5 rounded-sm text-left font-medium hover:underline focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+    >
+      <ChartPie className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <span className="truncate">{metin}</span>
+    </button>
+  );
+}
 
 /** Yanıtsız hücreleri ayırır: incelemede bekleyen ve gerçekten boş bırakılan. */
 function yanitsizlar(satirlar: Record<string, string>[], kod: string, bekliyor: Bekliyor) {
@@ -61,6 +64,12 @@ export function SonucOzeti({ sutunlar, satirlar, bekleyenler }: Props) {
   }, [bekleyenler]);
   const olcekler = sutunlar.filter((s) => s.tur === "olcek" && (s.secenekler?.length ?? 0) >= 2);
   const tekSecimler = sutunlar.filter((s) => (s.tur === "tek_secim" || s.tur === "evet_hayir") && (s.secenekler?.length ?? 0) >= 2);
+  const [acik, setAcik] = useState<SoruDagilimi | null>(null);
+  const odak = useRef<HTMLElement | null>(null);
+  const soruAc: SoruAc = (e, dagilim) => {
+    odak.current = e.currentTarget.querySelector<HTMLElement>("[data-soru-ac]");
+    setAcik(dagilim);
+  };
   if (!satirlar.length || (!olcekler.length && !tekSecimler.length)) return null;
   const incelemedeVar = [...olcekler, ...tekSecimler].some((s) => satirlar.some((r) => !r[s.kod] && bekliyor(r, s.kod)));
 
@@ -78,27 +87,41 @@ export function SonucOzeti({ sutunlar, satirlar, bekleyenler }: Props) {
       {tekSecimler.length > 0 && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {tekSecimler.map((s) => (
-            <TekSecimGrafigi key={s.kod} sutun={s} satirlar={satirlar} bekliyor={bekliyor} />
+            <TekSecimGrafigi key={s.kod} sutun={s} satirlar={satirlar} bekliyor={bekliyor} onAc={soruAc} />
           ))}
         </div>
       )}
       {olcekGruplari(olcekler).map((grup) => (
-        <OlcekGrafigi key={grup[0].kod} sutunlar={grup} satirlar={satirlar} bekliyor={bekliyor} />
+        <OlcekGrafigi key={grup[0].kod} sutunlar={grup} satirlar={satirlar} bekliyor={bekliyor} onAc={soruAc} />
       ))}
+      <SoruPastasi dagilim={acik} onKapat={() => setAcik(null)} onOdak={() => odak.current?.focus()} />
     </section>
   );
 }
 
-function TekSecimGrafigi({ sutun, satirlar, bekliyor }: { sutun: TabloSutunu; satirlar: Record<string, string>[]; bekliyor: Bekliyor }) {
+function TekSecimGrafigi({
+  sutun,
+  satirlar,
+  bekliyor,
+  onAc,
+}: {
+  sutun: TabloSutunu;
+  satirlar: Record<string, string>[];
+  bekliyor: Bekliyor;
+  onAc: SoruAc;
+}) {
   const secenekler = sutun.secenekler ?? [];
   const sayim = secenekler.map((o) => satirlar.filter((r) => r[sutun.kod] === o.etiket || r[sutun.kod] === o.kod).length);
   const yanitli = sayim.reduce((a, b) => a + b, 0);
   const yanitsiz = yanitsizMetni(yanitsizlar(satirlar, sutun.kod, bekliyor));
   const enCok = Math.max(1, ...sayim);
   return (
-    <figure className="space-y-2">
-      <figcaption className="text-sm font-medium" title={sutun.metin}>
-        {sutun.ad}
+    <figure
+      className="-m-2 cursor-pointer space-y-2 rounded-lg p-2 hover:bg-muted/40"
+      onClick={(e) => onAc(e, { baslik: sutun.metin || sutun.ad, secenekler, sayim, renkler: sirasizRenkler(secenekler.length), yanitsiz })}
+    >
+      <figcaption className="text-sm">
+        <SoruDugmesi metin={sutun.ad} title={sutun.metin} />
       </figcaption>
       {/* Izgara listede kurulur; satırlar onu paylaşır, böylece bütün çubuklar aynı yerden başlar ve aynı ölçektedir. */}
       <ul className="grid grid-cols-[auto_1fr_auto] gap-x-2 gap-y-1.5">
@@ -133,7 +156,17 @@ function olcekGruplari(olcekler: TabloSutunu[]): TabloSutunu[][] {
   return [...gruplar.values()];
 }
 
-function OlcekGrafigi({ sutunlar, satirlar, bekliyor }: { sutunlar: TabloSutunu[]; satirlar: Record<string, string>[]; bekliyor: Bekliyor }) {
+function OlcekGrafigi({
+  sutunlar,
+  satirlar,
+  bekliyor,
+  onAc,
+}: {
+  sutunlar: TabloSutunu[];
+  satirlar: Record<string, string>[];
+  bekliyor: Bekliyor;
+  onAc: SoruAc;
+}) {
   const secenekler = sutunlar[0].secenekler ?? [];
   const renkler = olcekRenkleri(secenekler.length);
   const veriler = useMemo(
@@ -147,7 +180,10 @@ function OlcekGrafigi({ sutunlar, satirlar, bekliyor }: { sutunlar: TabloSutunu[
 
   return (
     <figure className="space-y-3">
-      <figcaption className="text-sm font-medium">Ölçek soruları</figcaption>
+      <figcaption className="flex flex-wrap items-baseline gap-x-2 text-sm font-medium">
+        Ölçek soruları
+        <span className="text-xs font-normal text-muted-foreground">Pasta grafiği için soruya tıklayın</span>
+      </figcaption>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[40rem] table-fixed border-collapse text-xs">
           <colgroup>
@@ -175,9 +211,13 @@ function OlcekGrafigi({ sutunlar, satirlar, bekliyor }: { sutunlar: TabloSutunu[
           </thead>
           <tbody>
             {veriler.map(({ s, sayim, n, yanitsiz }) => (
-              <tr key={s.kod}>
-                <th scope="row" className="truncate py-1 pr-3 text-left font-medium" title={s.metin}>
-                  {s.metin || s.ad}
+              <tr
+                key={s.kod}
+                className="cursor-pointer hover:bg-muted/40"
+                onClick={(e) => onAc(e, { baslik: s.metin || s.ad, secenekler, sayim, renkler, yanitsiz })}
+              >
+                <th scope="row" className="py-1 pr-3 text-left">
+                  <SoruDugmesi metin={s.metin || s.ad} title={s.metin} />
                 </th>
                 {secenekler.map((o, i) => {
                   const pay = n ? sayim[i] / n : 0;
