@@ -110,6 +110,10 @@ export interface OkumaIlerlemesi {
 
 export interface ElYazisiDurum {
   ollama_erisilebilir: boolean;
+  /** Ollama bu bilgisayarda kurulu mu (kapalı olsa bile). */
+  ollama_kurulu?: boolean;
+  /** Kapalı bulunduğu için uygulama az önce başlattı; birkaç saniye sonra hazır olur. */
+  ollama_baslatiliyor?: boolean;
   kurulu_modeller: string[];
   varsayilan_kisa_model: string;
   varsayilan_acik_model: string;
@@ -196,8 +200,17 @@ export interface SaglikYaniti {
   eklentiler: EklentiTanimi[];
 }
 
+export const BAGLANTI_YOK = "Uygulamaya ulaşılamıyor. Uygulama penceresi kapanmış olabilir; yeniden başlatıp sayfayı yenileyin.";
+
 async function jsonIstek<T>(url: string, init?: RequestInit): Promise<T> {
-  const yanit = await fetch(url, init);
+  let yanit: Response;
+  try {
+    yanit = await fetch(url, init);
+  } catch (err) {
+    // Tarayıcının "Load failed" / "Failed to fetch" iletisi yerine anlaşılır Türkçe metin.
+    if (err instanceof DOMException && err.name === "AbortError") throw err;
+    throw new Error(BAGLANTI_YOK);
+  }
   if (!yanit.ok) {
     let mesaj = `HTTP ${yanit.status}`;
     try {
@@ -305,7 +318,8 @@ export function kararGonder(
     form_id: string;
     alan_kodu: string;
     islem: string;
-    operator: string;
+    /** Verilmezse sunucu bilgisayarın kullanıcı adını yazar (#103). */
+    operator?: string;
     son_deger: string | null;
     /** Kartın ekranda açıldığı an (ISO, UTC); karar süresi günlüğe yazılır (#103). */
     acilis_utc?: string | null;
@@ -324,7 +338,7 @@ export function kararGonder(
 /** Alanın son kararını geri alır; alan karardan önceki hâline (çoğunlukla incelemeye) döner. */
 export function kararGeriAl(
   oturumId: string,
-  payload: { form_id: string; alan_kodu: string; operator: string },
+  payload: { form_id: string; alan_kodu: string; operator?: string },
 ): Promise<{ satir: Record<string, unknown>; ozet: IncelemeOzeti }> {
   return jsonIstek<{ satir: Record<string, unknown>; ozet: IncelemeOzeti }>(
     `/api/oturumlar/${encodeURIComponent(oturumId)}/karar/geri-al`,

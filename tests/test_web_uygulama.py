@@ -903,6 +903,52 @@ class WebUygulamaTestleri(unittest.TestCase):
                 durum = client.get("/api/elyazisi/durum").json()
             self.assertEqual(durum["ayarlar"]["acik_model"], "acik:2b")
 
+    def test_kapali_ollama_uygulamaca_baslatilir(self):
+        """Ollama kapalıysa durum sorgusu onu başlatır; testte varsayılan kapalı, sık deneme yapılmaz (#103)."""
+        from uygulama.api import ollama_baslatici as ob
+
+        with mock.patch.object(ob, "ollama_komutu_bul", return_value="/x/ollama"), \
+                mock.patch.object(ob.subprocess, "Popen") as popen:
+            self.assertFalse(ob.OllamaBaslatici(etkin=False).baslat())
+            popen.assert_not_called()
+            b = ob.OllamaBaslatici()
+            self.assertTrue(b.baslat())
+            self.assertTrue(b.baslat())  # pencere içinde ikinci kez süreç açılmaz
+            popen.assert_called_once()
+            self.assertEqual(popen.call_args.args[0], ["/x/ollama", "serve"])
+        with mock.patch.object(ob, "ollama_komutu_bul", return_value=None):
+            self.assertFalse(ob.OllamaBaslatici().baslat())
+
+        with tempfile.TemporaryDirectory() as tmp:
+            app = uygulama_olustur(oturum_koku=Path(tmp) / "oturumlar", web_dist=Path(tmp) / "bos_dist",
+                                   ollama_otomatik_baslat=True)
+            client = TestClient(app, base_url="http://127.0.0.1")
+            with mock.patch("uygulama.api.sunucu.ollama_modellerini_listele", return_value=(False, [])), \
+                    mock.patch.object(ob, "ollama_komutu_bul", return_value="/x/ollama"), \
+                    mock.patch.object(ob.subprocess, "Popen") as popen:
+                durum = client.get("/api/elyazisi/durum").json()
+            self.assertTrue(durum["ollama_baslatiliyor"])
+            self.assertTrue(durum["ollama_kurulu"])
+            popen.assert_called_once()
+            with mock.patch("uygulama.api.sunucu.ollama_modellerini_listele", return_value=(True, ["m"])), \
+                    mock.patch.object(ob.subprocess, "Popen") as popen:
+                durum = client.get("/api/elyazisi/durum").json()
+            self.assertFalse(durum["ollama_baslatiliyor"])
+            popen.assert_not_called()
+
+    def test_karar_veren_bilgisayar_kullanicisindan_gelir(self):
+        """Operatör ekranda sorulmaz; istek göndermezse bilgisayarın kullanıcı adı yazılır (#103)."""
+        from uygulama.api import sunucu
+
+        with mock.patch.object(sunucu, "_hesap_adi", return_value=""), \
+                mock.patch.object(sunucu.getpass, "getuser", return_value="ayse"):
+            self.assertEqual(sunucu.KararIstegi(form_id="F", alan_kodu="A", islem="kabul").operator, "ayse")
+            self.assertEqual(sunucu.GeriAlIstegi(form_id="F", alan_kodu="A").operator, "ayse")
+            self.assertEqual(sunucu.KararIstegi(form_id="F", alan_kodu="A", islem="kabul", operator="o").operator, "o")
+        with mock.patch.object(sunucu, "_hesap_adi", return_value=""), \
+                mock.patch.object(sunucu.getpass, "getuser", side_effect=OSError):
+            self.assertEqual(sunucu.bilgisayar_kullanicisi(), "yerel_operator")
+
     def test_ollama_gec_yanit_verince_hibrit_korunur(self):
         """Tek bir geç/başarısız Ollama yanıtı hibriti kırpıma düşürmemeli; birkaç kez denenir."""
         from uygulama.api import oturum as ot

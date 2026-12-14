@@ -57,13 +57,25 @@ export function YuklemeEkrani({ oturumlar, aktifOturumId, onOturumSec, onYeniOtu
 
   useEffect(() => {
     let aktif = true;
-    elYazisiDurumuGetir()
-      .then((d) => aktif && setElDurum(d))
-      .catch(() => {
-        // Durum ucu yanıt vermezse uyarı gösterilmez; sunucu okurken yine Ollama'yı dener.
-      });
+    let zamanlayici: number | undefined;
+    let deneme = 0;
+    const sor = () =>
+      elYazisiDurumuGetir()
+        .then((d) => {
+          if (!aktif) return;
+          setElDurum(d);
+          // Sunucu kapalı Ollama'yı kendisi başlatır; hazır olunca uyarı kendiliğinden kalkar.
+          if (!d.ollama_erisilebilir && d.ollama_baslatiliyor && deneme++ < 15) {
+            zamanlayici = window.setTimeout(sor, 2000);
+          }
+        })
+        .catch(() => {
+          // Durum ucu yanıt vermezse uyarı gösterilmez; sunucu okurken yine Ollama'yı dener.
+        });
+    sor();
     return () => {
       aktif = false;
+      window.clearTimeout(zamanlayici);
     };
   }, []);
 
@@ -81,7 +93,7 @@ export function YuklemeEkrani({ oturumlar, aktifOturumId, onOturumSec, onYeniOtu
         ? [ayar?.kisa_model ?? elDurum.varsayilan_kisa_model]
         : [];
   // El yazısı Ayarlar'da kapatıldıysa uyarı yok; bu kullanıcının seçimi.
-  const motorUyarisi = !elDurum || motor === "kirpma"
+  const motorUyarisi = !elDurum || motor === "kirpma" || (!elDurum.ollama_erisilebilir && elDurum.ollama_baslatiliyor)
     ? null
     : !elDurum.ollama_erisilebilir
       ? "El yazısı okuyucu kapalı. El yazılı alanları incelemede siz gireceksiniz."

@@ -5,7 +5,6 @@ import { type Ayarlar, type AyarMotoru, type ElYazisiDurum, ayarlariKaydet, elYa
 import { cn } from "../lib/utils";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
-import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 
 const SECENEKLER: { motor: AyarMotoru; ad: string; not: string }[] = [
@@ -16,6 +15,27 @@ const SECENEKLER: { motor: AyarMotoru; ad: string; not: string }[] = [
 
 function kuruluMu(kurulu: string[], ad: string): boolean {
   return kurulu.includes(ad) || (!ad.includes(":") && kurulu.includes(`${ad}:latest`));
+}
+
+/** Kurulu modeller listesi; kayıtlı model kurulu değilse o da "(kurulu değil)" notuyla eklenir. */
+function ModelSecimi({ id, deger, kurulu, onDegis }: { id: string; deger: string; kurulu: string[]; onDegis: (m: string) => void }) {
+  const secenekler = kuruluMu(kurulu, deger) ? kurulu : [deger, ...kurulu];
+  return (
+    <select
+      id={id}
+      value={deger}
+      onChange={(e) => onDegis(e.target.value)}
+      disabled={kurulu.length === 0}
+      className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-60"
+    >
+      {secenekler.map((m) => (
+        <option key={m} value={m}>
+          {m}
+          {kuruluMu(kurulu, m) ? "" : " (kurulu değil)"}
+        </option>
+      ))}
+    </select>
+  );
 }
 
 function esit(a: Ayarlar | null, b: Ayarlar | null): boolean {
@@ -32,18 +52,27 @@ export function AyarlarEkrani() {
 
   useEffect(() => {
     let aktif = true;
-    elYazisiDurumuGetir()
-      .then((d) => {
-        if (!aktif) return;
-        setDurum(d);
-        if (d.ayarlar) {
-          setKayitli(d.ayarlar);
-          setTaslak(d.ayarlar);
-        }
-      })
-      .catch((err) => aktif && setHata(err instanceof Error ? err.message : "Ayarlar alınamadı."));
+    let zamanlayici: number | undefined;
+    let deneme = 0;
+    const sor = (ilk: boolean) =>
+      elYazisiDurumuGetir()
+        .then((d) => {
+          if (!aktif) return;
+          setDurum(d);
+          if (ilk && d.ayarlar) {
+            setKayitli(d.ayarlar);
+            setTaslak(d.ayarlar);
+          }
+          // Uygulama Ollama'yı az önce başlattıysa hazır olana kadar birkaç saniyede bir yeniden sor.
+          if (!d.ollama_erisilebilir && d.ollama_baslatiliyor && deneme++ < 15) {
+            zamanlayici = window.setTimeout(() => sor(false), 2000);
+          }
+        })
+        .catch((err) => aktif && setHata(err instanceof Error ? err.message : "Ayarlar alınamadı."));
+    sor(true);
     return () => {
       aktif = false;
+      window.clearTimeout(zamanlayici);
     };
   }, []);
 
@@ -124,10 +153,19 @@ export function AyarlarEkrani() {
 
               {modelKullaniliyor && durum && (
                 <div className="text-sm">
-                  {!durum.ollama_erisilebilir ? (
+                  {!durum.ollama_erisilebilir && durum.ollama_baslatiliyor ? (
+                    <p className="flex items-center gap-2 text-muted-foreground">
+                      <Loader2 className="size-4 animate-spin" aria-hidden="true" /> Okuyucu açılıyor…
+                    </p>
+                  ) : !durum.ollama_erisilebilir && durum.ollama_kurulu === false ? (
                     <p className="flex items-start gap-2 text-uyari">
                       <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                      Okuyucu çalışmıyor. Uygulamayı yeniden başlatın; o zamana kadar el yazısını incelemede siz girersiniz.
+                      Bu bilgisayarda Ollama kurulu değil. Kurulana kadar el yazısını incelemede siz girersiniz.
+                    </p>
+                  ) : !durum.ollama_erisilebilir ? (
+                    <p className="flex items-start gap-2 text-uyari">
+                      <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                      Okuyucu açılamadı. Uygulamayı yeniden başlatın; o zamana kadar el yazısını incelemede siz girersiniz.
                     </p>
                   ) : eksikler.length > 0 ? (
                     <div className="space-y-1.5 text-uyari">
@@ -174,31 +212,24 @@ export function AyarlarEkrani() {
                   <div className="grid gap-4 border-t border-border p-3 sm:grid-cols-2">
                     <div className="space-y-1.5">
                       <Label htmlFor="kisa-model">{motor === "hibrit" ? "Kısa cevaplar" : "Model"}</Label>
-                      <Input
+                      <ModelSecimi
                         id="kisa-model"
-                        list="kurulu-modeller"
-                        value={taslak.kisa_model}
-                        onChange={(e) => degistir({ kisa_model: e.target.value })}
-                        placeholder={durum?.varsayilan_kisa_model}
+                        deger={taslak.kisa_model}
+                        kurulu={durum?.kurulu_modeller ?? []}
+                        onDegis={(m) => degistir({ kisa_model: m })}
                       />
                     </div>
                     {motor === "hibrit" && (
                       <div className="space-y-1.5">
                         <Label htmlFor="acik-model">Uzun metinler</Label>
-                        <Input
+                        <ModelSecimi
                           id="acik-model"
-                          list="kurulu-modeller"
-                          value={taslak.acik_model}
-                          onChange={(e) => degistir({ acik_model: e.target.value })}
-                          placeholder={durum?.varsayilan_acik_model}
+                          deger={taslak.acik_model}
+                          kurulu={durum?.kurulu_modeller ?? []}
+                          onDegis={(m) => degistir({ acik_model: m })}
                         />
                       </div>
                     )}
-                    <datalist id="kurulu-modeller">
-                      {(durum?.kurulu_modeller ?? []).map((m) => (
-                        <option key={m} value={m} />
-                      ))}
-                    </datalist>
                     {durum && (
                       <Button
                         type="button"
