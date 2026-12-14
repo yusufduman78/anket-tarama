@@ -91,7 +91,23 @@ export function SayfaGorunumu({ sayfalar, sayfaIdx, onSayfa, isaretler, seciliAn
               const secili = a.anahtar === seciliAnahtar;
               const pad = 6;
               return (
-                <g key={a.anahtar} data-anahtar={a.anahtar} role="button" tabIndex={-1} aria-label={a.etiket} aria-pressed={secili} onClick={() => onSec(a.anahtar)} className="sayfa-alani cursor-pointer">
+                <g
+                  key={a.anahtar}
+                  data-anahtar={a.anahtar}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`${a.etiket}${a.bekliyor ? ", bakılacak" : ""}`}
+                  aria-pressed={secili}
+                  onClick={() => onSec(a.anahtar)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      onSec(a.anahtar);
+                    }
+                  }}
+                  className="sayfa-alani cursor-pointer"
+                >
                   <rect
                     x={a.konum.x * w - pad}
                     y={a.konum.y * h - pad}

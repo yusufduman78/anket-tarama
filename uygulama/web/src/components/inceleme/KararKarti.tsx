@@ -1,4 +1,5 @@
 import { Check } from "lucide-react";
+import { useEffect, useRef } from "react";
 import type { Konum, SecenekTanimi } from "../../api";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
@@ -44,11 +45,19 @@ export function KararKarti({
   onKarar,
   onOnayla,
 }: Props) {
+  const kap = useRef<HTMLDivElement>(null);
+  // Satıra tıklanınca tıklanan düğme kaybolur; odak karta geçer (klavye ve ekran okuyucu yerini yitirmesin).
+  useEffect(() => {
+    if (!document.activeElement || document.activeElement === document.body) kap.current?.focus({ preventScroll: true });
+  }, []);
   const secenekli = kart.secenekler.length > 0;
   const degisti = metinDeger.trim() !== (kart.okunan ?? "").trim();
   // Kesinleşmiş alanda yalnız değişiklik kaydedilir; şık tıklanınca zaten kaydolur.
+  const sirali = (d: string) => d.split(";").filter(Boolean).sort().join(";");
   const onaylanabilir = !kart.bekliyor
-    ? !secenekli && Boolean(metinDeger.trim()) && degisti
+    ? cokluMod
+      ? cokluSecim.length > 0 && sirali(cokluSecim.join(";")) !== sirali(kart.okunan ?? "")
+      : !secenekli && Boolean(metinDeger.trim()) && degisti
     : cokluMod
       ? cokluSecim.length > 0
       : secenekli
@@ -57,7 +66,13 @@ export function KararKarti({
   const anaEtiket = !kart.bekliyor || cokluMod || (!secenekli && degisti) ? "Kaydet" : "Onayla";
 
   return (
-    <div className="space-y-3 rounded-xl border-2 border-primary bg-card p-4 shadow-sm">
+    <div
+      ref={kap}
+      tabIndex={-1}
+      role="group"
+      aria-label={kart.soruMetni || "Seçili alan"}
+      className="space-y-3 rounded-xl border-2 border-primary bg-card p-4 shadow-sm outline-none"
+    >
       <div className="flex items-center justify-between text-xs text-muted-foreground">
         <span>{kart.sira ?? "Otomatik okundu"}</span>
         {kart.sayfaNo !== null && <span>Sayfa {kart.sayfaNo}</span>}
@@ -77,6 +92,8 @@ export function KararKarti({
               <button
                 key={s.kod}
                 type="button"
+                aria-pressed={secili}
+                aria-label={`${i < 9 ? `${i + 1}: ` : ""}${s.etiket}${secili ? (cokluMod ? ", seçili" : ", kâğıtta işaretli") : ""}`}
                 disabled={kaydediliyor}
                 onClick={() => (cokluMod ? onCokluSecimDegistir(s.kod) : onKarar("duzelt", s.kod))}
                 className={cn(
@@ -109,7 +126,7 @@ export function KararKarti({
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        {(onaylanabilir || (!secenekli && kart.bekliyor)) && (
+        {(onaylanabilir || (!secenekli && kart.bekliyor) || (cokluMod && !kart.bekliyor)) && (
           <Button disabled={kaydediliyor || !onaylanabilir} onClick={onOnayla}>
             <Check aria-hidden="true" />
             {anaEtiket}
@@ -121,6 +138,9 @@ export function KararKarti({
         </Button>
         <Button variant="outline" size="sm" disabled={kaydediliyor} onClick={() => onKarar("okunaksiz")}>
           Okunaksız <kbd className="rounded border px-1 text-[10px] text-muted-foreground">O</kbd>
+        </Button>
+        <Button variant="outline" size="sm" disabled={kaydediliyor} onClick={() => onKarar("goruntu_eksik")} title="Alan taramada görünmüyor">
+          Eksik <kbd className="rounded border px-1 text-[10px] text-muted-foreground">G</kbd>
         </Button>
         <span className="ml-auto text-[11px] text-muted-foreground">↑ ↓ alan değiştir</span>
       </div>

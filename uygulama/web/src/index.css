@@ -188,6 +188,11 @@
   outline: none;
 }
 
+.sayfa-alani:focus-visible > rect {
+  stroke: var(--ring);
+  stroke-width: 6;
+}
+
 /* Süresi bilinmeyen okuma aşaması için kayan ilerleme çubuğu (#106) */
 @keyframes ilerleme-kayan {
   0% { left: -33%; }
