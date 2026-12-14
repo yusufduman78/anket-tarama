@@ -7,6 +7,7 @@ interface Props {
   sablonlar: SablonBilgisi[];
   /** Form tasarlanıp kaydedilince "Bas" ile gelinirse o form seçili açılır. */
   seciliSablonId?: string;
+  onSablonSec: (id: string) => void;
 }
 
 const EN_FAZLA_ADET = 2000;
@@ -22,23 +23,14 @@ function tarih(utc: string): string {
     : d.toLocaleString("tr-TR", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
-export function BaskiEkrani({ sablonlar, seciliSablonId }: Props) {
+export function BaskiEkrani({ sablonlar, seciliSablonId, onSablonSec }: Props) {
   const numarali = useMemo(() => sablonlar.filter((s) => s.nusha_kodlu), [sablonlar]);
-  const [sablonId, setSablonId] = useState<string>("");
   const [adetMetni, setAdetMetni] = useState<string>("100");
   const [sonrakiNo, setSonrakiNo] = useState<number | null>(null);
   const [baskilar, setBaskilar] = useState<BaskiKaydi[]>([]);
   const [hazirlaniyor, setHazirlaniyor] = useState(false);
   const [hata, setHata] = useState<string | null>(null);
   const [son, setSon] = useState<BaskiKaydi | null>(null);
-
-  useEffect(() => {
-    if (!sablonId && numarali.length > 0) setSablonId(numarali[0].id);
-  }, [numarali, sablonId]);
-
-  useEffect(() => {
-    if (seciliSablonId && numarali.some((s) => s.id === seciliSablonId)) setSablonId(seciliSablonId);
-  }, [seciliSablonId, numarali]);
 
   const yukle = useCallback(async () => {
     try {
@@ -54,7 +46,7 @@ export function BaskiEkrani({ sablonlar, seciliSablonId }: Props) {
     yukle();
   }, [yukle]);
 
-  const sablon = numarali.find((s) => s.id === sablonId) ?? null;
+  const sablon = numarali.find((s) => s.id === (seciliSablonId ?? numarali[0]?.id)) ?? null;
   const adet = Number(adetMetni);
   const adetGecerli = Number.isInteger(adet) && adet >= 1 && adet <= EN_FAZLA_ADET;
   const sayfa = sablon?.toplam_sayfa ?? null;
@@ -96,10 +88,11 @@ export function BaskiEkrani({ sablonlar, seciliSablonId }: Props) {
         <label className="block text-sm">
           <span className="font-medium text-slate-800">Form</span>
           <select
-            value={sablonId}
-            onChange={(e) => setSablonId(e.target.value)}
+            value={sablon?.id ?? ""}
+            onChange={(e) => onSablonSec(e.target.value)}
             className="mt-1 h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-900"
           >
+            {!sablon && <option value="" disabled>Form seçin</option>}
             {numarali.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.ad}
@@ -142,7 +135,7 @@ export function BaskiEkrani({ sablonlar, seciliSablonId }: Props) {
         <button
           type="button"
           onClick={bas}
-          disabled={!adetGecerli || hazirlaniyor}
+          disabled={!sablon || !adetGecerli || hazirlaniyor}
           className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-marka-700 px-4 py-2 text-sm font-semibold text-white hover:bg-marka-800 disabled:cursor-not-allowed disabled:bg-slate-300"
         >
           {hazirlaniyor ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Printer className="h-4 w-4" aria-hidden="true" />}

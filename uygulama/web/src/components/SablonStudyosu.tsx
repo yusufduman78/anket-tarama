@@ -271,7 +271,9 @@ export function SablonStudyosu({ onSablonKaydedildi, onBas }: Props) {
               <option value="">seçin</option>
               <option value="bos">Boş form</option>
               {baslangic.yerlesik_tanimlar.map((t) => (
-                <option key={t.sablon_surumu} value={t.sablon_surumu}>{t.baslik || t.sablon_surumu} örneği</option>
+                <option key={t.sablon_surumu} value={t.sablon_surumu}>
+                  {t.baslik || t.sablon_surumu} örneği{t.nusha_kodu ? " (numaralı)" : ""}
+                </option>
               ))}
             </select>
           </label>
