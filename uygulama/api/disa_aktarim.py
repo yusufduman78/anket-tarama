@@ -7,6 +7,8 @@ gerektirmeden, standart kütüphaneyle yazılır.
 
 from __future__ import annotations
 
+import codecs
+import csv
 import io
 import json
 import re
@@ -90,6 +92,42 @@ def sonuc_tablosu(sutunlar: list[str], satirlar: list[dict], sozluk: dict[str, d
             yeni[kod] = deger
         yeni_satirlar.append(yeni)
     return basliklar, yeni_satirlar
+
+
+# --- İndirilen dosyalarda kişisel bilgi -------------------------------------------------------------
+
+# Kararı veren bilgisayar hesabı denetim kaydında kalır (geri alma ve kararların yeniden yüklenmesi
+# buna dayanır), ama paylaşılan çıktılara girmez (#137 incelemesi, repo herkese açık).
+KISISEL_SUTUNLAR = ("duzelten_kullanici",)
+
+
+def kisisel_sutunsuz(icerik: bytes, ad: str) -> bytes:
+    """CSV ya da JSONL içeriğinden kişisel sütunları çıkarır; biçimi (BOM, satır sonu) korur."""
+    if ad.endswith(".jsonl"):
+        satirlar = []
+        for satir in icerik.decode("utf-8").splitlines():
+            if not satir.strip():
+                continue
+            kayit = json.loads(satir)
+            for k in KISISEL_SUTUNLAR:
+                kayit.pop(k, None)
+            satirlar.append(json.dumps(kayit, ensure_ascii=False))
+        return ("\n".join(satirlar) + ("\n" if satirlar else "")).encode("utf-8")
+    if ad.endswith(".csv"):
+        bom = icerik.startswith(codecs.BOM_UTF8)
+        metin = icerik.decode("utf-8-sig")
+        okuyucu = list(csv.reader(io.StringIO(metin, newline="")))
+        if not okuyucu:
+            return icerik
+        atilacak = {i for i, b in enumerate(okuyucu[0]) if b in KISISEL_SUTUNLAR}
+        if not atilacak:
+            return icerik
+        cikti = io.StringIO(newline="")
+        yazici = csv.writer(cikti, lineterminator="\r\n" if "\r\n" in metin else "\n")
+        for satir in okuyucu:
+            yazici.writerow([h for i, h in enumerate(satir) if i not in atilacak])
+        return (codecs.BOM_UTF8 if bom else b"") + cikti.getvalue().encode("utf-8")
+    return icerik
 
 
 # --- En küçük geçerli .xlsx yazıcısı -------------------------------------------------------------

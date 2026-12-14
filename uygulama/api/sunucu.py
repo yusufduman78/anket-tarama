@@ -342,12 +342,11 @@ def uygulama_olustur(
     @app.get("/api/oturumlar/{oturum_id}/indir/{dosya}")
     def oturum_indir(oturum_id: str, dosya: str):
         try:
-            yol, media_type = yonetici.indirilebilir_dosya_yolu(oturum_id, dosya)
-            return FileResponse(
-                str(yol),
+            icerik, media_type = yonetici.indirilecek_icerik(oturum_id, dosya)
+            return Response(
+                content=icerik,
                 media_type=media_type,
-                filename=dosya,
-                content_disposition_type="attachment",
+                headers={"Content-Disposition": f'attachment; filename="{dosya}"'},
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc

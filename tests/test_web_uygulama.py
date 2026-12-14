@@ -214,6 +214,15 @@ class WebUygulamaTestleri(unittest.TestCase):
             self.assertEqual(satir["form_id"], "WEB-ZOR-1")
             self.assertEqual(satir["OLCEK_02"], "3")
 
+            # Kararı verenin bilgisayar hesabı denetim kaydında kalır, indirilen dosyada olmaz (#137).
+            for ad in ("katman_a.csv", "katman_a.jsonl", "inceleme_kuyrugu.csv"):
+                yanit = client.get(f"/api/oturumlar/{oturum_id}/indir/{ad}")
+                if yanit.status_code == 404:
+                    continue
+                self.assertEqual(yanit.status_code, 200, ad)
+                self.assertIn("attachment", yanit.headers["content-disposition"])
+                self.assertNotIn("duzelten_kullanici", yanit.content.decode("utf-8-sig"), ad)
+
             yasak_dosya = client.get(f"/api/oturumlar/{oturum_id}/indir/oturum.json")
             self.assertEqual(yasak_dosya.status_code, 400)
 
