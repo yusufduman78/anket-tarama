@@ -173,6 +173,8 @@ export interface SonuclarYaniti {
   oturum: OturumMeta;
   ozet: IncelemeOzeti;
   form_ozetleri?: FormOzeti[];
+  /** Form numarası → incelemede bekleyen alan kodları (tabloda bu hücreler boş görünür). */
+  bekleyen_alanlar?: Record<string, string[]>;
   katman_b_sutunlari: string[];
   katman_b_satirlari: Record<string, string>[];
   /** Ekran tablosu (#103): teknik sütunlar yok, sütun adları soru adı ("Soru 1", "Cinsiyet"). */

@@ -197,6 +197,10 @@ class WebUygulamaTestleri(unittest.TestCase):
             self.assertEqual(ad["OLCEK_02"], "Soru 2")
             self.assertNotIn("kaynak_girdi", ad)
             self.assertEqual(s_veri["tablo_satirlari"][0]["OLCEK_02"], "3")
+            # Kesinleşen alan bekleyenlerde yok; bekleyenler form başına listelenir.
+            bekleyenler = s_veri["bekleyen_alanlar"]
+            self.assertNotIn("OLCEK_02", bekleyenler.get(s_veri["tablo_satirlari"][0]["form_id"], []))
+            self.assertEqual(sum(len(v) for v in bekleyenler.values()), s_veri["ozet"]["bekleyen"])
 
             excel = client.get(f"/api/oturumlar/{oturum_id}/excel")
             self.assertEqual(excel.status_code, 200, excel.text)

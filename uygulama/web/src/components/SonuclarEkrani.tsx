@@ -213,7 +213,11 @@ export function SonuclarEkrani({ oturumId, onIncelemeyeGit }: Props) {
 
       {veri.oturum.nusha_ozeti && <NushaPaneli ozet={veri.oturum.nusha_ozeti} />}
 
-      <SonucOzeti sutunlar={sutunlar} satirlar={gosterilen.filter((x) => x.okundu).map((x) => x.deger)} />
+      <SonucOzeti
+        sutunlar={sutunlar}
+        satirlar={gosterilen.filter((x) => x.okundu).map((x) => x.deger)}
+        bekleyenler={veri.bekleyen_alanlar ?? {}}
+      />
 
       <section className="rounded-2xl border border-border bg-card p-5 shadow-xs" aria-labelledby="yanit-baslik">
         <div className="mb-3 flex flex-wrap items-center gap-3">

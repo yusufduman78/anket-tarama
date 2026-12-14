@@ -32,12 +32,37 @@ const yuzde = (x: number) => `%${Math.round(x * 100)}`;
 interface Props {
   sutunlar: TabloSutunu[];
   satirlar: Record<string, string>[];
+  /** Form numarası → incelemede bekleyen alan kodları. */
+  bekleyenler: Record<string, string[]>;
 }
 
-export function SonucOzeti({ sutunlar, satirlar }: Props) {
+type Bekliyor = (satir: Record<string, string>, kod: string) => boolean;
+
+/** Yanıtsız hücreleri ayırır: incelemede bekleyen ve gerçekten boş bırakılan. */
+function yanitsizlar(satirlar: Record<string, string>[], kod: string, bekliyor: Bekliyor) {
+  let incelemede = 0;
+  let bos = 0;
+  for (const r of satirlar) {
+    if (r[kod]) continue;
+    if (bekliyor(r, kod)) incelemede += 1;
+    else bos += 1;
+  }
+  return { incelemede, bos };
+}
+
+function yanitsizMetni({ incelemede, bos }: { incelemede: number; bos: number }): string {
+  return [incelemede ? `${incelemede} form incelemede` : "", bos ? `${bos} form boş` : ""].filter(Boolean).join(" · ");
+}
+
+export function SonucOzeti({ sutunlar, satirlar, bekleyenler }: Props) {
+  const bekliyor = useMemo<Bekliyor>(() => {
+    const kume = new Set(Object.entries(bekleyenler).flatMap(([f, kodlar]) => kodlar.map((k) => `${f}|${k}`)));
+    return (r, kod) => kume.has(`${r.form_id}|${kod}`);
+  }, [bekleyenler]);
   const olcekler = sutunlar.filter((s) => s.tur === "olcek" && (s.secenekler?.length ?? 0) >= 2);
   const tekSecimler = sutunlar.filter((s) => (s.tur === "tek_secim" || s.tur === "evet_hayir") && (s.secenekler?.length ?? 0) >= 2);
   if (!satirlar.length || (!olcekler.length && !tekSecimler.length)) return null;
+  const incelemedeVar = [...olcekler, ...tekSecimler].some((s) => satirlar.some((r) => !r[s.kod] && bekliyor(r, s.kod)));
 
   return (
     <section className="space-y-5 rounded-2xl border border-border bg-card p-5 shadow-xs" aria-labelledby="ozet-baslik">
@@ -45,34 +70,38 @@ export function SonucOzeti({ sutunlar, satirlar }: Props) {
         <h3 id="ozet-baslik" className="text-base font-semibold">
           Özet
         </h3>
-        <p className="text-xs text-muted-foreground">Tabloda gösterilen {satirlar.length} forma göre</p>
+        <p className="text-xs text-muted-foreground">
+          Tabloda gösterilen {satirlar.length} forma göre
+          {incelemedeVar && " · yüzdeler yalnız kesinleşen yanıtlardan; incelemedekiler henüz sayılmadı"}
+        </p>
       </div>
       {tekSecimler.length > 0 && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {tekSecimler.map((s) => (
-            <TekSecimGrafigi key={s.kod} sutun={s} satirlar={satirlar} />
+            <TekSecimGrafigi key={s.kod} sutun={s} satirlar={satirlar} bekliyor={bekliyor} />
           ))}
         </div>
       )}
-      {olcekler.length > 0 && <OlcekGrafigi sutunlar={olcekler} satirlar={satirlar} />}
+      {olcekler.length > 0 && <OlcekGrafigi sutunlar={olcekler} satirlar={satirlar} bekliyor={bekliyor} />}
     </section>
   );
 }
 
-function TekSecimGrafigi({ sutun, satirlar }: { sutun: TabloSutunu; satirlar: Record<string, string>[] }) {
+function TekSecimGrafigi({ sutun, satirlar, bekliyor }: { sutun: TabloSutunu; satirlar: Record<string, string>[]; bekliyor: Bekliyor }) {
   const secenekler = sutun.secenekler ?? [];
   const sayim = secenekler.map((o) => satirlar.filter((r) => r[sutun.kod] === o.etiket || r[sutun.kod] === o.kod).length);
   const yanitli = sayim.reduce((a, b) => a + b, 0);
-  const bos = satirlar.filter((r) => !r[sutun.kod]).length;
+  const yanitsiz = yanitsizMetni(yanitsizlar(satirlar, sutun.kod, bekliyor));
   const enCok = Math.max(1, ...sayim);
   return (
     <figure className="space-y-2">
       <figcaption className="text-sm font-medium" title={sutun.metin}>
         {sutun.ad}
       </figcaption>
-      <ul className="space-y-1.5">
+      {/* Izgara listede kurulur; satırlar onu paylaşır, böylece bütün çubuklar aynı yerden başlar ve aynı ölçektedir. */}
+      <ul className="grid grid-cols-[auto_1fr_auto] gap-x-2 gap-y-1.5">
         {secenekler.map((o, i) => (
-          <li key={o.kod} className="grid grid-cols-[minmax(5rem,auto)_1fr_auto] items-center gap-2 text-xs">
+          <li key={o.kod} className="col-span-3 grid grid-cols-subgrid items-center text-xs">
             <span className="truncate text-muted-foreground">{o.etiket}</span>
             <span className="h-3 rounded-r-[4px] bg-muted/60" title={`${o.etiket}: ${sayim[i]} form`}>
               <span
@@ -87,7 +116,7 @@ function TekSecimGrafigi({ sutun, satirlar }: { sutun: TabloSutunu; satirlar: Re
           </li>
         ))}
       </ul>
-      {bos > 0 && <p className="text-xs text-muted-foreground">{bos} form boş</p>}
+      {yanitsiz && <p className="text-xs text-muted-foreground">{yanitsiz}</p>}
     </figure>
   );
 }
@@ -101,7 +130,7 @@ interface Ipucu {
   y: number;
 }
 
-function OlcekGrafigi({ sutunlar, satirlar }: { sutunlar: TabloSutunu[]; satirlar: Record<string, string>[] }) {
+function OlcekGrafigi({ sutunlar, satirlar, bekliyor }: { sutunlar: TabloSutunu[]; satirlar: Record<string, string>[]; bekliyor: Bekliyor }) {
   const [ipucu, setIpucu] = useState<Ipucu | null>(null);
 
   // Şık kümesi en çok kullanılan ölçek; gösterge buna göre (formdaki bütün ölçekler genelde aynı şıkları kullanır).
@@ -120,10 +149,10 @@ function OlcekGrafigi({ sutunlar, satirlar }: { sutunlar: TabloSutunu[]; satirla
         const notr = k % 2 ? paylar[yari] : 0;
         const sol = paylar.slice(0, yari).reduce((a, b) => a + b, 0) + notr / 2;
         const sag = paylar.slice(k - yari).reduce((a, b) => a + b, 0) + notr / 2;
-        const bos = satirlar.filter((r) => !r[s.kod]).length;
-        return { s, sayim, n, paylar, sol, sag, bos, renkler: olcekRenkleri(k) };
+        const yanitsiz = yanitsizMetni(yanitsizlar(satirlar, s.kod, bekliyor));
+        return { s, sayim, n, paylar, sol, sag, yanitsiz, renkler: olcekRenkleri(k) };
       }),
-    [sutunlar, satirlar],
+    [sutunlar, satirlar, bekliyor],
   );
 
   // Ortak eksen: en uzun sol ve sağ kol sığsın; orta çizgi nötrün ortası.
@@ -143,7 +172,7 @@ function OlcekGrafigi({ sutunlar, satirlar }: { sutunlar: TabloSutunu[]; satirla
         ))}
       </ul>
       <ul className="space-y-1.5">
-        {veriler.map(({ s, sayim, n, paylar, sol, bos, renkler: r }) => {
+        {veriler.map(({ s, sayim, n, paylar, sol, yanitsiz, renkler: r }) => {
           let x = (solAlan - sol) / genislik;
           return (
             <li key={s.kod} className="grid grid-cols-[4.5rem_1fr_3.5rem] items-center gap-2 text-xs sm:grid-cols-[minmax(6rem,14rem)_1fr_3.5rem]">
@@ -176,7 +205,7 @@ function OlcekGrafigi({ sutunlar, satirlar }: { sutunlar: TabloSutunu[]; satirla
                   })}
                 {n === 0 && <span className="absolute inset-y-0 flex items-center text-muted-foreground">yanıt yok</span>}
               </span>
-              <span className="text-right tabular-nums text-muted-foreground" title={bos ? `${bos} form boş` : undefined}>
+              <span className="text-right tabular-nums text-muted-foreground" title={yanitsiz || undefined}>
                 {n} kişi
               </span>
             </li>
