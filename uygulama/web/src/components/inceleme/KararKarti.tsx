@@ -46,9 +46,16 @@ export function KararKarti({
   onOnayla,
 }: Props) {
   const kap = useRef<HTMLDivElement>(null);
-  // Satıra tıklanınca tıklanan düğme kaybolur; odak karta geçer (klavye ve ekran okuyucu yerini yitirmesin).
+  // Kart her alanda yeniden açılır. Önceki kutu kaybolunca odak boşa düşer:
+  // yazı alanında odak yazı kutusuna geçer (sıradaki alana yazmaya devam edilir, "B" harfi Boş sayılmaz),
+  // şıklı alanda karta geçer (klavye ve ekran okuyucu yerini yitirmesin).
+  // Başka bir kutu (form seçimi gibi) odaktaysa dokunulmaz.
   useEffect(() => {
-    if (!document.activeElement || document.activeElement === document.body) kap.current?.focus({ preventScroll: true });
+    const etkin = document.activeElement as HTMLElement | null;
+    const bosta = !etkin || etkin === document.body || kap.current?.contains(etkin) || Boolean(etkin.closest("[data-anahtar]"));
+    if (!bosta) return;
+    const kutu = kap.current?.querySelector<HTMLElement>("[data-karar-girdi]");
+    (kutu ?? kap.current)?.focus({ preventScroll: true });
   }, []);
   const secenekli = kart.secenekler.length > 0;
   const degisti = metinDeger.trim() !== (kart.okunan ?? "").trim();
@@ -110,6 +117,7 @@ export function KararKarti({
       ) : kart.soruTuru === "acik_uclu" ? (
         <textarea
           aria-label="Doğru metin"
+          data-karar-girdi
           rows={4}
           value={metinDeger}
           onChange={(e) => onMetinDeger(e.target.value)}
@@ -119,6 +127,7 @@ export function KararKarti({
       ) : (
         <Input
           aria-label="Doğru değer"
+          data-karar-girdi
           value={metinDeger}
           onChange={(e) => onMetinDeger(e.target.value)}
           placeholder="Kâğıtta yazanı girin"
@@ -134,13 +143,13 @@ export function KararKarti({
           </Button>
         )}
         <Button variant="outline" size="sm" disabled={kaydediliyor} onClick={() => onKarar("bos")}>
-          Boş <kbd className="rounded border px-1 text-[10px] text-muted-foreground">B</kbd>
+          Boş {secenekli && <kbd className="rounded border px-1 text-[10px] text-muted-foreground">B</kbd>}
         </Button>
         <Button variant="outline" size="sm" disabled={kaydediliyor} onClick={() => onKarar("okunaksiz")}>
-          Okunaksız <kbd className="rounded border px-1 text-[10px] text-muted-foreground">O</kbd>
+          Okunaksız {secenekli && <kbd className="rounded border px-1 text-[10px] text-muted-foreground">O</kbd>}
         </Button>
         <Button variant="outline" size="sm" disabled={kaydediliyor} onClick={() => onKarar("goruntu_eksik")} title="Alan taramada görünmüyor">
-          Eksik <kbd className="rounded border px-1 text-[10px] text-muted-foreground">G</kbd>
+          Eksik {secenekli && <kbd className="rounded border px-1 text-[10px] text-muted-foreground">G</kbd>}
         </Button>
         <span className="ml-auto text-[11px] text-muted-foreground">↑ ↓ alan değiştir</span>
       </div>

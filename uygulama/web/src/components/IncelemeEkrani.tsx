@@ -470,7 +470,19 @@ export function IncelemeEkrani({ oturumId, onOzetGuncellendi, onSonuclaraGit, on
         onayla();
         return;
       }
+      // Tek satırlık yazı kutusunda ↑/↓ yine alan değiştirir.
+      if ((e.key === "ArrowDown" || e.key === "ArrowUp") && hedef?.tagName === "INPUT" && !e.shiftKey) {
+        e.preventDefault();
+        komsuyaGit(e.key === "ArrowDown" ? 1 : -1);
+        return;
+      }
       if (yaziAlani) return;
+      // Yazı alanında harf kısayolu yok: kutu dışındayken basılan harf kutuya gider ("Biyoloji" Boş sayılmaz).
+      // Boş, Okunaksız ve Eksik bu alanlarda düğmeyle seçilir.
+      if (!secili.secenekler.length && e.key.length === 1 && e.key !== " ") {
+        document.querySelector<HTMLElement>("[data-karar-girdi]")?.focus();
+        return;
+      }
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
         komsuyaGit(e.key === "ArrowDown" ? 1 : -1);
