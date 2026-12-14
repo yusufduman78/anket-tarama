@@ -1,0 +1,71 @@
+"""Sonuçların soru adlı tablosu ve Excel dosyası (`uygulama/api/disa_aktarim.py`) testleri (#103)."""
+
+import io
+import unittest
+import zipfile
+from xml.dom import minidom
+
+from uygulama.api.disa_aktarim import soru_sozlugu, sonuc_excel, sonuc_tablosu, xlsx_yaz
+
+GEOMETRI = {
+    "ust_alanlar": [{"alan_kodu": "UST_BOLUM", "soru_turu": "kisa_yazi", "etiket": "Bölümü", "secenekler": "[]"}],
+    "alanlar": [
+        {
+            "alan_kodu": "UST_CINSIYET",
+            "soru_turu": "tek_secim",
+            "etiket": "Cinsiyet",
+            "secenekler": [{"kod": "1", "etiket": "Kadın"}, {"kod": "2", "etiket": "Erkek"}],
+        }
+    ],
+    "olcek_satirlari": [
+        {"alan_kodu": "OLCEK_01", "soru_turu": "olcek", "metin": "Birinci soru", "secenekler": [{"kod": "1", "etiket": "Katılıyorum"}]},
+        {"alan_kodu": "OLCEK_02", "soru_turu": "olcek", "metin": "İkinci soru"},
+    ],
+    "acik_uclu_alanlar": [{"alan_kodu": "ACIK_01", "soru_turu": "acik_uclu", "metin": "Ne istersiniz?"}],
+}
+
+
+class DisaAktarimTestleri(unittest.TestCase):
+    def test_soru_adlari_ve_sira(self):
+        sozluk = soru_sozlugu(GEOMETRI)
+        self.assertEqual(sozluk["OLCEK_02"]["ad"], "Soru 2")
+        self.assertEqual(sozluk["ACIK_01"]["ad"], "Açık uçlu 1")
+        self.assertEqual(sozluk["UST_CINSIYET"]["secenekler"], {"1": "Kadın", "2": "Erkek"})
+
+        sutunlar = ["form_id", "sablon_surumu", "OLCEK_01", "OLCEK_02", "ACIK_01", "UST_CINSIYET", "UST_BOLUM", "kaynak_girdi"]
+        satirlar = [{"form_id": "N-1", "OLCEK_01": "4", "UST_CINSIYET": "2", "UST_BOLUM": "Fizik", "kaynak_girdi": "a.pdf"}]
+        basliklar, yeni = sonuc_tablosu(sutunlar, satirlar, sozluk)
+        # Teknik sütunlar yok; sıra formdaki gibi (üst bilgi, ölçek, açık uçlu).
+        self.assertEqual([b["kod"] for b in basliklar], ["form_id", "UST_BOLUM", "UST_CINSIYET", "OLCEK_01", "OLCEK_02", "ACIK_01"])
+        self.assertEqual(yeni[0]["UST_CINSIYET"], "Erkek")  # seçenek adıyla
+        self.assertEqual(yeni[0]["OLCEK_01"], "4")  # ölçek kodu sayı olarak kalır
+        self.assertEqual(yeni[0]["OLCEK_02"], "")
+
+    def test_sablonsuz_tablo_kodlari_korur(self):
+        basliklar, _ = sonuc_tablosu(["form_id", "OLCEK_01"], [], {})
+        self.assertEqual(basliklar[1]["ad"], "OLCEK_01")
+
+    def test_xlsx_gecerli_ve_turleri_dogru(self):
+        veri = xlsx_yaz([("Yanıtlar", [["Form", "Not"], ["N-1", "a < b & \x01c"], ["0532", "7"]])])
+        with zipfile.ZipFile(io.BytesIO(veri)) as z:
+            for ad in z.namelist():
+                minidom.parseString(z.read(ad))  # bütün parçalar geçerli XML
+            sayfa = z.read("xl/worksheets/sheet1.xml").decode("utf-8")
+        self.assertIn("a &lt; b &amp; c", sayfa)  # kaçış ve yasak karakter temizliği
+        self.assertIn('<c r="B3"><v>7</v></c>', sayfa)  # sayı hücresi
+        self.assertIn("<t xml:space=\"preserve\">0532</t>", sayfa)  # baştaki sıfır metin olarak korunur
+        self.assertIn('state="frozen"', sayfa)
+
+    def test_sonuc_excel_iki_sayfa(self):
+        sozluk = soru_sozlugu(GEOMETRI)
+        basliklar, satirlar = sonuc_tablosu(["form_id", "OLCEK_01"], [{"form_id": "N-1", "OLCEK_01": "1"}], sozluk)
+        with zipfile.ZipFile(io.BytesIO(sonuc_excel(basliklar, satirlar, sozluk))) as z:
+            calisma = z.read("xl/workbook.xml").decode("utf-8")
+            sorular = z.read("xl/worksheets/sheet2.xml").decode("utf-8")
+        self.assertIn('name="Yanıtlar"', calisma)
+        self.assertIn("Birinci soru", sorular)
+        self.assertIn("1 = Katılıyorum", sorular)
+
+
+if __name__ == "__main__":
+    unittest.main()

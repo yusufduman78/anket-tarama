@@ -21,6 +21,8 @@ from prototip.inceleme.depo import KABUL_KARARLARI, IncelemeDeposu
 from prototip.sozlesme import okuyucu as sozlesme_okuyucu
 from prototip.sozlesme.nusha_kodu import nusha_kodu_sozlesmesini_dogrula
 
+from .disa_aktarim import soru_sozlugu, sonuc_excel, sonuc_tablosu
+
 # PyMuPDF aynı anda birden çok iş parçacığından kullanılamaz; yalnızca PDF açan/çizen adımlar bu kilidi alır
 # (el yazısı modeli beklenirken kilit serbest bırakılır).
 PDF_KILIDI = threading.RLock()
@@ -951,6 +953,7 @@ class OturumYoneticisi:
                 okuyucu_csv = csv.DictReader(f)
                 sutunlar = list(okuyucu_csv.fieldnames or [])
                 satirlar = [dict(r) for r in okuyucu_csv]
+        tablo_sutunlari, tablo_satirlari = sonuc_tablosu(sutunlar, satirlar, self._soru_sozlugu(oturum_dir))
         # Form bazlı özet (#106): Katman A satırları form kimliğine göre sayılır.
         sayac: dict[str, dict] = {}
         for satir in depo.satirlar:
@@ -980,10 +983,26 @@ class OturumYoneticisi:
             "form_ozetleri": form_ozetleri,
             "katman_b_sutunlari": sutunlar,
             "katman_b_satirlari": satirlar,
+            # Ekran için soru adlı tablo (#103): teknik sütunlar yok, kodlar yerine "Soru 1", "Cinsiyet".
+            "tablo_sutunlari": tablo_sutunlari,
+            "tablo_satirlari": tablo_satirlari,
             "dosyalar": [
                 ad for ad in INDIRILEBILIR_DOSYALAR if (oturum_dir / "cikti" / ad).is_file()
             ],
         }
+
+    def _soru_sozlugu(self, oturum_dir: Path) -> dict[str, dict]:
+        try:
+            return soru_sozlugu(json.loads((oturum_dir / "sablon" / "geometri.json").read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            return {}  # şablon okunamazsa sütunlar kodlarıyla gösterilir
+
+    def sonuc_excel(self, oturum_id: str) -> bytes:
+        """Kesinleşen yanıtlar ve soru sözlüğüyle .xlsx (#103)."""
+        veri = self.sonuclari_getir(oturum_id)
+        return sonuc_excel(
+            veri["tablo_sutunlari"], veri["tablo_satirlari"], self._soru_sozlugu(self._oturum_dizini(oturum_id))
+        )
 
     def indirilebilir_dosya_yolu(self, oturum_id: str, dosya_adi: str) -> tuple[Path, str]:
         if dosya_adi not in INDIRILEBILIR_DOSYALAR:
