@@ -916,6 +916,7 @@ def toplu_oku(
     hizali_sayfalari_ekle: bool = False,
     form_isleyici=None,
     pdf_kilidi=None,
+    gruplama_tamamlandi=None,
 ) -> dict:
     """Bir veya birden çok PDF/görüntüdeki sayfaları `aday-v2` nüsha numarasına göre formlara böl ve oku (#106).
 
@@ -928,6 +929,9 @@ def toplu_oku(
     `hizali_sayfalar` sonuçtan çıkarılır. Hizalanmış görüntüleri kullanan çağıran (ör. kırpım
     ve önizleme yazan web akışı) bunları bu fonksiyonda işlemeli; yoksa `hizali_sayfalari_ekle=True`
     bütün formların görüntülerini sonuçta biriktirir.
+
+    gruplama_tamamlandi: İlk geçişten sonra nüshaların ve eşleşmeyen sayfaların toplamını
+    bildirir. Böylece form işlemesine geçmeden ilerleme göstergesi güncellenebilir.
 
     pdf_kilidi: Verilirse PDF sayfası yüklenirken alınır (PyMuPDF iş parçacığı güvenli değil);
     `form_isleyici` çalışırken kilit tutulmaz.
@@ -1000,6 +1004,9 @@ def toplu_oku(
         else:
             gruplar.setdefault(h.nusha_no, []).append((kaynak_sayfa, h.sayfa))
         del h
+
+    if gruplama_tamamlandi is not None:
+        gruplama_tamamlandi(len(gruplar) + len(eslesmeyen_sayfalar))
 
     # 2. geçiş: her nüshanın sayfaları yeniden yüklenip okunur.
     formlar: list[dict] = []

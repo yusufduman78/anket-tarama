@@ -718,40 +718,84 @@ class OturumYoneticisi:
                     kayit["el_yazisi_tamamlanan"] += 1
 
         def nusha_ile_oku() -> list[dict]:
-            """Tüm sayfaları nüsha numarasına göre formlara ayır (`toplu_oku`) ve her formu Katman A'ya çevir."""
+            """Nüshaları sırayla işle; önceki nüshanın görüntülerini bellekte tutma."""
+            girdi_yollari = [girdi_dir / ad for ad in girdi_dosyalari]
             with PDF_KILIDI:
-                goruntuler = sozlesme_okuyucu.girdi_goruntuleri([girdi_dir / ad for ad in girdi_dosyalari])
                 kaynak_harita = _kaynak_sayfa_haritasi(girdi_dir, girdi_dosyalari)
-            toplu = sozlesme_okuyucu.toplu_oku(
-                goruntuler,
-                sozlesme,
-                beklenen_aralik=beklenen_nushalar,
-                hizali_sayfalari_ekle=True,
-            )
-            del goruntuler
-            okunacaklar: list[tuple[dict, dict]] = []  # (oturum formu, okuma sonucu)
+            sonuclar: list[dict] = []
             adlar: set[str] = set()
-            for f in toplu["formlar"]:
-                fid = _benzersiz(_guvenli_dosya_adi(str(f["form_id"]), "NUSHA"), adlar)
-                okunacaklar.append(({
+
+            def formu_isle(form: dict, okuma: dict) -> None:
+                ilerlet(asama="hizalama", form_id=form["form_id"], el_yazisi_tamamlanan=0)
+                # Formun sayfaları ayrı bir PDF'e kopyalanır: önizleme ve kaynak bağlantısı içindir.
+                form["girdi_dosyasi"] = f"formlar/{form['form_id']}.pdf"
+                with PDF_KILIDI:
+                    _sayfalardan_pdf(
+                        girdi_dir,
+                        [kaynak_harita[k - 1] for k in form["kaynak_sayfalar"]],
+                        girdi_dir / form["girdi_dosyasi"],
+                    )
+                try:
+                    form_sonucu = sozlesme_form_oku(
+                        girdi_dir / form["girdi_dosyasi"],
+                        sozlesme,
+                        form_id=form["form_id"],
+                        kirpim_klasoru=kirpim_dir,
+                        motor=aktif_motor,
+                        pdf_kilidi=PDF_KILIDI,
+                        okuma_sonucu=okuma,
+                    )
+                except Exception as exc:
+                    # Bir nüshadaki hata diğer nüshaları düşürmez (#118).
+                    form.update(okuma_durumu=OKUMA_HATA, okuma_hatasi=f"{type(exc).__name__}: {exc}")
+                else:
+                    sonuclar.append(form_sonucu)
+                    form.update(
+                        okuma_durumu=OKUMA_TAMAM,
+                        birlesik_form_sayisi=form_sonucu.get("birlesik_form_sayisi", 0),
+                        inceleme_gerekcesi=form_sonucu.get("inceleme_gerekcesi"),
+                        sayfa_sira_hatasi=bool(form_sonucu.get("sayfa_sira_hatasi")),
+                        eksik_sayfalar=form_sonucu.get("eksik_sayfalar", []),
+                        notlar=form_sonucu.get("notlar", []),
+                    )
+                formlar.append(form)
+                ilerlet(form_tamamlanan=len(formlar))
+
+            def nushayi_isle(okuma: dict) -> None:
+                fid = _benzersiz(_guvenli_dosya_adi(str(okuma["form_id"]), "NUSHA"), adlar)
+                formu_isle({
                     "form_id": fid,
                     "tur": "nusha",
-                    "nusha_no": f.get("nusha_no"),
-                    "kaynak_sayfalar": f.get("kaynak_sayfalar", []),
-                }, f))
-            for e in toplu["eslesmeyen_sayfalar"]:
-                k = int(e["kaynak_sayfa"])
-                fid = _benzersiz(f"ESLESMEYEN-{k:03d}", adlar)
-                okunacaklar.append(({
-                    "form_id": fid,
-                    "tur": "eslesmeyen_sayfa",
-                    "nusha_no": None,
-                    "kaynak_sayfalar": [k],
-                }, {
-                    "birlesik_form_sayisi": 0,
-                    "inceleme_gerekcesi": e.get("gerekce") or "nusha_kodu_okunamadi",
-                    "notlar": list(e.get("notlar", [])),
-                }))
+                    "nusha_no": okuma.get("nusha_no"),
+                    "kaynak_sayfalar": okuma["kaynak_sayfalar"],
+                }, okuma)
+
+            with _SayacliMotor(aktif_motor, alan_okundu):
+                toplu = sozlesme_okuyucu.toplu_oku(
+                    girdi_yollari,
+                    sozlesme,
+                    beklenen_aralik=beklenen_nushalar,
+                    hizali_sayfalari_ekle=True,
+                    form_isleyici=nushayi_isle,
+                    pdf_kilidi=PDF_KILIDI,
+                    gruplama_tamamlandi=lambda toplam: ilerlet(form_toplam=toplam),
+                )
+                for e in toplu["eslesmeyen_sayfalar"]:
+                    k = int(e["kaynak_sayfa"])
+                    fid = _benzersiz(f"ESLESMEYEN-{k:03d}", adlar)
+                    formu_isle({
+                        "form_id": fid,
+                        "tur": "eslesmeyen_sayfa",
+                        "nusha_no": None,
+                        "kaynak_sayfalar": [k],
+                    }, {
+                        "birlesik_form_sayisi": 0,
+                        "inceleme_gerekcesi": e.get("gerekce") or "nusha_kodu_okunamadi",
+                        "notlar": list(e.get("notlar", [])),
+                    })
+            if not formlar:
+                raise ValueError("Taramada okunabilir sayfa bulunamadı.")
+
             ozet = toplu.get("ozet", {})
             beklenen_aralik_metni = (beklenen_nusha_araligi or "").strip() or None
             eksikler = ozet.get("eksik_nushalar", [])
@@ -778,51 +822,6 @@ class OturumYoneticisi:
                     for e in toplu["eslesmeyen_sayfalar"]
                 ],
             }
-            if not okunacaklar:
-                raise ValueError("Taramada okunabilir sayfa bulunamadı.")
-            ilerlet(form_toplam=len(okunacaklar), form_tamamlanan=0)
-
-            sonuclar: list[dict] = []
-            with _SayacliMotor(aktif_motor, alan_okundu):
-                for sira, (form, okuma) in enumerate(okunacaklar):
-                    ilerlet(asama="hizalama", form_id=form["form_id"], el_yazisi_tamamlanan=0)
-                    # Formun sayfaları ayrı bir PDF'e kopyalanır: önizleme ve kaynak bağlantısı içindir.
-                    form["girdi_dosyasi"] = f"formlar/{form['form_id']}.pdf"
-                    with PDF_KILIDI:
-                        _sayfalardan_pdf(
-                            girdi_dir,
-                            [kaynak_harita[k - 1] for k in form["kaynak_sayfalar"]],
-                            girdi_dir / form["girdi_dosyasi"],
-                        )
-                    try:
-                        form_sonucu = sozlesme_form_oku(
-                            girdi_dir / form["girdi_dosyasi"],
-                            sozlesme,
-                            form_id=form["form_id"],
-                            kirpim_klasoru=kirpim_dir,
-                            motor=aktif_motor,
-                            pdf_kilidi=PDF_KILIDI,
-                            okuma_sonucu=okuma,
-                        )
-                    except Exception as exc:
-                        # Bir nüshadaki hata diğer nüshaları düşürmez (#118).
-                        form.update(okuma_durumu=OKUMA_HATA, okuma_hatasi=f"{type(exc).__name__}: {exc}")
-                        formlar.append(form)
-                        ilerlet(form_tamamlanan=sira + 1)
-                        continue
-                    finally:
-                        okuma.pop("hizali_sayfalar", None)  # 200 formda bellek birikmesin
-                    sonuclar.append(form_sonucu)
-                    form.update(
-                        okuma_durumu=OKUMA_TAMAM,
-                        birlesik_form_sayisi=form_sonucu.get("birlesik_form_sayisi", 0),
-                        inceleme_gerekcesi=form_sonucu.get("inceleme_gerekcesi"),
-                        sayfa_sira_hatasi=bool(form_sonucu.get("sayfa_sira_hatasi")),
-                        eksik_sayfalar=form_sonucu.get("eksik_sayfalar", []),
-                        notlar=form_sonucu.get("notlar", []),
-                    )
-                    formlar.append(form)
-                    ilerlet(form_tamamlanan=sira + 1)
             return sonuclar
 
         def dosyalarla_oku() -> list[dict]:

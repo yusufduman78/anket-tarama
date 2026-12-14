@@ -708,13 +708,17 @@ class WebUygulamaTestleri(unittest.TestCase):
                 "geometri": ("geometri.json", geo, "application/json"),
                 "sablon_pdf": ("bos.pdf", ADAY_BOS_PDF.read_bytes(), "application/pdf"),
             }
-            oku = client.post(
-                "/api/oturumlar/oku",
-                data={"beklenen_nusha_araligi": "37-39"},
-                files=[("pdf", ("deste-1.pdf", d1, "application/pdf")),
-                       ("pdf", ("deste-2.pdf", d2, "application/pdf")),
-                       *sablon.items()],
-            )
+            with mock.patch(
+                "uygulama.api.oturum.sozlesme_okuyucu.girdi_goruntuleri",
+                side_effect=AssertionError("Nüsha modunda bütün sayfalar belleğe alınmamalı"),
+            ):
+                oku = client.post(
+                    "/api/oturumlar/oku",
+                    data={"beklenen_nusha_araligi": "37-39"},
+                    files=[("pdf", ("deste-1.pdf", d1, "application/pdf")),
+                           ("pdf", ("deste-2.pdf", d2, "application/pdf")),
+                           *sablon.items()],
+                )
             self.assertEqual(oku.status_code, 200, oku.text)
             oturum = oku.json()["oturum"]
             oturum_id = oturum["oturum_id"]
