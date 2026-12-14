@@ -143,9 +143,21 @@ def emniyet_formu(bos_pdf: Path, s: o.Sozlesme) -> tuple[list[np.ndarray], dict]
         _kutu_yazisi(sayfa("OLCEK_20"), kutu("OLCEK_20", 4), "ev", "et")
         beklenen["OLCEK_20"] = ("tek_iz_degil", None)
 
-        # İşaret kutusundan kutular arası koridora taşan tik
+        # İşaret kutusundan koridora taşan ama başka kutuya girmeyen tik: tek işarettir, kabul edilir
         _cizgi_tasma(sayfa("OLCEK_04"), kutu("OLCEK_04", 2), dx_mm=8.0)
-        beklenen["OLCEK_04"] = ("koridor_tasma", None)
+        beklenen["OLCEK_04"] = (None, "tek seçim 2")
+        # Kuyruğu yandaki kutunun içine giren tik: incelemeye gitmeli (gerekçe kutu ölçümünden gelir)
+        _cizgi_tasma(sayfa("OLCEK_10"), kutu("OLCEK_10", 2), dx_mm=18.0)
+        beklenen["OLCEK_10"] = ("inceleme", None)
+        # İşaretli kutu + başka kutunun yanında kopuk çizgi (karalanıp bırakılmış ikinci cevap olabilir)
+        _carpi(sayfa("OLCEK_12"), kutu("OLCEK_12", 2))
+        k4 = kutu("OLCEK_12", 4)
+        sayfa("OLCEK_12").draw_line(
+            pymupdf.Point((k4["x_mm"] - 6.0) * MM, (k4["y_mm"] + k4["h_mm"]) * MM),
+            pymupdf.Point((k4["x_mm"] - 1.5) * MM, k4["y_mm"] * MM),
+            color=(0.08, 0.24, 0.56), width=0.65 * MM,
+        )
+        beklenen["OLCEK_12"] = ("koridor_tasma", None)
 
         # Kutular boş ama iki kutu arasına çizilmiş çarpı
         k4, k5 = kutu("OLCEK_06", 4), kutu("OLCEK_06", 5)
