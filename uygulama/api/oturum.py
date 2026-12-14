@@ -964,6 +964,9 @@ class OturumYoneticisi:
         tablo_sutunlari, tablo_satirlari = sonuc_tablosu(sutunlar, satirlar, self._soru_sozlugu(oturum_dir))
         # Form bazlı özet (#106): Katman A satırları form kimliğine göre sayılır.
         sayac: dict[str, dict] = {}
+        # Tabloda boş hücre iki anlama gelir: kesinleşmemiş (incelemede) ya da gerçekten boş.
+        # Özet grafikleri ikisini ayırsın diye bekleyen alanlar form başına verilir.
+        bekleyen_alanlar: dict[str, list[str]] = {}
         for satir in depo.satirlar:
             kayit = sayac.setdefault(satir.get("form_id"), {"toplam": 0, "kabul": 0, "bekleyen": 0})
             kayit["toplam"] += 1
@@ -971,6 +974,7 @@ class OturumYoneticisi:
                 kayit["kabul"] += 1
             else:
                 kayit["bekleyen"] += 1
+                bekleyen_alanlar.setdefault(satir.get("form_id"), []).append(satir.get("alan_kodu"))
         form_ozetleri = [
             {
                 "form_id": form["form_id"],
@@ -989,6 +993,7 @@ class OturumYoneticisi:
             "oturum": oturum,
             "ozet": depo.ozet(),
             "form_ozetleri": form_ozetleri,
+            "bekleyen_alanlar": bekleyen_alanlar,
             "katman_b_sutunlari": sutunlar,
             "katman_b_satirlari": satirlar,
             # Ekran için soru adlı tablo (#103): teknik sütunlar yok, kodlar yerine "Soru 1", "Cinsiyet".
