@@ -115,7 +115,6 @@ export function IncelemeEkrani({ oturumId, onOzetGuncellendi, onSonuclaraGit, on
   const [onizlemeYok, setOnizlemeYok] = useState(false);
   const [mod, setMod] = useState<"bakilacak" | "tum">("bakilacak");
   const [seciliAnahtar, setSeciliAnahtar] = useState<string | null>(null);
-  const [sayfaIdx, setSayfaIdx] = useState(0);
   const [metinDeger, setMetinDeger] = useState("");
   const [cokluSecim, setCokluSecim] = useState<string[]>([]);
   const [kaydediliyor, setKaydediliyor] = useState(false);
@@ -269,16 +268,6 @@ export function IncelemeEkrani({ oturumId, onOzetGuncellendi, onSonuclaraGit, on
   );
   const seciliKey = secili?.anahtar ?? null;
   const cokluMod = Boolean(secili && COKLU_TURLER.has(secili.soru_turu));
-
-  useEffect(() => {
-    setSayfaIdx(0);
-  }, [formId]);
-
-  // Seçili alanın sayfası gösterilir; önizleme sonradan gelse de.
-  const seciliSayfa = secili?.sayfaIdx ?? null;
-  useEffect(() => {
-    if (seciliSayfa !== null) setSayfaIdx(seciliSayfa);
-  }, [seciliKey, seciliSayfa]);
 
   // Alan değişince açılış zamanı ve giriş alanları güncellenir.
   useEffect(() => {
@@ -512,9 +501,15 @@ export function IncelemeEkrani({ oturumId, onOzetGuncellendi, onSonuclaraGit, on
   const sayfaIsaretleri = useMemo<SayfaIsareti[]>(
     () =>
       satirlar
-        .filter((s) => s.sayfaIdx === sayfaIdx && s.konum)
-        .map((s) => ({ anahtar: s.anahtar, konum: s.konum as Konum, bekliyor: s.bekliyor, etiket: s.soru_metni })),
-    [satirlar, sayfaIdx],
+        .filter((s) => s.sayfaIdx !== null && s.konum)
+        .map((s) => ({
+          anahtar: s.anahtar,
+          sayfaIdx: s.sayfaIdx as number,
+          konum: s.konum as Konum,
+          bekliyor: s.bekliyor,
+          etiket: s.soru_metni,
+        })),
+    [satirlar],
   );
 
   const sayfadanSec = useCallback(
@@ -704,8 +699,6 @@ export function IncelemeEkrani({ oturumId, onOzetGuncellendi, onSonuclaraGit, on
         {gecerliOnizleme && gecerliOnizleme.sayfalar.length > 0 ? (
           <SayfaGorunumu
             sayfalar={gecerliOnizleme.sayfalar}
-            sayfaIdx={Math.min(sayfaIdx, gecerliOnizleme.sayfalar.length - 1)}
-            onSayfa={setSayfaIdx}
             isaretler={formEslesme ? [] : sayfaIsaretleri}
             seciliAnahtar={seciliKey}
             onSec={sayfadanSec}
