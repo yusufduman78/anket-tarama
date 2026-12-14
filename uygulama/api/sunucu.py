@@ -14,7 +14,7 @@ from urllib.parse import quote
 
 from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -389,15 +389,30 @@ def uygulama_olustur(
         except FileNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 
+    @app.get("/api/oturumlar/{oturum_id}/excel")
+    def oturum_excel(oturum_id: str):
+        """Kesinleşen yanıtlar, soru adlı sütunlarla Excel dosyası olarak (#103)."""
+        try:
+            veri = yonetici.sonuc_excel(oturum_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        ad = f"anket-sonuclari-{oturum_id}.xlsx"
+        return Response(
+            content=veri,
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={"Content-Disposition": f'attachment; filename="{ad}"'},
+        )
+
     @app.get("/api/oturumlar/{oturum_id}/indir/{dosya}")
     def oturum_indir(oturum_id: str, dosya: str):
         try:
-            yol, media_type = yonetici.indirilebilir_dosya_yolu(oturum_id, dosya)
-            return FileResponse(
-                str(yol),
+            icerik, media_type = yonetici.indirilecek_icerik(oturum_id, dosya)
+            return Response(
+                content=icerik,
                 media_type=media_type,
-                filename=dosya,
-                content_disposition_type="attachment",
+                headers={"Content-Disposition": f'attachment; filename="{dosya}"'},
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc

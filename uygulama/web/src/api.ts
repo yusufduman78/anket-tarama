@@ -165,6 +165,9 @@ export interface SonuclarYaniti {
   form_ozetleri?: FormOzeti[];
   katman_b_sutunlari: string[];
   katman_b_satirlari: Record<string, string>[];
+  /** Ekran tablosu (#103): teknik sütunlar yok, sütun adları soru adı ("Soru 1", "Cinsiyet"). */
+  tablo_sutunlari?: { kod: string; ad: string; metin: string }[];
+  tablo_satirlari?: Record<string, string>[];
   dosyalar: string[];
 }
 
@@ -354,6 +357,10 @@ export function sonuclariGetir(oturumId: string): Promise<SonuclarYaniti> {
   return jsonIstek<SonuclarYaniti>(
     `/api/oturumlar/${encodeURIComponent(oturumId)}/sonuclar`,
   );
+}
+
+export function excelUrl(oturumId: string): string {
+  return `/api/oturumlar/${encodeURIComponent(oturumId)}/excel`;
 }
 
 export function indirmeUrl(oturumId: string, dosya: string): string {

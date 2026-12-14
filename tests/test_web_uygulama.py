@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 import io
+import zipfile
 from pathlib import Path
 import tempfile
 import unittest
@@ -191,11 +192,36 @@ class WebUygulamaTestleri(unittest.TestCase):
             self.assertIn("OLCEK_26", s_veri["katman_b_sutunlari"])
             self.assertEqual(s_veri["katman_b_satirlari"][0]["OLCEK_02"], "3")
 
+            # Ekran tablosu soru adlı; teknik sütunlar yok (#103).
+            ad = {s["kod"]: s["ad"] for s in s_veri["tablo_sutunlari"]}
+            self.assertEqual(ad["OLCEK_02"], "Soru 2")
+            self.assertNotIn("kaynak_girdi", ad)
+            self.assertEqual(s_veri["tablo_satirlari"][0]["OLCEK_02"], "3")
+
+            excel = client.get(f"/api/oturumlar/{oturum_id}/excel")
+            self.assertEqual(excel.status_code, 200, excel.text)
+            self.assertIn(".xlsx", excel.headers["content-disposition"])
+            with zipfile.ZipFile(io.BytesIO(excel.content)) as z:
+                yanitlar = z.read("xl/worksheets/sheet1.xml").decode("utf-8")
+                self.assertIn("Soru 2", yanitlar)
+                self.assertIn("WEB-ZOR-1", yanitlar)
+                self.assertIn('name="Sorular"', z.read("xl/workbook.xml").decode("utf-8"))
+            self.assertEqual(client.get("/api/oturumlar/yok-boyle-oturum/excel").status_code // 100, 4)
+
             csv_yanit = client.get(f"/api/oturumlar/{oturum_id}/indir/katman_b.csv")
             self.assertEqual(csv_yanit.status_code, 200)
             satir = next(csv.DictReader(io.StringIO(csv_yanit.content.decode("utf-8-sig"))))
             self.assertEqual(satir["form_id"], "WEB-ZOR-1")
             self.assertEqual(satir["OLCEK_02"], "3")
+
+            # Kararı verenin bilgisayar hesabı denetim kaydında kalır, indirilen dosyada olmaz (#137).
+            for ad in ("katman_a.csv", "katman_a.jsonl", "inceleme_kuyrugu.csv"):
+                yanit = client.get(f"/api/oturumlar/{oturum_id}/indir/{ad}")
+                if yanit.status_code == 404:
+                    continue
+                self.assertEqual(yanit.status_code, 200, ad)
+                self.assertIn("attachment", yanit.headers["content-disposition"])
+                self.assertNotIn("duzelten_kullanici", yanit.content.decode("utf-8-sig"), ad)
 
             yasak_dosya = client.get(f"/api/oturumlar/{oturum_id}/indir/oturum.json")
             self.assertEqual(yasak_dosya.status_code, 400)
