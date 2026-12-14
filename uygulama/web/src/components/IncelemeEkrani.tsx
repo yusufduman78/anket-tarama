@@ -699,6 +699,7 @@ export function IncelemeEkrani({ oturumId, onOzetGuncellendi, onSonuclaraGit, on
         {gecerliOnizleme && gecerliOnizleme.sayfalar.length > 0 ? (
           <SayfaGorunumu
             sayfalar={gecerliOnizleme.sayfalar}
+            formAnahtari={`${oturumId}:${gecerliOnizleme.form_id}`}
             isaretler={formEslesme ? [] : sayfaIsaretleri}
             seciliAnahtar={seciliKey}
             onSec={sayfadanSec}
