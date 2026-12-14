@@ -4,6 +4,7 @@ import io
 import unittest
 import zipfile
 from xml.dom import minidom
+from xml.etree import ElementTree
 
 from uygulama.api.disa_aktarim import soru_sozlugu, sonuc_excel, sonuc_tablosu, xlsx_yaz
 
@@ -46,7 +47,7 @@ class DisaAktarimTestleri(unittest.TestCase):
         self.assertEqual(basliklar[1]["ad"], "OLCEK_01")
 
     def test_xlsx_gecerli_ve_turleri_dogru(self):
-        veri = xlsx_yaz([("Yanıtlar", [["Form", "Not"], ["N-1", "a < b & \x01c"], ["0532", "7"]])])
+        veri = xlsx_yaz([("Yanıtlar", [["Form", "Not"], ["N-1", "a < b & \x01c"], ["0532", 7]])])
         with zipfile.ZipFile(io.BytesIO(veri)) as z:
             for ad in z.namelist():
                 minidom.parseString(z.read(ad))  # bütün parçalar geçerli XML
@@ -55,6 +56,24 @@ class DisaAktarimTestleri(unittest.TestCase):
         self.assertIn('<c r="B3"><v>7</v></c>', sayfa)  # sayı hücresi
         self.assertIn("<t xml:space=\"preserve\">0532</t>", sayfa)  # baştaki sıfır metin olarak korunur
         self.assertIn('state="frozen"', sayfa)
+
+    def test_excel_olcek_sayisini_ve_metin_yaniti_ayri_tutar(self):
+        sozluk = soru_sozlugu(GEOMETRI)
+        basliklar, satirlar = sonuc_tablosu(
+            ["form_id", "UST_BOLUM", "OLCEK_01", "ACIK_01"],
+            [{"form_id": "123", "UST_BOLUM": "1.20", "OLCEK_01": "1", "ACIK_01": "1٢"}],
+            sozluk,
+        )
+        with zipfile.ZipFile(io.BytesIO(sonuc_excel(basliklar, satirlar, sozluk))) as z:
+            sayfa = ElementTree.fromstring(z.read("xl/worksheets/sheet1.xml"))
+        ns = {"s": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+        hucreler = {hucre.attrib["r"]: hucre for hucre in sayfa.findall(".//s:row[@r='2']/s:c", ns)}
+        for konum, beklenen in (("A2", "123"), ("B2", "1.20"), ("D2", "1٢")):
+            with self.subTest(konum=konum):
+                self.assertEqual(hucreler[konum].get("t"), "inlineStr")
+                self.assertEqual(hucreler[konum].findtext("s:is/s:t", namespaces=ns), beklenen)
+        self.assertIsNone(hucreler["C2"].get("t"))
+        self.assertEqual(hucreler["C2"].findtext("s:v", namespaces=ns), "1")
 
     def test_sonuc_excel_iki_sayfa(self):
         sozluk = soru_sozlugu(GEOMETRI)
