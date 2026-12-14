@@ -28,7 +28,7 @@ export function FormlarEkrani({ sablonlar, onSablonKaydedildi }: Props) {
             Yeni form tasarla
           </Button>
         </div>
-        <BaskiEkrani sablonlar={sablonlar} seciliSablonId={seciliForm} />
+        <BaskiEkrani sablonlar={sablonlar} seciliSablonId={seciliForm} onSablonSec={setSeciliForm} />
       </div>
 
       <div hidden={gorunum !== "tasarla"} className="space-y-4">
