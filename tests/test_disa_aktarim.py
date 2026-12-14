@@ -42,6 +42,10 @@ class DisaAktarimTestleri(unittest.TestCase):
         self.assertEqual(yeni[0]["UST_CINSIYET"], "Erkek")  # seçenek adıyla
         self.assertEqual(yeni[0]["OLCEK_01"], "4")  # ölçek kodu sayı olarak kalır
         self.assertEqual(yeni[0]["OLCEK_02"], "")
+        # Özet grafikleri için tür ve sıralı şıklar başlıkta gelir.
+        cinsiyet = next(b for b in basliklar if b["kod"] == "UST_CINSIYET")
+        self.assertEqual(cinsiyet["secenekler"], [{"kod": "1", "etiket": "Kadın"}, {"kod": "2", "etiket": "Erkek"}])
+        self.assertEqual(next(b for b in basliklar if b["kod"] == "OLCEK_01")["tur"], "olcek")
 
     def test_sablonsuz_tablo_kodlari_korur(self):
         basliklar, _ = sonuc_tablosu(["form_id", "OLCEK_01"], [], {})

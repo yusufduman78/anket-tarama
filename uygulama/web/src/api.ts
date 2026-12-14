@@ -159,6 +159,16 @@ export interface KuyrukKarti {
   secenekler: SecenekTanimi[];
 }
 
+export interface TabloSutunu {
+  kod: string;
+  ad: string;
+  metin: string;
+  /** "olcek", "tek_secim", "evet_hayir", "kisa_yazi"… (eski sunucularda yok). */
+  tur?: string;
+  /** Formdaki sırasıyla şıklar; ölçekte tablo değeri kod, tek seçimde etikettir. */
+  secenekler?: { kod: string; etiket: string }[];
+}
+
 export interface SonuclarYaniti {
   oturum: OturumMeta;
   ozet: IncelemeOzeti;
@@ -166,7 +176,7 @@ export interface SonuclarYaniti {
   katman_b_sutunlari: string[];
   katman_b_satirlari: Record<string, string>[];
   /** Ekran tablosu (#103): teknik sütunlar yok, sütun adları soru adı ("Soru 1", "Cinsiyet"). */
-  tablo_sutunlari?: { kod: string; ad: string; metin: string }[];
+  tablo_sutunlari?: TabloSutunu[];
   tablo_satirlari?: Record<string, string>[];
   dosyalar: string[];
 }

@@ -80,7 +80,14 @@ def sonuc_tablosu(sutunlar: list[str], satirlar: list[dict], sozluk: dict[str, d
             basliklar.append({"kod": kod, "ad": "Form", "metin": "Formun nüsha numarası ya da dosya adı"})
         else:
             bilgi = sozluk.get(kod, {})
-            basliklar.append({"kod": kod, "ad": bilgi.get("ad", kod), "metin": bilgi.get("metin", kod)})
+            basliklar.append({
+                "kod": kod,
+                "ad": bilgi.get("ad", kod),
+                "metin": bilgi.get("metin", kod),
+                # Ekrandaki özet grafikleri için: soru türü ve formdaki sırasıyla şıklar.
+                "tur": bilgi.get("tur", ""),
+                "secenekler": [{"kod": k, "etiket": e} for k, e in (bilgi.get("secenekler") or {}).items()],
+            })
     yeni_satirlar = []
     for satir in satirlar:
         # Hiç okunamamış formun (eşleşmeyen sayfa, köşe bulunamadı) bütün cevapları boştur; Excel'de
