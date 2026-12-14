@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 import io
+import zipfile
 from pathlib import Path
 import tempfile
 import unittest
@@ -190,6 +191,22 @@ class WebUygulamaTestleri(unittest.TestCase):
             s_veri = sonuclar.json()
             self.assertIn("OLCEK_26", s_veri["katman_b_sutunlari"])
             self.assertEqual(s_veri["katman_b_satirlari"][0]["OLCEK_02"], "3")
+
+            # Ekran tablosu soru adlı; teknik sütunlar yok (#103).
+            ad = {s["kod"]: s["ad"] for s in s_veri["tablo_sutunlari"]}
+            self.assertEqual(ad["OLCEK_02"], "Soru 2")
+            self.assertNotIn("kaynak_girdi", ad)
+            self.assertEqual(s_veri["tablo_satirlari"][0]["OLCEK_02"], "3")
+
+            excel = client.get(f"/api/oturumlar/{oturum_id}/excel")
+            self.assertEqual(excel.status_code, 200, excel.text)
+            self.assertIn(".xlsx", excel.headers["content-disposition"])
+            with zipfile.ZipFile(io.BytesIO(excel.content)) as z:
+                yanitlar = z.read("xl/worksheets/sheet1.xml").decode("utf-8")
+                self.assertIn("Soru 2", yanitlar)
+                self.assertIn("WEB-ZOR-1", yanitlar)
+                self.assertIn('name="Sorular"', z.read("xl/workbook.xml").decode("utf-8"))
+            self.assertEqual(client.get("/api/oturumlar/yok-boyle-oturum/excel").status_code // 100, 4)
 
             csv_yanit = client.get(f"/api/oturumlar/{oturum_id}/indir/katman_b.csv")
             self.assertEqual(csv_yanit.status_code, 200)

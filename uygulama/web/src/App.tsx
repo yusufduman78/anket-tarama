@@ -269,7 +269,9 @@ export default function App() {
             </TabsContent>
 
             <TabsContent value="sonuclar">
-              {bekletme ?? <SonuclarEkrani oturumId={aktifOturumId} />}
+              {bekletme ?? (
+                <SonuclarEkrani oturumId={aktifOturumId} onIncelemeyeGit={() => setAktifSekme("inceleme")} />
+              )}
             </TabsContent>
 
             <TabsContent value="sablon-studyosu">
