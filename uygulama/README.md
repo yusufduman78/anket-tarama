@@ -1,8 +1,12 @@
 # Yerel Web Uygulaması (`uygulama/`)
 
-Bu modül, Anket Tarama projesinin **#75 (1/2)** yerel web uygulaması çekirdeğini ve **#76 (2/2)** ekranlarını içerir:
+Anket Tarama'nın ana ürünü: operatörün pilotta kullanacağı yerel web uygulaması. Çekirdek #75 ve #76 ile kuruldu, arayüz #103 ile yeniden tasarlandı.
 
-## Hızlı Demo Başlatma (Tek Komut / Çift Tık, `#98`)
+**Ekranlar:** Tara (PDF yükleme ve okuma), İncele (bakılacak alanlar ve taranmış sayfa yan yana), Sonuçlar (tablo, özet grafikleri, Excel), Formlar (numaralı form basma ve form tasarımı), Ayarlar.
+
+## Hızlı Başlatma (Tek Komut / Çift Tık, `#98`)
+
+Başlatıcı dosyaların adındaki "demo" tarihseldir; açılan uygulama ana uygulamanın kendisidir.
 
 Web arayüzü eksik veya eskiyse otomatik derler, yalnızca bu bilgisayardan erişilebilen boş yerel portu seçer ve sunucu hazır olunca tarayıcıyı açar:
 
@@ -95,16 +99,17 @@ cd uygulama/web && npm run dev
 - **`GET /api/oturumlar/{id}/kuyruk` & `POST /api/oturumlar/{id}/karar`:** İnceleme kuyruğu ve `IncelemeDeposu.karar_kaydet`.
 - **`POST /api/oturumlar/{id}/karar/geri-al`:** Alanın son kararını geri alır (`IncelemeDeposu.karar_geri_al`). Her karar, kartın açılış ve kapanış zamanı ve karar süresiyle (`sure_sn`) birlikte oturumun `cikti/inceleme_gunlugu.jsonl` dosyasına yazılır; Katman A/B sütunları değişmez (#103, #50).
 - **`GET /api/oturumlar/{id}/sonuclar` & `GET /api/oturumlar/{id}/indir/{dosya}`:** `Katman B` tablosu ve `katman_a.csv`, `katman_b.csv`, `katman_a.jsonl`, `inceleme_kuyrugu.csv` indirme.
-- **`GET /api/oturumlar/{id}/onizleme` & `/onizleme/sayfa-N.png`:** Okuma Önizleme verisi ve sayfa görüntüleri. İlk istekte üretilir, oturum klasöründe tutulur; operatörün güncel kararları her istekte üstüne işlenir.
+- **`GET /api/oturumlar/{id}/excel`:** Sonuçlar ekranındaki tek indirme düğmesi; soru adlı sütunlarla Excel dosyası.
+- **`GET /api/oturumlar/{id}/onizleme` & `/onizleme/sayfa-N.png`:** İncele ekranında gösterilen sayfa görüntüleri ve alan konumları. İlk istekte üretilir, oturum klasöründe tutulur; operatörün güncel kararları her istekte üstüne işlenir.
 - **`GET /api/studyo`:** Soru türleri, hazır tanımlar, kayıtlı şablonlar ve boş şablon kodu.
 - **`POST /api/studyo/onizle`:** Tanımdan form önizlemesi ve sorun listesi. Görüntüler yanıtın içindedir, diske yazılmaz.
 - **`POST /api/studyo/kaydet`:** Formu kaydeder (`201`) ya da sorunları döndürür (`422`).
 - **`GET /api/studyo/sablonlar/{ad}/{sablon.pdf|geometri.json|tanim.json}`:** Kayıtlı formun dosyaları.
 
-## Okuma Önizleme ve Şablon Stüdyosu (#76)
+## Sayfa görünümü ve form tasarımı (#76, #103)
 
-- **Okuma Önizleme:** Seçili oturumun sayfaları üstünde her soru renkli gösterilir: yeşil düz çizgi kabul, sarı kesikli inceleme, kırmızı noktalı hizalama hatası. Soruya tıklayınca kutu dolulukları, eşikler ve incelemeye gitme nedeni görünür. Alanlara klavyeyle de ulaşılır.
-- **Şablon Stüdyosu:** Form yazılır, basılacak hali yazdıkça yanda görünür. Basılamayan yazı, boş soru gibi sorunlar düzelmeden kayıt açılmaz; kaydederken form okuyucuyla sınanır. Kaydedilen form **Tarama Yükle** ekranının şablon listesine eklenir.
+- **Sayfa görünümü:** Ayrı Okuma Önizleme ekranı kaldırıldı; İncele ekranında formun sayfaları alt alta gösterilir, bakılacak alanlar sayfa üzerinde vurgulanır ve tıklanınca seçilir.
+- **Form tasarımı (Şablon Stüdyosu):** Formlar ekranının içindedir. Form yazılır, basılacak hali yazdıkça yanda görünür. Basılamayan yazı, boş soru gibi sorunlar düzelmeden kayıt açılmaz; kaydederken form okuyucuyla sınanır. Kaydedilen form Tara ekranında okunabilir.
 - **Kayıt yeri:** Formlar oturum klasörünün yanındaki `sablonlar` klasöründe (Windows: `%LOCALAPPDATA%\anket-tarama\sablonlar`). Yarım kalan taslak yalnız tarayıcının yerel deposundadır.
-- **Kod:** Uçlar `uygulama/api/gorsel.py`, ekranlar `uygulama/web/src/components/OkumaOnizleme.tsx` ve `SablonStudyosu.tsx`. İş kuralları `prototip/birlesik/onizleme.py` ve `prototip/sablon/studyo.py`'dedir.
+- **Kod:** Uçlar `uygulama/api/gorsel.py`, ekranlar `uygulama/web/src/components/inceleme/SayfaGorunumu.tsx` ve `SablonStudyosu.tsx`. İş kuralları `prototip/birlesik/onizleme.py` ve `prototip/sablon/studyo.py`'dedir.
 - **PDF kilidi:** PyMuPDF eş zamanlı kullanıma uygun değildir; PDF açan yeni bir uç `PDF_KILIDI`'ni almalıdır.
