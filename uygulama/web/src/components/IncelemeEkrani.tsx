@@ -18,8 +18,6 @@ import { FormOkunmadi } from "./FormOkunmadi";
 import { Alert, AlertDescription } from "./ui/alert";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
-import { Input } from "./ui/input";
-import { Label } from "./ui/label";
 
 interface Props {
   oturumId: string | null;
@@ -57,7 +55,6 @@ export function IncelemeEkrani({
   onYenidenOkundu,
   onSayfalaraBak,
 }: Props) {
-  const [operator, setOperator] = useState<string>("yerel_operator");
   const [kuyruk, setKuyruk] = useState<KuyrukKarti[]>([]);
   const [ozet, setOzet] = useState<IncelemeOzeti | null>(null);
   const [oncelikFiltre, setOncelikFiltre] = useState<number | null>(null);
@@ -175,7 +172,6 @@ export function IncelemeEkrani({
         const veri = await kararGeriAl(oturumId, {
           form_id: hedef.form_id,
           alan_kodu: hedef.alan_kodu,
-          operator: operator.trim() || "yerel_operator",
         });
         setOzet(veri.ozet);
         onOzetGuncellendi(veri.ozet);
@@ -194,7 +190,7 @@ export function IncelemeEkrani({
         setKaydediliyor(false);
       }
     },
-    [oturumId, operator, onOzetGuncellendi, kuyruguYenile],
+    [oturumId, onOzetGuncellendi, kuyruguYenile],
   );
 
   const gonderKarar = useCallback(
@@ -219,7 +215,6 @@ export function IncelemeEkrani({
         const veri = await kararGonder(oturumId, {
           ...hedef,
           islem,
-          operator: operator.trim() || "yerel_operator",
           son_deger: sonDeger,
           acilis_utc: acilis.current?.anahtar === kartAnahtari(kart) ? acilis.current.zaman : null,
         });
@@ -242,7 +237,7 @@ export function IncelemeEkrani({
         setKaydediliyor(false);
       }
     },
-    [oturumId, kart, suzulmus, operator, onOzetGuncellendi, kuyruguYenile, oncelikFiltre, gerekceFiltre, formFiltre, geriAl],
+    [oturumId, kart, suzulmus, onOzetGuncellendi, kuyruguYenile, oncelikFiltre, gerekceFiltre, formFiltre, geriAl],
   );
 
   const formEslesmeKarti = kart?.alan_kodu === "FORM_ESLESME";
@@ -285,7 +280,6 @@ export function IncelemeEkrani({
       if (!kart) return;
 
       if (e.key === "Enter" && !e.shiftKey) {
-        if (yaziAlani && hedef?.id === "operator-ad") return;
         if (hedef?.tagName === "SELECT") return;
         e.preventDefault();
         if (formEslesmeKarti) return;
@@ -369,15 +363,6 @@ export function IncelemeEkrani({
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Label htmlFor="operator-ad" className="text-xs text-muted-foreground">
-            Operatör
-          </Label>
-          <Input
-            id="operator-ad"
-            value={operator}
-            onChange={(e) => setOperator(e.target.value)}
-            className="h-8 w-36 text-xs"
-          />
           <Button
             variant="outline"
             size="sm"

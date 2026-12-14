@@ -4,7 +4,8 @@ export type AnaSekmeId =
   | "sonuclar"
   | "sablon-studyosu"
   | "form-bas"
-  | "okuma-onizleme";
+  | "okuma-onizleme"
+  | "ayarlar"; // başlıktaki düğmeyle açılır, sekme listesinde yok
 
 export interface SekmeTanimi {
   id: AnaSekmeId;

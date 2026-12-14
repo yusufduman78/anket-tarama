@@ -22,6 +22,7 @@ import uvicorn
 
 from prototip.elyazisi.motor import VARSAYILAN_ACIK_MODEL, VARSAYILAN_KISA_MODEL, ollama_modellerini_listele
 
+from .api.ollama_baslatici import ollama_komutu_bul
 from .api.oturum import DEPO_KOKU, varsayilan_oturum_koku
 from .api.sunucu import uygulama_olustur, yerel_host_dogrula
 
@@ -63,18 +64,6 @@ def web_arayuzunu_derle(web_dizini: Path, zorla: bool = False) -> bool:
 
 
 HIBRIT_MODELLERI = (VARSAYILAN_KISA_MODEL, VARSAYILAN_ACIK_MODEL)
-
-
-def ollama_komutu_bul() -> str | None:
-    """`ollama` komutunu PATH'te, yoksa macOS/Windows'un olağan kurulum yerlerinde ara."""
-    bulunan = shutil.which("ollama")
-    if bulunan:
-        return bulunan
-    adaylar = [Path("/Applications/Ollama.app/Contents/Resources/ollama"), Path("/usr/local/bin/ollama")]
-    yerel = os.environ.get("LOCALAPPDATA")
-    if yerel:
-        adaylar.append(Path(yerel) / "Programs" / "Ollama" / "ollama.exe")
-    return next((str(a) for a in adaylar if a.is_file()), None)
 
 
 def eksik_modeller(kurulu: list[str], gereken: tuple[str, ...] | None = None) -> list[str]:
@@ -213,7 +202,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.tarayici_acma:
         _tarayiciyi_hazir_olunca_ac(url)
 
-    app = uygulama_olustur(oturum_koku=args.oturum_klasoru)
+    app = uygulama_olustur(oturum_koku=args.oturum_klasoru, ollama_otomatik_baslat=True)
     uvicorn.run(app, host=args.host, port=secilen_port, log_level=args.log_duzeyi)
     return 0
 

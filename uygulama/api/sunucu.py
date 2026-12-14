@@ -6,6 +6,8 @@
 from __future__ import annotations
 
 import argparse
+import getpass
+import os
 from pathlib import Path
 import sys
 from urllib.parse import quote
@@ -14,7 +16,7 @@ from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFi
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 import uvicorn
 
@@ -24,7 +26,9 @@ from prototip.elyazisi.motor import (
     ollama_modellerini_listele,
 )
 
+from .ayarlar import AYAR_MOTORLARI, AyarDeposu, AyarHatasi
 from .baski import BaskiDefteri, BaskiHatasi
+from .ollama_baslatici import OllamaBaslatici
 from .gorsel import gorsel_yonlendirici
 from .oturum import (
     DEPO_KOKU,
@@ -56,11 +60,33 @@ EKLENTI_SOZLESMESI = [
 ]
 
 
+def _hesap_adi() -> str:
+    """Sürecin gerçek hesap adı (macOS/Linux); Windows'ta boş döner."""
+    try:
+        import pwd
+
+        return pwd.getpwuid(os.getuid()).pw_name
+    except Exception:  # noqa: BLE001 - Windows'ta pwd yok
+        return ""
+
+
+def bilgisayar_kullanicisi() -> str:
+    """Kararı veren kişi: ekranda sorulmaz, bilgisayardaki oturum açmış kullanıcı yazılır (#103)."""
+    # Ortam değişkenleri (USER/LOGNAME) başka süreçlerden devralınmış olabilir; önce gerçek hesap.
+    ad = _hesap_adi()
+    if not ad:
+        try:
+            ad = getpass.getuser()
+        except Exception:  # noqa: BLE001 - bazı ortamlarda kullanıcı adı alınamaz
+            ad = ""
+    return ad.strip() or "yerel_operator"
+
+
 class KararIstegi(BaseModel):
     form_id: str
     alan_kodu: str
     islem: str
-    operator: str = "yerel_operator"
+    operator: str = Field(default_factory=bilgisayar_kullanicisi)
     son_deger: str | None = None
     acilis_utc: str | None = None
 
@@ -73,7 +99,7 @@ class BaskiIstegi(BaseModel):
 class GeriAlIstegi(BaseModel):
     form_id: str
     alan_kodu: str
-    operator: str = "yerel_operator"
+    operator: str = Field(default_factory=bilgisayar_kullanicisi)
 
 
 def yerel_host_dogrula(host: str) -> str:
@@ -99,8 +125,13 @@ def _kart_zenginlestir(oturum_id: str, kart: dict) -> dict:
 def uygulama_olustur(
     oturum_koku: str | Path | None = None,
     web_dist: str | Path | None = None,
+    ollama_otomatik_baslat: bool = False,
 ) -> FastAPI:
-    """FastAPI uygulama örneğini oluşturur."""
+    """FastAPI uygulama örneğini oluşturur.
+
+    `ollama_otomatik_baslat`: el yazısı durumu sorulduğunda kapalı Ollama'yı başlat (başlatıcı açar;
+    testlerde kapalı kalır ki gerçek Ollama süreci açılmasın).
+    """
     app = FastAPI(
         title="Anket Tarama Yerel Uygulaması",
         version="0.1.0",
@@ -118,6 +149,11 @@ def uygulama_olustur(
     # Basılan nüsha numaraları oturumların yanında, depo dışında tutulur (#105).
     defter = BaskiDefteri(yonetici.kok_dizin.parent)
     yonetici.baski_defteri = defter  # eksik nüshalar baskı kaydından hesaplanır (#103)
+    # El yazısı okuma tercihleri tek yerde; okuma isteği belirtmezse buradan alınır (#103).
+    ayar_deposu = AyarDeposu(yonetici.kok_dizin.parent)
+    app.state.ayar_deposu = ayar_deposu
+    ollama_baslatici = OllamaBaslatici(etkin=ollama_otomatik_baslat)
+    app.state.ollama_baslatici = ollama_baslatici
     dist_dizini = Path(web_dist) if web_dist is not None else VARSAYILAN_WEB_DIST
 
     @app.get("/api/saglik")
@@ -134,14 +170,30 @@ def uygulama_olustur(
     @app.get("/api/elyazisi/durum")
     def elyazisi_durum():
         ok, modeller = ollama_modellerini_listele()
+        # Kapalıysa kullanıcı uğraşmasın: uygulama Ollama'yı kendisi açar, ekran birkaç saniye sonra yeniden sorar.
+        baslatiliyor = False if ok else ollama_baslatici.baslat()
         return {
             "ollama_erisilebilir": ok,
+            "ollama_kurulu": ok or ollama_baslatici.kurulu_mu(),
+            "ollama_baslatiliyor": baslatiliyor,
             "kurulu_modeller": modeller,
             "varsayilan_kisa_model": VARSAYILAN_KISA_MODEL,
             "varsayilan_acik_model": VARSAYILAN_ACIK_MODEL,
             "motorlar": list(EL_YAZISI_MOTORLARI),
             "varsayilan_motor": VARSAYILAN_EL_YAZISI_MOTORU,
+            "ayarlar": ayar_deposu.oku(),
         }
+
+    @app.get("/api/ayarlar")
+    def ayarlar_getir():
+        return {"ayarlar": ayar_deposu.oku(), "motorlar": list(AYAR_MOTORLARI)}
+
+    @app.put("/api/ayarlar")
+    def ayarlar_guncelle(degisiklik: dict):
+        try:
+            return {"ayarlar": ayar_deposu.guncelle(degisiklik), "motorlar": list(AYAR_MOTORLARI)}
+        except AyarHatasi as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @app.get("/api/sablonlar")
     def sablonlar():
@@ -190,10 +242,24 @@ def uygulama_olustur(
         el_yazisi_motoru: str | None = Form(None),
         el_yazisi_model: str | None = Form(None),
         el_yazisi_acik_model: str | None = Form(None),
-        el_yazisi_son_duzeltme: bool = Form(False),
+        el_yazisi_son_duzeltme: bool | None = Form(None),
         arka_planda: bool = Form(False),
         beklenen_nusha_araligi: str | None = Form(None),
+        ayarlari_kullan: bool = Form(False),
     ):
+        # Tara ekranı motor sormaz; verilmeyen tercihler Ayarlar'dan gelir (#103).
+        # Bayraksız API çağrılarında eski davranış kalır: motor verilmezse el yazısı okunmaz.
+        if ayarlari_kullan:
+            ayar = ayar_deposu.oku()
+            if el_yazisi_motoru is None:
+                el_yazisi_motoru = ayar["el_yazisi_motoru"]
+            if el_yazisi_motoru in ("ollama", "hibrit"):  # modeller yalnız Ollama'lı okumada anlamlı
+                if el_yazisi_model is None:
+                    el_yazisi_model = ayar["kisa_model"]
+                if el_yazisi_acik_model is None and el_yazisi_motoru == "hibrit":
+                    el_yazisi_acik_model = ayar["acik_model"]
+                if el_yazisi_son_duzeltme is None:
+                    el_yazisi_son_duzeltme = ayar["turkce_duzeltme"]
         # Birden çok dosya aynı `pdf` alanıyla gönderilir; her dosya bir form olarak okunur (#106).
         girdiler = [(dosya.filename or "tarama.pdf", await dosya.read()) for dosya in pdf]
         geom_bayt = await geometri.read() if geometri is not None else None
@@ -210,7 +276,7 @@ def uygulama_olustur(
                 el_yazisi_motoru=el_yazisi_motoru,
                 el_yazisi_model=el_yazisi_model,
                 el_yazisi_acik_model=el_yazisi_acik_model,
-                el_yazisi_son_duzeltme=el_yazisi_son_duzeltme,
+                el_yazisi_son_duzeltme=bool(el_yazisi_son_duzeltme),
                 arka_planda=arka_planda,
                 beklenen_nusha_araligi=beklenen_nusha_araligi,
             )

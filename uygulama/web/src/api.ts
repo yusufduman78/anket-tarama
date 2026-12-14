@@ -110,11 +110,26 @@ export interface OkumaIlerlemesi {
 
 export interface ElYazisiDurum {
   ollama_erisilebilir: boolean;
+  /** Ollama bu bilgisayarda kurulu mu (kapalı olsa bile). */
+  ollama_kurulu?: boolean;
+  /** Kapalı bulunduğu için uygulama az önce başlattı; birkaç saniye sonra hazır olur. */
+  ollama_baslatiliyor?: boolean;
   kurulu_modeller: string[];
   varsayilan_kisa_model: string;
   varsayilan_acik_model: string;
   motorlar: string[];
   varsayilan_motor?: string;
+  ayarlar?: Ayarlar;
+}
+
+export type AyarMotoru = "hibrit" | "ollama" | "kirpma";
+
+/** Ayarlar ekranındaki el yazısı tercihleri; okuma bunlarla yapılır (#103). */
+export interface Ayarlar {
+  el_yazisi_motoru: AyarMotoru;
+  kisa_model: string;
+  acik_model: string;
+  turkce_duzeltme: boolean;
 }
 
 export interface SecenekTanimi {
@@ -185,8 +200,17 @@ export interface SaglikYaniti {
   eklentiler: EklentiTanimi[];
 }
 
+export const BAGLANTI_YOK = "Uygulamaya ulaşılamıyor. Uygulama penceresi kapanmış olabilir; yeniden başlatıp sayfayı yenileyin.";
+
 async function jsonIstek<T>(url: string, init?: RequestInit): Promise<T> {
-  const yanit = await fetch(url, init);
+  let yanit: Response;
+  try {
+    yanit = await fetch(url, init);
+  } catch (err) {
+    // Tarayıcının "Load failed" / "Failed to fetch" iletisi yerine anlaşılır Türkçe metin.
+    if (err instanceof DOMException && err.name === "AbortError") throw err;
+    throw new Error(BAGLANTI_YOK);
+  }
   if (!yanit.ok) {
     let mesaj = `HTTP ${yanit.status}`;
     try {
@@ -206,6 +230,18 @@ export function saglikGetir(): Promise<SaglikYaniti> {
 
 export function elYazisiDurumuGetir(): Promise<ElYazisiDurum> {
   return jsonIstek<ElYazisiDurum>("/api/elyazisi/durum");
+}
+
+export function ayarlariGetir(): Promise<{ ayarlar: Ayarlar }> {
+  return jsonIstek<{ ayarlar: Ayarlar }>("/api/ayarlar");
+}
+
+export function ayarlariKaydet(degisiklik: Partial<Ayarlar>): Promise<{ ayarlar: Ayarlar }> {
+  return jsonIstek<{ ayarlar: Ayarlar }>("/api/ayarlar", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(degisiklik),
+  });
 }
 
 export function sablonlariGetir(): Promise<{ sablonlar: SablonBilgisi[] }> {
@@ -282,7 +318,8 @@ export function kararGonder(
     form_id: string;
     alan_kodu: string;
     islem: string;
-    operator: string;
+    /** Verilmezse sunucu bilgisayarın kullanıcı adını yazar (#103). */
+    operator?: string;
     son_deger: string | null;
     /** Kartın ekranda açıldığı an (ISO, UTC); karar süresi günlüğe yazılır (#103). */
     acilis_utc?: string | null;
@@ -301,7 +338,7 @@ export function kararGonder(
 /** Alanın son kararını geri alır; alan karardan önceki hâline (çoğunlukla incelemeye) döner. */
 export function kararGeriAl(
   oturumId: string,
-  payload: { form_id: string; alan_kodu: string; operator: string },
+  payload: { form_id: string; alan_kodu: string; operator?: string },
 ): Promise<{ satir: Record<string, unknown>; ozet: IncelemeOzeti }> {
   return jsonIstek<{ satir: Record<string, unknown>; ozet: IncelemeOzeti }>(
     `/api/oturumlar/${encodeURIComponent(oturumId)}/karar/geri-al`,
