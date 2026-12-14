@@ -5,6 +5,8 @@ import { baskilariGetir, baskiOlustur, baskiPdfUrl, type BaskiKaydi, type Sablon
 
 interface Props {
   sablonlar: SablonBilgisi[];
+  /** Form tasarlanıp kaydedilince "Bas" ile gelinirse o form seçili açılır. */
+  seciliSablonId?: string;
 }
 
 const EN_FAZLA_ADET = 2000;
@@ -20,7 +22,7 @@ function tarih(utc: string): string {
     : d.toLocaleString("tr-TR", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
-export function BaskiEkrani({ sablonlar }: Props) {
+export function BaskiEkrani({ sablonlar, seciliSablonId }: Props) {
   const numarali = useMemo(() => sablonlar.filter((s) => s.nusha_kodlu), [sablonlar]);
   const [sablonId, setSablonId] = useState<string>("");
   const [adetMetni, setAdetMetni] = useState<string>("100");
@@ -33,6 +35,10 @@ export function BaskiEkrani({ sablonlar }: Props) {
   useEffect(() => {
     if (!sablonId && numarali.length > 0) setSablonId(numarali[0].id);
   }, [numarali, sablonId]);
+
+  useEffect(() => {
+    if (seciliSablonId && numarali.some((s) => s.id === seciliSablonId)) setSablonId(seciliSablonId);
+  }, [seciliSablonId, numarali]);
 
   const yukle = useCallback(async () => {
     try {
@@ -74,8 +80,7 @@ export function BaskiEkrani({ sablonlar }: Props) {
   if (numarali.length === 0) {
     return (
       <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-600">
-        Numaralı baskı için nüsha numaralı bir şablon gerekiyor (ör. aday-v2). Şablon Stüdyosu'nda “Her kâğıda nüsha
-        numarası bas” seçili bir form kaydedin.
+        Basılabilecek numaralı form yok. &quot;Yeni form tasarla&quot; ile bir form oluşturun.
       </div>
     );
   }
@@ -85,7 +90,7 @@ export function BaskiEkrani({ sablonlar }: Props) {
       <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
         <div className="flex items-center gap-2">
           <Printer className="h-5 w-5 text-marka-700" aria-hidden="true" />
-          <h2 className="text-base font-semibold text-slate-900">Numaralı form bas</h2>
+          <h3 className="text-base font-semibold text-slate-900">Form bas</h3>
         </div>
 
         <label className="block text-sm">
@@ -169,9 +174,9 @@ export function BaskiEkrani({ sablonlar }: Props) {
       </section>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-        <h2 id="baski-gecmisi" className="mb-3 text-base font-semibold text-slate-900">
+        <h3 id="baski-gecmisi" className="mb-3 text-base font-semibold text-slate-900">
           Önceki baskılar
-        </h2>
+        </h3>
         {baskilar.length === 0 ? (
           <p className="text-sm text-slate-600">Henüz baskı yok. İlk baskı {etiket(sonrakiNo ?? 1)} numarasından başlar.</p>
         ) : (

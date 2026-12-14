@@ -41,7 +41,7 @@ export function FormOkunmadi({ oturumId, gerekce, onYenidenOkundu, onSayfalaraBa
       {gerekce === "belirsiz_eslesme" && cokFormlu ? (
         <p className="mt-2">
           Bu oturumda birden çok form var. Hangi sayfanın kime ait olduğunu Okuma Önizleme&apos;de kontrol
-          edin. Form Bas&apos;tan numaralı basılan formlarda sayfalar kendiliğinden eşleşir.
+          edin. Formlar&apos;dan numaralı basılan formlarda sayfalar kendiliğinden eşleşir.
         </p>
       ) : gerekce === "belirsiz_eslesme" ? (
         <div className="mt-3 space-y-3">
