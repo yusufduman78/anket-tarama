@@ -115,6 +115,17 @@ export interface ElYazisiDurum {
   varsayilan_acik_model: string;
   motorlar: string[];
   varsayilan_motor?: string;
+  ayarlar?: Ayarlar;
+}
+
+export type AyarMotoru = "hibrit" | "ollama" | "kirpma";
+
+/** Ayarlar ekranındaki el yazısı tercihleri; okuma bunlarla yapılır (#103). */
+export interface Ayarlar {
+  el_yazisi_motoru: AyarMotoru;
+  kisa_model: string;
+  acik_model: string;
+  turkce_duzeltme: boolean;
 }
 
 export interface SecenekTanimi {
@@ -206,6 +217,18 @@ export function saglikGetir(): Promise<SaglikYaniti> {
 
 export function elYazisiDurumuGetir(): Promise<ElYazisiDurum> {
   return jsonIstek<ElYazisiDurum>("/api/elyazisi/durum");
+}
+
+export function ayarlariGetir(): Promise<{ ayarlar: Ayarlar }> {
+  return jsonIstek<{ ayarlar: Ayarlar }>("/api/ayarlar");
+}
+
+export function ayarlariKaydet(degisiklik: Partial<Ayarlar>): Promise<{ ayarlar: Ayarlar }> {
+  return jsonIstek<{ ayarlar: Ayarlar }>("/api/ayarlar", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(degisiklik),
+  });
 }
 
 export function sablonlariGetir(): Promise<{ sablonlar: SablonBilgisi[] }> {

@@ -836,6 +836,73 @@ class WebUygulamaTestleri(unittest.TestCase):
             self.assertEqual(oturum["el_yazisi_motoru"], "kirpma")
             self.assertIn("Ollama kapalı", oturum["el_yazisi_motor_notu"])
 
+    def test_ayarlar_kaydedilir_ve_dogrulanir(self):
+        """Ayarlar oturumların yanındaki dosyada kalır; geçersiz değer reddedilir (#103)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            oturum_koku = Path(tmp) / "oturumlar"
+            client = TestClient(uygulama_olustur(oturum_koku=oturum_koku, web_dist=Path(tmp) / "bos_dist"),
+                                base_url="http://127.0.0.1")
+            ilk = client.get("/api/ayarlar").json()["ayarlar"]
+            self.assertEqual(ilk["el_yazisi_motoru"], "hibrit")
+            self.assertFalse(ilk["turkce_duzeltme"])
+
+            yanit = client.put("/api/ayarlar", json={"el_yazisi_motoru": "ollama", "kisa_model": " benim:7b ",
+                                                     "turkce_duzeltme": True})
+            self.assertEqual(yanit.status_code, 200, yanit.text)
+            self.assertEqual(yanit.json()["ayarlar"]["kisa_model"], "benim:7b")
+            self.assertEqual(yanit.json()["ayarlar"]["acik_model"], ilk["acik_model"])
+
+            for kotu in ({"el_yazisi_motoru": "bulut"}, {"bilinmeyen": 1}, {"kisa_model": "iki kelime"},
+                         {"turkce_duzeltme": "evet"}):
+                self.assertEqual(client.put("/api/ayarlar", json=kotu).status_code, 422, kotu)
+
+            # Boş model adı varsayılana döner; ayar yeniden başlatmada korunur.
+            client.put("/api/ayarlar", json={"kisa_model": ""})
+            yeni = TestClient(uygulama_olustur(oturum_koku=oturum_koku, web_dist=Path(tmp) / "bos_dist"),
+                              base_url="http://127.0.0.1")
+            kalici = yeni.get("/api/ayarlar").json()["ayarlar"]
+            self.assertEqual(kalici["el_yazisi_motoru"], "ollama")
+            self.assertTrue(kalici["turkce_duzeltme"])
+            self.assertEqual(kalici["kisa_model"], ilk["kisa_model"])
+            self.assertTrue((Path(tmp) / "ayarlar.json").is_file())
+
+            # Bozuk dosya uygulamayı düşürmez, varsayılanlar kullanılır.
+            (Path(tmp) / "ayarlar.json").write_text("{bozuk", encoding="utf-8")
+            self.assertEqual(yeni.get("/api/ayarlar").json()["ayarlar"]["el_yazisi_motoru"], "hibrit")
+
+    def test_tara_okumasi_ayarlari_kullanir(self):
+        """Tara ekranı motor göndermez; `ayarlari_kullan` ile Ayarlar'daki tercihler uygulanır (#103)."""
+        from uygulama.api.oturum import OturumYoneticisi
+
+        with tempfile.TemporaryDirectory() as tmp:
+            client = TestClient(uygulama_olustur(oturum_koku=Path(tmp) / "oturumlar", web_dist=Path(tmp) / "bos_dist"),
+                                base_url="http://127.0.0.1")
+            client.put("/api/ayarlar", json={"el_yazisi_motoru": "hibrit", "kisa_model": "kisa:1b",
+                                             "acik_model": "acik:2b", "turkce_duzeltme": True})
+            dosya = {"pdf": ("a.pdf", b"%PDF-1.4", "application/pdf")}
+            with mock.patch.object(OturumYoneticisi, "oturum_olustur_ve_oku", return_value={}) as oku:
+                client.post("/api/oturumlar/oku", data={"ayarlari_kullan": "true"}, files=dosya)
+                ayarli = oku.call_args.kwargs
+                client.post("/api/oturumlar/oku", data={}, files=dosya)
+                ayarsiz = oku.call_args.kwargs
+                client.post("/api/oturumlar/oku", data={"ayarlari_kullan": "true", "el_yazisi_motoru": "kirpma"},
+                            files=dosya)
+                acik_secim = oku.call_args.kwargs
+            self.assertEqual((ayarli["el_yazisi_motoru"], ayarli["el_yazisi_model"], ayarli["el_yazisi_acik_model"],
+                              ayarli["el_yazisi_son_duzeltme"]), ("hibrit", "kisa:1b", "acik:2b", True))
+            # Bayraksız API çağrısı eskisi gibi: motor yok, düzeltme kapalı.
+            self.assertIsNone(ayarsiz["el_yazisi_motoru"])
+            self.assertFalse(ayarsiz["el_yazisi_son_duzeltme"])
+            # İstekte açıkça verilen motor ayarı ezer; motorsuz okumaya model yazılmaz.
+            self.assertEqual(acik_secim["el_yazisi_motoru"], "kirpma")
+            self.assertIsNone(acik_secim["el_yazisi_model"])
+            self.assertFalse(acik_secim["el_yazisi_son_duzeltme"])
+
+            # Ayar ekranı durumu da Tara uyarısı için ayarları döner.
+            with mock.patch("uygulama.api.sunucu.ollama_modellerini_listele", return_value=(True, ["kisa:1b"])):
+                durum = client.get("/api/elyazisi/durum").json()
+            self.assertEqual(durum["ayarlar"]["acik_model"], "acik:2b")
+
     def test_ollama_gec_yanit_verince_hibrit_korunur(self):
         """Tek bir geç/başarısız Ollama yanıtı hibriti kırpıma düşürmemeli; birkaç kez denenir."""
         from uygulama.api import oturum as ot

@@ -40,7 +40,7 @@ function taramaAdi(o: OturumMeta): string {
 
 /**
  * Tara ekranı (#103): kullanıcı yalnız taramayı bırakır ve "Oku"ya basar.
- * Şablon taramadaki koddan, eksik kâğıtlar baskı kaydından, el yazısı motoru varsayılandan gelir.
+ * Şablon taramadaki koddan, eksik kâğıtlar baskı kaydından, el yazısı tercihleri Ayarlar'dan gelir.
  */
 export function YuklemeEkrani({ oturumlar, aktifOturumId, onOturumSec, onYeniOturum, onOturumSil }: Props) {
   const [dosyalar, setDosyalar] = useState<File[]>([]);
@@ -71,12 +71,22 @@ export function YuklemeEkrani({ oturumlar, aktifOturumId, onOturumSec, onYeniOtu
     const kurulu = elDurum?.kurulu_modeller ?? [];
     return kurulu.includes(ad) || (!ad.includes(":") && kurulu.includes(`${ad}:latest`));
   };
-  const motorUyarisi = !elDurum
+  const ayar = elDurum?.ayarlar;
+  const motor = ayar?.el_yazisi_motoru ?? "hibrit";
+  const gerekenModeller = !elDurum
+    ? []
+    : motor === "hibrit"
+      ? [ayar?.kisa_model ?? elDurum.varsayilan_kisa_model, ayar?.acik_model ?? elDurum.varsayilan_acik_model]
+      : motor === "ollama"
+        ? [ayar?.kisa_model ?? elDurum.varsayilan_kisa_model]
+        : [];
+  // El yazısı Ayarlar'da kapatıldıysa uyarı yok; bu kullanıcının seçimi.
+  const motorUyarisi = !elDurum || motor === "kirpma"
     ? null
     : !elDurum.ollama_erisilebilir
       ? "El yazısı okuyucu kapalı. El yazılı alanları incelemede siz gireceksiniz."
-      : ![elDurum.varsayilan_kisa_model, elDurum.varsayilan_acik_model].every(kuruluMu)
-        ? "El yazısı modelleri eksik. Uygulamayı yeniden başlatınca indirilir."
+      : !gerekenModeller.every(kuruluMu)
+        ? "El yazısı modelleri eksik. Ayarlar'da kurulum komutunu görebilirsiniz."
         : null;
 
   function dosyaEkle(yeni: FileList | File[] | null) {
@@ -112,8 +122,8 @@ export function YuklemeEkrani({ oturumlar, aktifOturumId, onOturumSec, onYeniOtu
     try {
       const veri = new FormData();
       for (const dosya of dosyalar) veri.append("pdf", dosya);
-      // Karar 0004: varsayılan hibrit; sunucu Ollama'ya ulaşamazsa motorsuz okur.
-      veri.append("el_yazisi_motoru", elDurum?.varsayilan_motor ?? "hibrit");
+      // Motor ve modeller Ayarlar'dan gelir; sunucu Ollama'ya ulaşamazsa motorsuz okur (karar 0004).
+      veri.append("ayarlari_kullan", "true");
       const sonuc = await taramaOku(veri);
       const oturum: OturumMeta = { ...sonuc.oturum, ozet: sonuc.ozet ?? undefined };
       if (sonuc.ozet) {

@@ -1,4 +1,4 @@
-import { Lock, TriangleAlert } from "lucide-react";
+import { Settings, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -12,6 +12,7 @@ import {
   type SablonBilgisi,
   sablonlariGetir,
 } from "./api";
+import { AyarlarEkrani } from "./components/AyarlarEkrani";
 import { Logo } from "./components/Logo";
 import { BaskiEkrani } from "./components/BaskiEkrani";
 import { IncelemeEkrani } from "./components/IncelemeEkrani";
@@ -21,12 +22,13 @@ import { SablonStudyosu } from "./components/SablonStudyosu";
 import { SonuclarEkrani } from "./components/SonuclarEkrani";
 import { YuklemeEkrani } from "./components/YuklemeEkrani";
 import { Alert, AlertDescription } from "./components/ui/alert";
-import { Badge } from "./components/ui/badge";
 import { Toaster } from "./components/ui/sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./components/ui/tabs";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./components/ui/tooltip";
+import { TooltipProvider } from "./components/ui/tooltip";
 import { ANA_SEKMELER, type AnaSekmeId } from "./eklentiler";
 import { useTema } from "./lib/tema";
+
+const tarihBicimi = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 export default function App() {
   const [aktifSekme, setAktifSekme] = useState<AnaSekmeId>("yukle");
@@ -184,18 +186,13 @@ export default function App() {
                 <div className="rounded-xl bg-white p-1 shadow-sm">
                   <Logo key={aktifSekme} tekGecis className="size-9" />
                 </div>
-                <div>
-                  <h1 className="text-base font-bold tracking-tight sm:text-lg">Anket Tarama</h1>
-                  <p className="text-xs text-bant-soluk">
-                    Yerel Sözleşmeli Okuma, İnsan İncelemesi (HITL) ve Katman A/B Dışa Aktarım
-                  </p>
-                </div>
+                <h1 className="text-base font-bold tracking-tight sm:text-lg">Anket Tarama</h1>
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
                 {aktifOturum && (
                   <label className="flex items-center gap-2 text-xs text-bant-soluk">
-                    <span>Aktif Oturum:</span>
+                    <span>Tarama:</span>
                     <select
                       aria-label="Aktif oturum"
                       value={aktifOturum.oturum_id}
@@ -204,24 +201,22 @@ export default function App() {
                     >
                       {oturumlar.map((o) => (
                         <option key={o.oturum_id} value={o.oturum_id}>
-                          {oturumEtiketi(o)} ({o.oturum_id})
+                          {oturumEtiketi(o)} · {tarihBicimi.format(new Date(o.olusturma_zamani_utc))}
                         </option>
                       ))}
                     </select>
                   </label>
                 )}
 
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Badge variant="basari" tabIndex={0} className="border-white/25 bg-white/10 px-3 py-1 font-semibold text-bant-yazi">
-                      <Lock aria-hidden="true" />
-                      127.0.0.1 · Çevrimdışı
-                    </Badge>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    Uygulama yalnızca bu bilgisayardaki yerel sunucuyla konuşur; formlar dışarı gönderilmez.
-                  </TooltipContent>
-                </Tooltip>
+                <button
+                  type="button"
+                  onClick={() => setAktifSekme("ayarlar")}
+                  aria-pressed={aktifSekme === "ayarlar"}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/25 bg-white/10 px-2.5 text-xs font-medium text-bant-yazi outline-none hover:bg-white/20 focus-visible:ring-[3px] focus-visible:ring-white/40 aria-pressed:bg-white/25"
+                >
+                  <Settings className="size-4" aria-hidden="true" />
+                  Ayarlar
+                </button>
               </div>
             </div>
 
@@ -286,6 +281,10 @@ export default function App() {
                 onIncelemeyeGit={() => setAktifSekme("inceleme")}
                 onYenidenOkundu={handleYenidenOkundu}
               />}
+            </TabsContent>
+
+            <TabsContent value="ayarlar">
+              <AyarlarEkrani />
             </TabsContent>
           </main>
         </Tabs>
