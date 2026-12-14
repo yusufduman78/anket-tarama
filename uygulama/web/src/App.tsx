@@ -17,7 +17,6 @@ import { Logo } from "./components/Logo";
 import { FormlarEkrani } from "./components/FormlarEkrani";
 import { IncelemeEkrani } from "./components/IncelemeEkrani";
 import { OkumaBekleniyor } from "./components/OkumaBekleniyor";
-import { OkumaOnizleme } from "./components/OkumaOnizleme";
 import { SonuclarEkrani } from "./components/SonuclarEkrani";
 import { YuklemeEkrani } from "./components/YuklemeEkrani";
 import { Alert, AlertDescription } from "./components/ui/alert";
@@ -234,7 +233,8 @@ export default function App() {
             </nav>
           </header>
 
-          <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6">
+          {/* İncele ekranı kâğıdı tam genişlikte gösterir (#103 kural 6). */}
+          <main className={aktifSekme === "inceleme" ? "w-full" : "mx-auto w-full max-w-7xl px-4 py-6 sm:px-6"}>
             {baglantiHatasi && (
               <Alert variant="destructive" className="mb-6">
                 <TriangleAlert aria-hidden="true" />
@@ -258,7 +258,6 @@ export default function App() {
                 onOzetGuncellendi={handleOzetGuncellendi}
                 onSonuclaraGit={() => setAktifSekme("sonuclar")}
                 onYenidenOkundu={handleYenidenOkundu}
-                onSayfalaraBak={() => setAktifSekme("okuma-onizleme")}
               />}
             </TabsContent>
 
@@ -270,14 +269,6 @@ export default function App() {
 
             <TabsContent value="formlar">
               <FormlarEkrani sablonlar={sablonlar} onSablonKaydedildi={handleSablonKaydedildi} />
-            </TabsContent>
-
-            <TabsContent value="okuma-onizleme">
-              {bekletme ?? <OkumaOnizleme
-                oturumId={aktifOturumId}
-                onIncelemeyeGit={() => setAktifSekme("inceleme")}
-                onYenidenOkundu={handleYenidenOkundu}
-              />}
             </TabsContent>
 
             <TabsContent value="ayarlar">

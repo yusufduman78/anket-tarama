@@ -183,18 +183,14 @@
   background: var(--card);
 }
 
-.onizleme-alani {
-  cursor: pointer;
+/* İncele: sayfadaki alanlar (#103) */
+.sayfa-alani {
   outline: none;
 }
 
-.onizleme-alani:hover > rect:first-child {
-  fill-opacity: 0.12;
-}
-
-.onizleme-alani:focus-visible > rect:first-child {
-  stroke-width: 8;
-  stroke-dasharray: none;
+.sayfa-alani:focus-visible > rect {
+  stroke: var(--ring);
+  stroke-width: 6;
 }
 
 /* Süresi bilinmeyen okuma aşaması için kayan ilerleme çubuğu (#106) */
