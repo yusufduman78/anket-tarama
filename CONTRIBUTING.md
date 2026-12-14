@@ -8,6 +8,13 @@
 4. Değişikliği ayrı bir dalda PR olarak aç. Issue bütünüyle tamamlanıyorsa `Closes #42`, kısmi ilerlemede `Refs #42` yaz. Kaynakları, çıktıyı ve doğruladığın noktaları PR açıklamasına ekle.
 5. İncelemede issue bağlantısını, araştırma kaynaklarını, kararın durumunu ve veri paylaşımını kontrol edin. Karar kaydını `Kabul edildi` durumuna geçirmek için ekip kararını issue'da belgeleyin ve kayıttan o yoruma bağlantı verin.
 
+## Çalışma ilkeleri
+
+- **Ana hedefi görünür tut:** Yeni iş açarken hangi proje ihtiyacını karşıladığını ve mevcut akışı nasıl ilerlettiğini kısaca yaz; aynı hedef mevcut bir issue'da takip ediliyorsa oradan devam et.
+- **Birlikte doğrulanması gerekenleri birlikte teslim et:** Aynı davranışı teslim eden kodu, testleri ve gerekli belge güncellemesini mümkünse tek PR'da topla; bunu büyük ve incelemesi zor PR'lara dönüştürmeden, işler bağımsız teslim edilebildiğinde veya ayrı bir ekip kararı gerektirdiğinde ayır.
+- **İnceleme zamanını koru:** İnceleme isteğini kapsam ve doğrulama sonuçları hazır olduğunda gönder; aynı işin bulgularını tek turda topla, düzeltme sonrası güncel commit'te değişen kısımlara ve etkilediği davranışa odaklan.
+- **İlerlemeyi mevcut yerde paylaş:** Tamamlanan işi, doğrulamayı, varsa engeli veya karar ihtiyacını ilgili issue veya PR'da kısa biçimde kaydet.
+
 ## Yapay zekâ katkısını belirt
 
 - Bir ajan issue, PR, yorum veya inceleme yazıyorsa gövdenin ilk satırına kendi imzasını koyar. Örnekler `[YZ: Codex / GPT-6]`, `[YZ: Gemini CLI / Gemini]` ve `[YZ: Claude Code / Claude]`.
