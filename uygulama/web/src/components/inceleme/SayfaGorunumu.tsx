@@ -16,6 +16,8 @@ export interface SayfaIsareti {
 
 interface Props {
   sayfalar: OnizlemeSayfasi[];
+  /** Gösterilen formun kimliği. Yalnız bu değişince görünüm başa döner; kayıttan sonra yenilenen sayfalar konumu bozmaz. */
+  formAnahtari: string;
   /** Bütün sayfalardaki alanlar; bekleyenler fosforlu kalemle boyanır. */
   isaretler: SayfaIsareti[];
   seciliAnahtar: string | null;
@@ -29,7 +31,7 @@ const OLCEKLER = [1, 1.25, 1.5, 2, 2.5];
  * Taranmış formun sayfaları alt alta, kâğıttaki gibi (#103 kural 6). Bakılacak alanlar sayfa üzerinde
  * vurgulu; seçili alan görünür alana kaydırılır.
  */
-export function SayfaGorunumu({ sayfalar, isaretler, seciliAnahtar, onSec, ust }: Props) {
+export function SayfaGorunumu({ sayfalar, formAnahtari, isaretler, seciliAnahtar, onSec, ust }: Props) {
   const [olcekIdx, setOlcekIdx] = useState(0);
   const kap = useRef<HTMLDivElement>(null);
   const olcek = OLCEKLER[olcekIdx];
@@ -37,14 +39,14 @@ export function SayfaGorunumu({ sayfalar, isaretler, seciliAnahtar, onSec, ust }
   // Başka forma geçince en üstten başlanır.
   useEffect(() => {
     kap.current?.scrollTo({ top: 0 });
-  }, [sayfalar]);
+  }, [formAnahtari]);
 
   // Seçili alan ortalanır; ölçek değişince de.
   useEffect(() => {
     if (!seciliAnahtar) return;
     const hedef = kap.current?.querySelector<SVGGraphicsElement>(`[data-anahtar="${CSS.escape(seciliAnahtar)}"]`);
     hedef?.scrollIntoView({ block: "center", inline: "nearest", behavior: "smooth" });
-  }, [seciliAnahtar, olcekIdx, sayfalar]);
+  }, [seciliAnahtar, olcekIdx, formAnahtari]);
 
   const sayfayaGit = (i: number) =>
     kap.current?.querySelector(`[data-sayfa="${i}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" });
