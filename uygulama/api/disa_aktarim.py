@@ -105,7 +105,8 @@ def kisisel_sutunsuz(icerik: bytes, ad: str) -> bytes:
     """CSV ya da JSONL içeriğinden kişisel sütunları çıkarır; biçimi (BOM, satır sonu) korur."""
     if ad.endswith(".jsonl"):
         satirlar = []
-        for satir in icerik.decode("utf-8").splitlines():
+        # JSONL kayıtlarını LF ayırır. Yanıtın içindeki Unicode ayırıcılar veriye aittir.
+        for satir in icerik.decode("utf-8").split("\n"):
             if not satir.strip():
                 continue
             kayit = json.loads(satir)

@@ -1,6 +1,7 @@
 """Sonuçların soru adlı tablosu ve Excel dosyası (`uygulama/api/disa_aktarim.py`) testleri (#103)."""
 
 import io
+import json
 import unittest
 import zipfile
 from xml.dom import minidom
@@ -100,6 +101,15 @@ class DisaAktarimTestleri(unittest.TestCase):
         # Sütun yoksa dosya aynen döner.
         b = "form_id,OLCEK_01\n1,2\n".encode("utf-8")
         self.assertIs(kisisel_sutunsuz(b, "katman_b.csv"), b)
+
+    def test_jsonl_yanit_icerisindeki_unicode_satir_ayiricilarini_korur(self):
+        yanit = "Birinci satır\u2028ikinci satır\u0085son bölüm"
+        kayit = {"form_id": "F1", "duzelten_kullanici": "sentetik-operatör", "son_deger": yanit}
+        icerik = (json.dumps(kayit, ensure_ascii=False) + "\n").encode("utf-8")
+
+        temiz = kisisel_sutunsuz(icerik, "katman_a.jsonl")
+        self.assertEqual(json.loads(temiz), {"form_id": "F1", "son_deger": yanit})
+
 
 if __name__ == "__main__":
     unittest.main()
