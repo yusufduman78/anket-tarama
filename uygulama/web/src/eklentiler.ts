@@ -3,7 +3,6 @@ export type AnaSekmeId =
   | "inceleme"
   | "sonuclar"
   | "formlar"
-  | "okuma-onizleme"
   | "ayarlar"; // başlıktaki düğmeyle açılır, sekme listesinde yok
 
 export interface SekmeTanimi {
@@ -13,8 +12,7 @@ export interface SekmeTanimi {
 
 export const ANA_SEKMELER: SekmeTanimi[] = [
   { id: "yukle", etiket: "Tara" },
-  { id: "inceleme", etiket: "İnceleme (HITL)" },
+  { id: "inceleme", etiket: "İncele" },
   { id: "sonuclar", etiket: "Sonuçlar" },
   { id: "formlar", etiket: "Formlar" },
-  { id: "okuma-onizleme", etiket: "Okuma Önizleme" },
 ];

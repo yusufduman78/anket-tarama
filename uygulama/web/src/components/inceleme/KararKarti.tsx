@@ -1,0 +1,161 @@
+import { Check } from "lucide-react";
+import type { Konum, SecenekTanimi } from "../../api";
+import { cn } from "../../lib/utils";
+import { Button } from "../ui/button";
+import { Input } from "../ui/input";
+
+export interface KartGorunumu {
+  soruMetni: string;
+  soruTuru: string;
+  /** "3 / 10" gibi sıra; otomatik okunmuş alanda null. */
+  sira: string | null;
+  sayfaNo: number | null;
+  gerekce: string | null;
+  /** Okuyucunun bulduğu değer; onaylanacak olan bu. */
+  okunan: string | null;
+  bekliyor: boolean;
+  secenekler: SecenekTanimi[];
+  /** Sayfada işaretli görünen şıklar. */
+  isaretliler: string[];
+  kirpim: { goruntuUrl: string; konum: Konum; genislik: number; yukseklik: number } | { url: string } | null;
+}
+
+interface Props {
+  kart: KartGorunumu;
+  cokluMod: boolean;
+  metinDeger: string;
+  onMetinDeger: (d: string) => void;
+  cokluSecim: string[];
+  onCokluSecimDegistir: (kod: string) => void;
+  kaydediliyor: boolean;
+  onKarar: (islem: string, sonDeger?: string | null) => void;
+  onOnayla: () => void;
+}
+
+/** Seçili alanın yerinde açılan karar kartı (8 Aralık maketi). */
+export function KararKarti({
+  kart,
+  cokluMod,
+  metinDeger,
+  onMetinDeger,
+  cokluSecim,
+  onCokluSecimDegistir,
+  kaydediliyor,
+  onKarar,
+  onOnayla,
+}: Props) {
+  const secenekli = kart.secenekler.length > 0;
+  const degisti = metinDeger.trim() !== (kart.okunan ?? "").trim();
+  // Kesinleşmiş alanda yalnız değişiklik kaydedilir; şık tıklanınca zaten kaydolur.
+  const onaylanabilir = !kart.bekliyor
+    ? !secenekli && Boolean(metinDeger.trim()) && degisti
+    : cokluMod
+      ? cokluSecim.length > 0
+      : secenekli
+        ? Boolean(kart.okunan)
+        : Boolean(metinDeger.trim());
+  const anaEtiket = !kart.bekliyor || cokluMod || (!secenekli && degisti) ? "Kaydet" : "Onayla";
+
+  return (
+    <div className="space-y-3 rounded-xl border-2 border-primary bg-card p-4 shadow-sm">
+      <div className="flex items-center justify-between text-xs text-muted-foreground">
+        <span>{kart.sira ?? "Otomatik okundu"}</span>
+        {kart.sayfaNo !== null && <span>Sayfa {kart.sayfaNo}</span>}
+      </div>
+      <h3 className="text-lg leading-snug font-semibold text-foreground">{kart.soruMetni || "Adsız soru"}</h3>
+      {kart.gerekce && (
+        <p className="inline-block rounded-md bg-vurgu-zemin px-2 py-1 text-sm font-medium text-vurgu-yazi">{kart.gerekce}</p>
+      )}
+
+      {kart.kirpim && <Kirpim kirpim={kart.kirpim} />}
+
+      {secenekli ? (
+        <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${Math.min(kart.secenekler.length, 5)}, minmax(0, 1fr))` }}>
+          {kart.secenekler.map((s, i) => {
+            const secili = cokluMod ? cokluSecim.includes(s.kod) : kart.isaretliler.includes(s.kod);
+            return (
+              <button
+                key={s.kod}
+                type="button"
+                disabled={kaydediliyor}
+                onClick={() => (cokluMod ? onCokluSecimDegistir(s.kod) : onKarar("duzelt", s.kod))}
+                className={cn(
+                  "flex min-h-16 flex-col items-center justify-center rounded-lg border px-1 py-1.5 text-center transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50",
+                  secili ? "border-vurgu bg-vurgu-zemin" : "border-border hover:border-primary/50 hover:bg-muted",
+                )}
+              >
+                <span className="text-base font-semibold tabular-nums">{i < 9 ? i + 1 : s.kod}</span>
+                {s.etiket !== s.kod && <span className="text-[11px] leading-tight text-muted-foreground">{s.etiket}</span>}
+              </button>
+            );
+          })}
+        </div>
+      ) : kart.soruTuru === "acik_uclu" ? (
+        <textarea
+          aria-label="Doğru metin"
+          rows={4}
+          value={metinDeger}
+          onChange={(e) => onMetinDeger(e.target.value)}
+          placeholder="Kâğıtta yazanı girin"
+          className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        />
+      ) : (
+        <Input
+          aria-label="Doğru değer"
+          value={metinDeger}
+          onChange={(e) => onMetinDeger(e.target.value)}
+          placeholder="Kâğıtta yazanı girin"
+        />
+      )}
+
+      <div className="flex flex-wrap items-center gap-2">
+        {(onaylanabilir || (!secenekli && kart.bekliyor)) && (
+          <Button disabled={kaydediliyor || !onaylanabilir} onClick={onOnayla}>
+            <Check aria-hidden="true" />
+            {anaEtiket}
+            <kbd className="ml-1 text-[11px] opacity-70">Enter</kbd>
+          </Button>
+        )}
+        <Button variant="outline" size="sm" disabled={kaydediliyor} onClick={() => onKarar("bos")}>
+          Boş <kbd className="rounded border px-1 text-[10px] text-muted-foreground">B</kbd>
+        </Button>
+        <Button variant="outline" size="sm" disabled={kaydediliyor} onClick={() => onKarar("okunaksiz")}>
+          Okunaksız <kbd className="rounded border px-1 text-[10px] text-muted-foreground">O</kbd>
+        </Button>
+        <span className="ml-auto text-[11px] text-muted-foreground">↑ ↓ alan değiştir</span>
+      </div>
+    </div>
+  );
+}
+
+/** Alanın kâğıttaki hali: sayfa görüntüsünden kesilir; eski oturumlarda kayıtlı kırpım. */
+function Kirpim({ kirpim }: { kirpim: NonNullable<KartGorunumu["kirpim"]> }) {
+  if ("url" in kirpim) {
+    return (
+      <div className="overflow-hidden rounded-lg border border-border bg-white">
+        <img src={kirpim.url} alt="Alanın kâğıttaki hali" className="block max-h-56 w-full object-contain" />
+      </div>
+    );
+  }
+  const { konum, genislik: W, yukseklik: H } = kirpim;
+  // Kenarlardan biraz pay bırakılır; sayfa dışına taşmaz.
+  const payX = 0.01;
+  const payY = 0.006;
+  const x = Math.max(0, konum.x - payX);
+  const y = Math.max(0, konum.y - payY);
+  const w = Math.min(1 - x, konum.w + 2 * payX);
+  const h = Math.min(1 - y, konum.h + 2 * payY);
+  return (
+    <div className="overflow-hidden rounded-lg border border-border bg-white">
+      <div className="relative w-full overflow-hidden" style={{ aspectRatio: `${w * W} / ${h * H}` }}>
+        <img
+          src={kirpim.goruntuUrl}
+          alt="Alanın kâğıttaki hali"
+          draggable={false}
+          className="absolute max-w-none"
+          style={{ width: `${100 / w}%`, left: `${(-x / w) * 100}%`, top: `${(-y / h) * 100}%` }}
+        />
+      </div>
+    </div>
+  );
+}

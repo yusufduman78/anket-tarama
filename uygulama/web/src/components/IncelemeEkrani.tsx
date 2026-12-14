@@ -1,22 +1,24 @@
-import { CheckCircle2, RefreshCw, Undo2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   type IncelemeOzeti,
   kararGeriAl,
   kararGonder,
+  type Konum,
   kuyrukGetir,
   type KuyrukKarti,
+  type OnizlemeAlani,
   onizlemeGetir,
   type OnizlemeVerisi,
   type OturumMeta,
+  type SecenekTanimi,
 } from "../api";
-import { AlanListesi, kartAnahtari, ONCELIK_ETIKETLERI } from "./inceleme/AlanListesi";
-import { KararPaneli } from "./inceleme/KararPaneli";
-import { KirpimGorunumu } from "./inceleme/KirpimGorunumu";
+import { kisaGerekce } from "../gerekceler";
+import { cn } from "../lib/utils";
 import { FormOkunmadi } from "./FormOkunmadi";
-import { Alert, AlertDescription } from "./ui/alert";
-import { Badge } from "./ui/badge";
+import { type KartGorunumu, KararKarti } from "./inceleme/KararKarti";
+import { type SayfaIsareti, SayfaGorunumu } from "./inceleme/SayfaGorunumu";
 import { Button } from "./ui/button";
 
 interface Props {
@@ -24,60 +26,106 @@ interface Props {
   onOzetGuncellendi: (ozet: IncelemeOzeti) => void;
   onSonuclaraGit: () => void;
   onYenidenOkundu: (eskiOturumId: string, yeni: OturumMeta) => void;
-  onSayfalaraBak: () => void;
 }
 
 const SECENEKLI_TURLER = new Set(["olcek", "tek_secim", "evet_hayir", "coklu_secim"]);
 const COKLU_TURLER = new Set(["coklu_secim"]);
 const ISLEM_ADLARI: Record<string, string> = {
-  onayla: "onaylandı",
-  duzelt: "kaydedildi",
-  bos: "boş olarak kaydedildi",
-  okunaksiz: "okunaksız olarak kaydedildi",
-  goruntu_eksik: "görüntü eksik olarak kaydedildi",
+  onayla: "Onaylandı",
+  duzelt: "Kaydedildi",
+  bos: "Boş olarak kaydedildi",
+  okunaksiz: "Okunaksız olarak kaydedildi",
+  goruntu_eksik: "Görüntü eksik olarak kaydedildi",
 };
 
-type Karar = Pick<KuyrukKarti, "form_id" | "alan_kodu">;
+type Bolum = "ust_bilgi" | "olcek" | "acik_uclu" | "ek";
+const BOLUM_ADLARI: Record<Bolum, string> = {
+  ust_bilgi: "Kişisel bilgiler",
+  olcek: "Ölçek soruları",
+  acik_uclu: "Açık uçlu sorular",
+  ek: "Diğer sorular",
+};
+const BOLUM_SIRASI: Bolum[] = ["ust_bilgi", "olcek", "acik_uclu", "ek"];
 
-function suz(kartlar: KuyrukKarti[], oncelik: number | null, gerekce: string | null, form: string | null = null) {
-  return kartlar.filter(
-    (k) =>
-      (form === null || k.form_id === form) &&
-      (oncelik === null || k.oncelik === oncelik) &&
-      (gerekce === null || (k.inceleme_gerekcesi ?? "") === gerekce),
-  );
+/** Listedeki bir alan: önizlemedeki yeri ve (bekliyorsa) inceleme kaydı birlikte. */
+interface Satir {
+  anahtar: string;
+  form_id: string;
+  alan_kodu: string;
+  soru_metni: string;
+  soru_turu: string;
+  bolum: Bolum;
+  sayfaIdx: number | null;
+  sayfaNo: number | null;
+  konum: Konum | null;
+  alan: OnizlemeAlani | null;
+  kart: KuyrukKarti | null;
+  bekliyor: boolean;
+  /** Şu anki değer (kod); karar verilmişse son değer. */
+  deger: string | null;
+  secenekler: SecenekTanimi[];
 }
 
-export function IncelemeEkrani({
-  oturumId,
-  onOzetGuncellendi,
-  onSonuclaraGit,
-  onYenidenOkundu,
-  onSayfalaraBak,
-}: Props) {
+type Karar = { form_id: string; alan_kodu: string };
+// CSS seçicisinde kullanıldığı için ayraç görünür bir karakter.
+const anahtarOf = (k: Karar) => `${k.form_id}|${k.alan_kodu}`;
+const dogalSira = (a: string, b: string) => a.localeCompare(b, "tr", { numeric: true });
+
+function bolumBul(kart: KuyrukKarti | null, kod: string): Bolum {
+  const b = kart?.bolum;
+  if (b === "ust_bilgi" || b === "olcek" || b === "acik_uclu") return b;
+  if (b) return "ek";
+  if (kod.startsWith("UST_")) return "ust_bilgi";
+  if (kod.startsWith("OLCEK_")) return "olcek";
+  if (kod.startsWith("ACIK_")) return "acik_uclu";
+  return "ek";
+}
+
+/** Değerin okunur hali: şık kodu yerine etiketi ("2" → "Katılıyorum"). */
+function degerMetni(s: Pick<Satir, "deger" | "secenekler" | "kart">): string | null {
+  const d = s.deger?.trim();
+  if (!d) {
+    const durum = s.kart?.durum;
+    return durum && durum !== "tek seçim" ? durum : null;
+  }
+  if (s.secenekler.length === 0) return d;
+  const parcalar = d.split(";").filter(Boolean);
+  return parcalar.map((p) => s.secenekler.find((x) => x.kod === p)?.etiket ?? p).join(", ");
+}
+
+/** Kutuların kapladığı alan; ölçek satırında soru metni değil, kutular kırpılır. */
+function kutuSiniri(alan: OnizlemeAlani | null): Konum | null {
+  if (!alan) return null;
+  if (alan.kutular.length === 0 || alan.soru_turu === "kutucuklu_sayi") return alan.konum;
+  const x0 = Math.min(...alan.kutular.map((k) => k.konum.x));
+  const y0 = Math.min(...alan.kutular.map((k) => k.konum.y));
+  const x1 = Math.max(...alan.kutular.map((k) => k.konum.x + k.konum.w));
+  const y1 = Math.max(...alan.kutular.map((k) => k.konum.y + k.konum.h));
+  return { x: x0 - 0.02, y: y0 - 0.006, w: x1 - x0 + 0.04, h: y1 - y0 + 0.012 };
+}
+
+export function IncelemeEkrani({ oturumId, onOzetGuncellendi, onSonuclaraGit, onYenidenOkundu }: Props) {
   const [kuyruk, setKuyruk] = useState<KuyrukKarti[]>([]);
   const [ozet, setOzet] = useState<IncelemeOzeti | null>(null);
-  const [oncelikFiltre, setOncelikFiltre] = useState<number | null>(null);
-  const [gerekceFiltre, setGerekceFiltre] = useState<string | null>(null);
-  const [formFiltre, setFormFiltre] = useState<string | null>(null);
-  const cokFormlu = useMemo(() => new Set(kuyruk.map((k) => k.form_id)).size > 1, [kuyruk]);
-  const [seciliAnahtar, setSeciliAnahtar] = useState<string | null>(null);
-  const [metinDeger, setMetinDeger] = useState<string>("");
-  const [cokluSecim, setCokluSecim] = useState<string[]>([]);
-  const [yukleniyor, setYukleniyor] = useState<boolean>(false);
-  const [kaydediliyor, setKaydediliyor] = useState<boolean>(false);
-  const [hata, setHata] = useState<string | null>(null);
+  const [kuyrukHazir, setKuyrukHazir] = useState(false);
+  const [formId, setFormId] = useState<string | null>(null);
   const [onizleme, setOnizleme] = useState<OnizlemeVerisi | null>(null);
-  /** Seçili kartın ekranda açıldığı an; karar süresi için sunucuya gönderilir (#103, #50). */
+  const [onizlemeYok, setOnizlemeYok] = useState(false);
+  const [mod, setMod] = useState<"bakilacak" | "tum">("bakilacak");
+  const [seciliAnahtar, setSeciliAnahtar] = useState<string | null>(null);
+  const [sayfaIdx, setSayfaIdx] = useState(0);
+  const [metinDeger, setMetinDeger] = useState("");
+  const [cokluSecim, setCokluSecim] = useState<string[]>([]);
+  const [kaydediliyor, setKaydediliyor] = useState(false);
+  const [hata, setHata] = useState<string | null>(null);
+  const [onizlemeSurumu, setOnizlemeSurumu] = useState(0);
+  /** Seçili alanın açıldığı an; karar süresi için sunucuya gönderilir (#103, #50). */
   const acilis = useRef<{ anahtar: string; zaman: string } | null>(null);
   /** Ctrl+Z ile geri alınabilecek son karar. */
   const sonKarar = useRef<Karar | null>(null);
-  /**
-   * Kayıt ya da geri alma sürerken ikinci isteği engelleyen eşzamanlı kilit. `kaydediliyor`
-   * state'i ancak sonraki render'da güncellendiği için arka arkaya gelen tuş olaylarını
-   * durduramaz; aynı alana iki karar yazılmasın ve sıradaki alana görülmeden karar gitmesin.
-   */
+  /** Kayıt sürerken ikinci isteği eşzamanlı engelleyen kilit (state bir sonraki render'a kalır). */
   const islemSuruyor = useRef(false);
+  const liste = useRef<HTMLDivElement>(null);
 
   const kuyruguYenile = useCallback(async () => {
     if (!oturumId) return null;
@@ -85,83 +133,156 @@ export function IncelemeEkrani({
     setKuyruk(veri.kuyruk);
     setOzet(veri.ozet);
     onOzetGuncellendi(veri.ozet);
+    setKuyrukHazir(true);
     return veri.kuyruk;
   }, [oturumId, onOzetGuncellendi]);
 
-  const yukle = useCallback(async () => {
-    setYukleniyor(true);
+  useEffect(() => {
+    setKuyrukHazir(false);
+    setKuyruk([]);
+    setOzet(null);
+    setFormId(null);
+    setSeciliAnahtar(null);
+    setMod("bakilacak");
     setHata(null);
-    try {
-      await kuyruguYenile();
-    } catch (err) {
-      setHata(err instanceof Error ? err.message : "İnceleme kuyruğu yüklenemedi.");
-    } finally {
-      setYukleniyor(false);
-    }
+    sonKarar.current = null;
+    kuyruguYenile().catch((err: unknown) =>
+      setHata(err instanceof Error ? err.message : "Bekleyen alanlar yüklenemedi."),
+    );
   }, [kuyruguYenile]);
 
+  // Açılışta bekleyen alanı olan ilk form gösterilir.
   useEffect(() => {
-    setSeciliAnahtar(null);
-    setFormFiltre(null);
-    sonKarar.current = null;
-    yukle();
-  }, [yukle]);
+    if (!kuyrukHazir || formId !== null) return;
+    const bekleyenForm = [...new Set(kuyruk.map((k) => k.form_id))].sort(dogalSira)[0];
+    if (bekleyenForm) setFormId(bekleyenForm);
+  }, [kuyrukHazir, kuyruk, formId]);
 
-  const suzulmus = useMemo(
-    () => suz(kuyruk, oncelikFiltre, gerekceFiltre, formFiltre),
-    [kuyruk, oncelikFiltre, gerekceFiltre, formFiltre],
-  );
-  const kart = useMemo(
-    () => suzulmus.find((k) => kartAnahtari(k) === seciliAnahtar) ?? suzulmus[0] ?? null,
-    [suzulmus, seciliAnahtar],
-  );
-  const kartKey = kart ? kartAnahtari(kart) : null;
-
-  // Kart değişince açılış zamanını ve giriş alanlarını sıfırla.
+  // Formun sayfaları ve bütün alanları (eski adıyla Okuma Önizleme verisi).
   useEffect(() => {
-    if (!kart || !kartKey) {
+    if (!oturumId || !kuyrukHazir) return;
+    const iptal = new AbortController();
+    setOnizlemeYok(false);
+    onizlemeGetir(oturumId, iptal.signal, formId)
+      .then((v) => {
+        setOnizleme(v);
+        if (formId === null && v.form_id) setFormId(v.form_id);
+      })
+      .catch(() => {
+        if (!iptal.signal.aborted) {
+          setOnizleme(null);
+          setOnizlemeYok(true);
+        }
+      });
+    return () => iptal.abort();
+  }, [oturumId, formId, kuyrukHazir, onizlemeSurumu]);
+
+  const gecerliOnizleme = onizleme && (formId === null || onizleme.form_id === formId) ? onizleme : null;
+
+  const formlar = useMemo(() => {
+    const hepsi = new Set<string>([...(onizleme?.formlar ?? []), ...kuyruk.map((k) => k.form_id)]);
+    if (formId) hepsi.add(formId);
+    return [...hepsi].sort(dogalSira);
+  }, [onizleme, kuyruk, formId]);
+  const bekleyenSayisi = useCallback((f: string) => kuyruk.filter((k) => k.form_id === f).length, [kuyruk]);
+
+  const formKartlari = useMemo(() => kuyruk.filter((k) => k.form_id === formId), [kuyruk, formId]);
+  const formEslesme = formKartlari.find((k) => k.alan_kodu === "FORM_ESLESME") ?? null;
+
+  /** Formun bütün alanları, kâğıttaki sırayla. */
+  const satirlar = useMemo<Satir[]>(() => {
+    if (!formId) return [];
+    const kartlar = new Map(formKartlari.map((k) => [k.alan_kodu, k]));
+    const sonuc: Satir[] = [];
+    const gorulen = new Set<string>();
+    gecerliOnizleme?.sayfalar.forEach((s, idx) => {
+      for (const a of s.alanlar) {
+        if (gorulen.has(a.alan_kodu)) continue;
+        gorulen.add(a.alan_kodu);
+        const kart = kartlar.get(a.alan_kodu) ?? null;
+        const secenekler =
+          kart?.secenekler?.length
+            ? kart.secenekler
+            : SECENEKLI_TURLER.has(a.soru_turu)
+              ? a.kutular.map((k) => ({ kod: k.secenek, etiket: k.etiket }))
+              : [];
+        sonuc.push({
+          anahtar: anahtarOf({ form_id: formId, alan_kodu: a.alan_kodu }),
+          form_id: formId,
+          alan_kodu: a.alan_kodu,
+          soru_metni: a.soru_metni || kart?.soru_metni || "",
+          soru_turu: a.soru_turu,
+          bolum: bolumBul(kart, a.alan_kodu),
+          sayfaIdx: idx,
+          sayfaNo: s.sayfa_no,
+          konum: a.konum,
+          alan: a,
+          kart,
+          bekliyor: Boolean(kart),
+          deger: kart ? (kart.norm_deger ?? kart.ham_deger) : a.deger,
+          secenekler,
+        });
+      }
+    });
+    // Önizlemede yeri olmayan bekleyen alanlar (eski oturum, eksik sayfa) yine listelenir.
+    for (const k of formKartlari) {
+      if (gorulen.has(k.alan_kodu) || k.alan_kodu === "FORM_ESLESME") continue;
+      sonuc.push({
+        anahtar: anahtarOf(k),
+        form_id: k.form_id,
+        alan_kodu: k.alan_kodu,
+        soru_metni: k.soru_metni,
+        soru_turu: k.soru_turu,
+        bolum: bolumBul(k, k.alan_kodu),
+        sayfaIdx: null,
+        sayfaNo: k.sayfa_no,
+        konum: null,
+        alan: null,
+        kart: k,
+        bekliyor: true,
+        deger: k.norm_deger ?? k.ham_deger,
+        secenekler: SECENEKLI_TURLER.has(k.soru_turu) ? (k.secenekler ?? []) : [],
+      });
+    }
+    return sonuc;
+  }, [formId, formKartlari, gecerliOnizleme]);
+
+  const gorunen = useMemo(() => (mod === "bakilacak" ? satirlar.filter((s) => s.bekliyor) : satirlar), [satirlar, mod]);
+  const bekleyenler = useMemo(() => satirlar.filter((s) => s.bekliyor), [satirlar]);
+  const secili = useMemo(
+    () => gorunen.find((s) => s.anahtar === seciliAnahtar) ?? satirlar.find((s) => s.anahtar === seciliAnahtar) ?? gorunen[0] ?? null,
+    [gorunen, satirlar, seciliAnahtar],
+  );
+  const seciliKey = secili?.anahtar ?? null;
+  const cokluMod = Boolean(secili && COKLU_TURLER.has(secili.soru_turu));
+
+  // Alan değişince açılış zamanı, giriş alanları ve gösterilen sayfa güncellenir.
+  useEffect(() => {
+    if (!secili || !seciliKey) {
       acilis.current = null;
       setMetinDeger("");
       setCokluSecim([]);
       return;
     }
-    if (acilis.current?.anahtar !== kartKey) {
-      acilis.current = { anahtar: kartKey, zaman: new Date().toISOString() };
-    }
-    const baslangic = kart.norm_deger ?? kart.ham_deger ?? "";
-    setMetinDeger(baslangic);
-    setCokluSecim(
-      COKLU_TURLER.has(kart.soru_turu) && baslangic
-        ? baslangic.split(";").map((s) => s.trim()).filter(Boolean)
-        : [],
-    );
-    // kart nesnesi her yenilemede yeniden oluşur; yalnızca anahtar değişince sıfırla.
+    if (acilis.current?.anahtar !== seciliKey) acilis.current = { anahtar: seciliKey, zaman: new Date().toISOString() };
+    const deger = secili.deger ?? "";
+    setMetinDeger(secili.secenekler.length ? "" : deger);
+    setCokluSecim(COKLU_TURLER.has(secili.soru_turu) && deger ? deger.split(";").map((s) => s.trim()).filter(Boolean) : []);
+    if (secili.sayfaIdx !== null) setSayfaIdx(secili.sayfaIdx);
+    liste.current?.querySelector(`[data-anahtar="${CSS.escape(seciliKey)}"]`)?.scrollIntoView({ block: "nearest" });
+    // satır nesnesi her yenilemede yeniden oluşur; yalnız anahtar değişince sıfırla.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kartKey]);
+  }, [seciliKey]);
 
-  // Kutuların yakın planı ve alanın sayfadaki yeri için seçili alanın formunun Okuma Önizleme verisi;
-  // yoksa bu bölümler gizlenir. Çok formlu oturumda form değişince yeniden alınır (#106).
-  const kartFormu = kart?.form_id ?? null;
   useEffect(() => {
-    setOnizleme(null);
-    if (!oturumId || !kartFormu) return;
-    const iptal = new AbortController();
-    onizlemeGetir(oturumId, iptal.signal, kartFormu)
-      .then(setOnizleme)
-      .catch(() => undefined);
-    return () => iptal.abort();
-  }, [oturumId, kartFormu]);
+    setSayfaIdx(0);
+  }, [formId]);
 
-  const { sayfa, alan } = useMemo(() => {
-    if (!kart || !onizleme) return { sayfa: null, alan: null };
-    if (onizleme.form_id && onizleme.form_id !== kart.form_id) return { sayfa: null, alan: null };
-    for (const s of onizleme.sayfalar) {
-      if (kart.sayfa_no !== null && s.sayfa_no !== kart.sayfa_no) continue;
-      const a = s.alanlar.find((x) => x.alan_kodu === kart.alan_kodu);
-      if (a) return { sayfa: s, alan: a };
-    }
-    return { sayfa: null, alan: null };
-  }, [kart, onizleme]);
+  const formaGec = useCallback((f: string) => {
+    setFormId(f);
+    setSeciliAnahtar(null);
+    setMod("bakilacak");
+  }, []);
 
   const geriAl = useCallback(
     async (hedef: Karar) => {
@@ -169,20 +290,15 @@ export function IncelemeEkrani({
       islemSuruyor.current = true;
       setKaydediliyor(true);
       try {
-        const veri = await kararGeriAl(oturumId, {
-          form_id: hedef.form_id,
-          alan_kodu: hedef.alan_kodu,
-        });
+        const veri = await kararGeriAl(oturumId, hedef);
         setOzet(veri.ozet);
         onOzetGuncellendi(veri.ozet);
         await kuyruguYenile();
-        // Geri alınan alan yeniden seçilir; süzgeç onu gizliyorsa süzgeç kaldırılır.
-        setOncelikFiltre(null);
-        setGerekceFiltre(null);
-        setFormFiltre((f) => (f === null || f === hedef.form_id ? f : null));
-        setSeciliAnahtar(kartAnahtari(hedef));
-        if (sonKarar.current && kartAnahtari(sonKarar.current) === kartAnahtari(hedef)) sonKarar.current = null;
-        toast.info(`${hedef.alan_kodu} kararı geri alındı.`);
+        setOnizlemeSurumu((n) => n + 1);
+        setFormId(hedef.form_id);
+        setSeciliAnahtar(anahtarOf(hedef));
+        if (sonKarar.current && anahtarOf(sonKarar.current) === anahtarOf(hedef)) sonKarar.current = null;
+        toast.info("Karar geri alındı.");
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Karar geri alınamadı.");
       } finally {
@@ -195,20 +311,12 @@ export function IncelemeEkrani({
 
   const gonderKarar = useCallback(
     async (islem: string, sonDeger: string | null = null) => {
-      if (!oturumId || !kart || islemSuruyor.current) return;
+      if (!oturumId || !secili || islemSuruyor.current) return;
       islemSuruyor.current = true;
-      const hedef: Karar = { form_id: kart.form_id, alan_kodu: kart.alan_kodu };
-      // Tek seçimli alanda okuyucunun değeriyle aynı şık seçildiyse bu bir onaydır, düzeltme değil.
-      if (
-        islem === "duzelt" &&
-        sonDeger !== null &&
-        SECENEKLI_TURLER.has(kart.soru_turu) &&
-        !COKLU_TURLER.has(kart.soru_turu) &&
-        sonDeger.trim() === (kart.ham_deger ?? "").trim()
-      ) {
-        islem = "onayla";
-      }
-      const sira = suzulmus.findIndex((k) => kartAnahtari(k) === kartAnahtari(kart));
+      const hedef: Karar = { form_id: secili.form_id, alan_kodu: secili.alan_kodu };
+      // Okunan şıkkın aynısı seçildiyse bu bir onaydır, düzeltme değil.
+      if (islem === "duzelt" && sonDeger !== null && sonDeger.trim() === (secili.deger ?? "").trim()) islem = "onayla";
+      const sira = gorunen.findIndex((s) => s.anahtar === secili.anahtar);
       setKaydediliyor(true);
       setHata(null);
       try {
@@ -216,19 +324,25 @@ export function IncelemeEkrani({
           ...hedef,
           islem,
           son_deger: sonDeger,
-          acilis_utc: acilis.current?.anahtar === kartAnahtari(kart) ? acilis.current.zaman : null,
+          acilis_utc: acilis.current?.anahtar === secili.anahtar ? acilis.current.zaman : null,
         });
         setOzet(veri.ozet);
         onOzetGuncellendi(veri.ozet);
         sonKarar.current = hedef;
-        // Sıradaki alana geç: aynı süzgeçte, kaydedilen alanın yerine gelen alan.
         const yeni = (await kuyruguYenile()) ?? [];
-        const yeniSuzulmus = suz(yeni, oncelikFiltre, gerekceFiltre, formFiltre);
-        const sonraki = yeniSuzulmus[Math.min(Math.max(sira, 0), yeniSuzulmus.length - 1)];
-        setSeciliAnahtar(sonraki ? kartAnahtari(sonraki) : null);
-        toast.success(`${hedef.alan_kodu} ${ISLEM_ADLARI[islem] ?? "kaydedildi"}${sonDeger ? `: ${sonDeger}` : ""}`, {
+        setOnizlemeSurumu((n) => n + 1);
+        // Sıradaki alana geç: bakılacaklarda kalan ilk bekleyen, tümünde bir sonraki satır.
+        if (mod === "bakilacak") {
+          const kalan = new Set(yeni.filter((k) => k.form_id === secili.form_id).map((k) => anahtarOf(k)));
+          const sonraki = gorunen.slice(sira + 1).find((s) => kalan.has(s.anahtar)) ?? gorunen.find((s) => kalan.has(s.anahtar));
+          setSeciliAnahtar(sonraki?.anahtar ?? null);
+        } else {
+          setSeciliAnahtar(gorunen[Math.min(sira + 1, gorunen.length - 1)]?.anahtar ?? null);
+        }
+        toast.success(ISLEM_ADLARI[islem] ?? "Kaydedildi", {
+          description: secili.soru_metni.length > 60 ? `${secili.soru_metni.slice(0, 60)}…` : secili.soru_metni,
           action: { label: "Geri al", onClick: () => geriAl(hedef) },
-          duration: 6000,
+          duration: 5000,
         });
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Karar kaydedilemedi.");
@@ -237,38 +351,84 @@ export function IncelemeEkrani({
         setKaydediliyor(false);
       }
     },
-    [oturumId, kart, suzulmus, onOzetGuncellendi, kuyruguYenile, oncelikFiltre, gerekceFiltre, formFiltre, geriAl],
+    [oturumId, secili, gorunen, mod, onOzetGuncellendi, kuyruguYenile, geriAl],
   );
 
-  const formEslesmeKarti = kart?.alan_kodu === "FORM_ESLESME";
-  const secenekler = useMemo(() => {
-    if (!kart || formEslesmeKarti || !SECENEKLI_TURLER.has(kart.soru_turu)) return [];
-    return kart.secenekler ?? [];
-  }, [kart, formEslesmeKarti]);
-  const cokluMod = Boolean(kart && COKLU_TURLER.has(kart.soru_turu) && !formEslesmeKarti);
+  const kartGorunumu = useMemo<KartGorunumu | null>(() => {
+    if (!secili) return null;
+    const isaretliler = secili.alan
+      ? secili.alan.kutular.filter((k) => k.secili || (k.durum !== null && k.durum !== "bos")).map((k) => k.secenek)
+      : (secili.deger ?? "").split(";").filter(Boolean);
+    const sayfa = secili.sayfaIdx !== null ? gecerliOnizleme?.sayfalar[secili.sayfaIdx] : undefined;
+    const sinir = kutuSiniri(secili.alan);
+    const bekleyenSira = bekleyenler.findIndex((s) => s.anahtar === secili.anahtar);
+    return {
+      soruMetni: secili.soru_metni,
+      soruTuru: secili.soru_turu,
+      sira: secili.bekliyor ? `${bekleyenSira + 1} / ${bekleyenler.length}` : null,
+      sayfaNo: secili.sayfaNo,
+      gerekce: secili.kart ? kisaGerekce(secili.kart.inceleme_gerekcesi, isaretliler) : null,
+      // Tek seçimli soruda yalnız tek ve geçerli şık onaylanabilir; "2;4" gibi çift işaret onaylanamaz.
+      okunan:
+        secili.secenekler.length && !COKLU_TURLER.has(secili.soru_turu)
+          ? secili.secenekler.some((x) => x.kod === (secili.deger ?? "").trim())
+            ? secili.deger
+            : null
+          : secili.deger,
+      bekliyor: secili.bekliyor,
+      secenekler: secili.secenekler,
+      // Bekleyen alanda kâğıtta işaretli görünenler, kesinleşmiş alanda son değer vurgulanır.
+      isaretliler: secili.bekliyor && secili.alan ? isaretliler : (secili.deger ?? "").split(";").filter(Boolean),
+      kirpim:
+        sayfa && sinir
+          ? { goruntuUrl: sayfa.goruntu_url, konum: sinir, genislik: sayfa.genislik, yukseklik: sayfa.yukseklik }
+          : secili.kart?.kirpim_url
+            ? { url: secili.kart.kirpim_url }
+            : null,
+    };
+  }, [secili, gecerliOnizleme, bekleyenler]);
+
+  /** Ana düğme ve Enter: okunanı onayla ya da girileni kaydet. */
+  const onayla = useCallback(() => {
+    if (!secili) return;
+    if (!secili.bekliyor) {
+      // Kesinleşmiş alanda Enter yalnız değiştirilmiş yazıyı kaydeder.
+      const temiz = metinDeger.trim();
+      if (!secili.secenekler.length && temiz && temiz !== (secili.deger ?? "").trim()) gonderKarar("duzelt", temiz);
+      return;
+    }
+    if (cokluMod) {
+      if (cokluSecim.length) gonderKarar("duzelt", cokluSecim.join(";"));
+      return;
+    }
+    if (secili.secenekler.length) {
+      if (kartGorunumu?.okunan) gonderKarar("onayla", kartGorunumu.okunan);
+      return;
+    }
+    const temiz = metinDeger.trim();
+    if (!temiz) return;
+    gonderKarar(temiz === (secili.deger ?? "").trim() ? "onayla" : "duzelt", temiz);
+  }, [secili, cokluMod, cokluSecim, metinDeger, gonderKarar, kartGorunumu]);
 
   const cokluSecimDegistir = useCallback((kod: string) => {
-    setCokluSecim((onceki) => (onceki.includes(kod) ? onceki.filter((k) => k !== kod) : [...onceki, kod]));
+    setCokluSecim((o) => (o.includes(kod) ? o.filter((k) => k !== kod) : [...o, kod]));
   }, []);
 
   const komsuyaGit = useCallback(
     (yon: 1 | -1) => {
-      if (!kart || suzulmus.length === 0) return;
-      const i = suzulmus.findIndex((k) => kartAnahtari(k) === kartAnahtari(kart));
-      const j = Math.min(Math.max(i + yon, 0), suzulmus.length - 1);
-      setSeciliAnahtar(kartAnahtari(suzulmus[j]));
+      if (!secili || gorunen.length === 0) return;
+      const i = gorunen.findIndex((s) => s.anahtar === secili.anahtar);
+      const j = Math.min(Math.max(i + yon, 0), gorunen.length - 1);
+      setSeciliAnahtar(gorunen[j].anahtar);
     },
-    [kart, suzulmus],
+    [secili, gorunen],
   );
 
   useEffect(() => {
     function tusDinle(e: KeyboardEvent) {
-      // Basılı tutulan tuşun tekrar olayları ve süren kayıt sırasında gelen tuşlar karar yazmaz.
       if (e.repeat || islemSuruyor.current) return;
       const hedef = e.target as HTMLElement | null;
-      const yaziAlani =
-        hedef?.tagName === "INPUT" || hedef?.tagName === "TEXTAREA" || hedef?.tagName === "SELECT";
-
+      const yaziAlani = hedef?.tagName === "INPUT" || hedef?.tagName === "TEXTAREA" || hedef?.tagName === "SELECT";
       if ((e.ctrlKey || e.metaKey) && (e.key === "z" || e.key === "Z") && !yaziAlani) {
         if (sonKarar.current) {
           e.preventDefault();
@@ -276,215 +436,245 @@ export function IncelemeEkrani({
         }
         return;
       }
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (!kart) return;
-
+      if (e.ctrlKey || e.metaKey || e.altKey || !secili || formEslesme) return;
       if (e.key === "Enter" && !e.shiftKey) {
-        if (hedef?.tagName === "SELECT") return;
+        if (hedef?.tagName === "SELECT" || hedef?.tagName === "BUTTON") return;
         e.preventDefault();
-        if (formEslesmeKarti) return;
-        if (cokluMod) {
-          if (cokluSecim.length > 0) gonderKarar("duzelt", cokluSecim.join(";"));
-          return;
-        }
-        const temiz = metinDeger.trim();
-        const ham = (kart.ham_deger ?? "").trim();
-        if (temiz && temiz === ham) {
-          gonderKarar("onayla", temiz);
-        } else if (temiz) {
-          gonderKarar("duzelt", temiz);
-        }
+        onayla();
         return;
       }
-
       if (yaziAlani) return;
-
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
         komsuyaGit(e.key === "ArrowDown" ? 1 : -1);
-      } else if (!formEslesmeKarti && /^[1-9]$/.test(e.key) && secenekler.length > 0) {
+      } else if (/^[1-9]$/.test(e.key) && secili.secenekler.length > 0) {
         const idx = Number(e.key) - 1;
-        if (idx < secenekler.length) {
+        if (idx < secili.secenekler.length) {
           e.preventDefault();
-          const kod = secenekler[idx].kod;
+          const kod = secili.secenekler[idx].kod;
           if (cokluMod) cokluSecimDegistir(kod);
           else gonderKarar("duzelt", kod);
         }
-      } else if (!formEslesmeKarti && (e.key === "b" || e.key === "B")) {
+      } else if (e.key === "b" || e.key === "B") {
         e.preventDefault();
         gonderKarar("bos");
-      } else if (!formEslesmeKarti && (e.key === "o" || e.key === "O")) {
+      } else if (e.key === "o" || e.key === "O") {
         e.preventDefault();
         gonderKarar("okunaksiz");
-      } else if (!formEslesmeKarti && (e.key === "g" || e.key === "G")) {
+      } else if (e.key === "g" || e.key === "G") {
         e.preventDefault();
         gonderKarar("goruntu_eksik");
       }
     }
-
     window.addEventListener("keydown", tusDinle);
     return () => window.removeEventListener("keydown", tusDinle);
-  }, [kart, kaydediliyor, formEslesmeKarti, cokluMod, cokluSecim, metinDeger, secenekler, gonderKarar, geriAl, komsuyaGit, cokluSecimDegistir]);
+  }, [secili, formEslesme, cokluMod, onayla, gonderKarar, geriAl, komsuyaGit, cokluSecimDegistir]);
+
+  const sayfaIsaretleri = useMemo<SayfaIsareti[]>(
+    () =>
+      satirlar
+        .filter((s) => s.sayfaIdx === sayfaIdx && s.konum)
+        .map((s) => ({ anahtar: s.anahtar, konum: s.konum as Konum, bekliyor: s.bekliyor, etiket: s.soru_metni })),
+    [satirlar, sayfaIdx],
+  );
+
+  const sayfadanSec = useCallback(
+    (anahtar: string) => {
+      if (!gorunen.some((s) => s.anahtar === anahtar)) setMod("tum");
+      setSeciliAnahtar(anahtar);
+    },
+    [gorunen],
+  );
 
   if (!oturumId) {
     return (
       <div className="rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
-        Önce <strong className="text-foreground">Tara</strong> sekmesinden bir form okuyun veya mevcut bir oturum seçin.
+        Henüz tarama yok. Formları <strong className="text-foreground">Tara</strong> ekranında okutun.
       </div>
     );
   }
 
-  const tamamlanan = ozet ? ozet.toplam - ozet.bekleyen : 0;
-  const yuzde = ozet && ozet.toplam > 0 ? Math.round((tamamlanan / ozet.toplam) * 100) : 0;
+  const formSira = formId ? formlar.indexOf(formId) : -1;
+  const sonrakiBekleyenForm = formlar.find((f, i) => i !== formSira && bekleyenSayisi(f) > 0) ?? null;
   const hepsiBitti = ozet !== null && ozet.bekleyen === 0;
+  const gruplar = BOLUM_SIRASI.map((b) => [b, gorunen.filter((s) => s.bolum === b)] as const).filter(([, l]) => l.length > 0);
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border border-border bg-card px-4 py-3 shadow-xs">
-        <div className="min-w-56 flex-1">
-          <div className="mb-1 flex items-center justify-between text-xs">
-            <span className="font-medium">
-              {ozet ? (
-                <>
-                  <span className="tabular-nums">{ozet.bekleyen}</span> alan bekliyor ·{" "}
-                  <span className="tabular-nums">
-                    {tamamlanan}/{ozet.toplam}
-                  </span>{" "}
-                  tamam
-                </>
-              ) : (
-                "Yükleniyor…"
-              )}
-            </span>
-            <span className="tabular-nums text-muted-foreground">%{yuzde}</span>
-          </div>
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-            <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${yuzde}%` }} />
-          </div>
+    <div className="grid h-[calc(100dvh-7.5rem)] min-h-[32rem] overflow-hidden lg:grid-cols-[minmax(22rem,26rem)_1fr]">
+      <section className="flex min-h-0 flex-col border-r border-border bg-card" aria-label="Alanlar">
+        <div className="space-y-2 border-b border-border p-3">
+          {formlar.length > 1 && formId && (
+            <div className="flex items-center gap-1 text-sm">
+              <Button variant="ghost" size="icon" className="size-7" disabled={formSira <= 0} onClick={() => formaGec(formlar[formSira - 1])} aria-label="Önceki form">
+                <ChevronLeft aria-hidden="true" />
+              </Button>
+              <select
+                aria-label="Form"
+                value={formId}
+                onChange={(e) => formaGec(e.target.value)}
+                className="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm font-medium"
+              >
+                {formlar.map((f) => {
+                  const n = bekleyenSayisi(f);
+                  return (
+                    <option key={f} value={f}>
+                      {f} · {n ? `${n} bakılacak` : "tamam"}
+                    </option>
+                  );
+                })}
+              </select>
+              <Button variant="ghost" size="icon" className="size-7" disabled={formSira >= formlar.length - 1} onClick={() => formaGec(formlar[formSira + 1])} aria-label="Sonraki form">
+                <ChevronRight aria-hidden="true" />
+              </Button>
+            </div>
+          )}
+          {!formEslesme && (
+            <div className="inline-flex rounded-lg bg-muted p-1" role="group" aria-label="Gösterilen alanlar">
+              {(
+                [
+                  ["bakilacak", "Bakılacak", bekleyenler.length],
+                  ["tum", "Tüm alanlar", satirlar.length],
+                ] as const
+              ).map(([m, ad, n]) => (
+                <button
+                  key={m}
+                  type="button"
+                  aria-pressed={mod === m}
+                  onClick={() => setMod(m)}
+                  className={cn(
+                    "rounded-md px-3 py-1 text-sm",
+                    mod === m ? "bg-card font-semibold text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {ad} <span className="tabular-nums">{n}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
-        <div className="flex items-center gap-2">
+
+        <div ref={liste} className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
+          {hata && <p role="alert" className="px-2 py-2 text-sm text-destructive">{hata}</p>}
+          {!kuyrukHazir && !hata && (
+            <p role="status" className="flex items-center gap-2 px-2 py-6 text-sm text-muted-foreground">
+              <Loader2 className="size-4 animate-spin" aria-hidden="true" /> Yükleniyor…
+            </p>
+          )}
+          {formEslesme && oturumId && (
+            <div className="p-2">
+              <FormOkunmadi
+                key={`${oturumId}-${formId}`}
+                oturumId={oturumId}
+                gerekce={formEslesme.inceleme_gerekcesi}
+                onYenidenOkundu={onYenidenOkundu}
+                cokFormlu={formlar.length > 1}
+              />
+            </div>
+          )}
+          {kuyrukHazir && !formEslesme && gorunen.length === 0 && (
+            <p className="px-2 py-6 text-sm text-muted-foreground">
+              {mod === "bakilacak" ? "Bu formda bakılacak alan kalmadı." : "Bu formun alanları gösterilemiyor."}
+            </p>
+          )}
+          {!formEslesme &&
+            gruplar.map(([b, liste_]) => (
+              <section key={b} className="mb-2">
+                <h4 className="px-2 pt-2 pb-1 text-xs font-semibold text-primary">{BOLUM_ADLARI[b]}</h4>
+                <ul>
+                  {liste_.map((s) =>
+                    s.anahtar === seciliKey && kartGorunumu ? (
+                      <li key={s.anahtar} data-anahtar={s.anahtar} className="py-1">
+                        <KararKarti
+                          kart={kartGorunumu}
+                          cokluMod={cokluMod}
+                          metinDeger={metinDeger}
+                          onMetinDeger={setMetinDeger}
+                          cokluSecim={cokluSecim}
+                          onCokluSecimDegistir={cokluSecimDegistir}
+                          kaydediliyor={kaydediliyor}
+                          onKarar={gonderKarar}
+                          onOnayla={onayla}
+                        />
+                      </li>
+                    ) : (
+                      <li key={s.anahtar} data-anahtar={s.anahtar}>
+                        <button
+                          type="button"
+                          onClick={() => setSeciliAnahtar(s.anahtar)}
+                          className="relative flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left text-sm hover:bg-muted"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={cn("size-2.5 shrink-0 rounded-full", s.bekliyor ? "bg-vurgu" : "bg-basari/60")}
+                          />
+                          <span className="min-w-0 flex-1 truncate">{s.soru_metni || "Adsız soru"}</span>
+                          <span className={cn("max-w-[45%] shrink-0 truncate text-right text-xs", s.bekliyor ? "font-medium text-vurgu-yazi" : "text-muted-foreground")}>
+                            {degerMetni(s) ?? "—"}
+                          </span>
+                          <span className="sr-only">{s.bekliyor ? "bakılacak" : "tamam"}</span>
+                        </button>
+                      </li>
+                    ),
+                  )}
+                </ul>
+              </section>
+            ))}
+        </div>
+
+        <div className="flex items-center gap-2 border-t border-border px-3 py-3 text-sm">
+          <span className="min-w-0 flex-1 text-muted-foreground">
+            {hepsiBitti
+              ? "Bütün alanlar tamam."
+              : bekleyenler.length > 0
+                ? `${bekleyenler.length} alan kaldı`
+                : formEslesme
+                  ? ""
+                  : "Bu form tamam."}
+          </span>
           <Button
-            variant="outline"
+            variant="ghost"
             size="sm"
-            disabled={!sonKarar.current}
+            disabled={!sonKarar.current || kaydediliyor}
             onClick={() => sonKarar.current && geriAl(sonKarar.current)}
             title="Son kararı geri al (Ctrl+Z)"
           >
             <Undo2 aria-hidden="true" />
             Geri al
           </Button>
-          <Button variant="outline" size="sm" onClick={yukle} aria-label="Kuyruğu yenile">
-            <RefreshCw className={yukleniyor ? "animate-spin" : undefined} aria-hidden="true" />
-            Yenile
-          </Button>
-        </div>
-      </div>
-
-      {hata && (
-        <Alert variant="destructive">
-          <AlertDescription>{hata}</AlertDescription>
-        </Alert>
-      )}
-
-      {hepsiBitti ? (
-        <div className="rounded-xl border border-basari/30 bg-basari/5 p-8 text-center">
-          <CheckCircle2 className="mx-auto size-10 text-basari" aria-hidden="true" />
-          <h3 className="mt-3 text-lg font-semibold">İnceleme tamamlandı</h3>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Katman A ve Katman B tablolarını Sonuçlar ekranında inceleyip CSV olarak indirebilirsiniz.
-          </p>
-          <div className="mt-4 flex justify-center gap-2">
-            {sonKarar.current && (
-              <Button variant="outline" onClick={() => sonKarar.current && geriAl(sonKarar.current)}>
-                <Undo2 aria-hidden="true" />
-                Son kararı geri al
-              </Button>
-            )}
+          {hepsiBitti ? (
             <Button onClick={onSonuclaraGit}>Sonuçlara geç</Button>
-          </div>
-        </div>
-      ) : (
-        <div className="grid gap-4 lg:h-[calc(100vh-15rem)] lg:min-h-[34rem] lg:grid-cols-12">
-          <div className="flex min-h-0 max-h-80 flex-col lg:col-span-3 lg:max-h-none">
-            <AlanListesi
-              tumKartlar={kuyruk}
-              kartlar={suzulmus}
-              seciliAnahtar={kartKey}
-              onSec={setSeciliAnahtar}
-              oncelikFiltre={oncelikFiltre}
-              onOncelikFiltre={(p) => {
-                setOncelikFiltre(p);
-                setGerekceFiltre(null);
-              }}
-              gerekceFiltre={gerekceFiltre}
-              onGerekceFiltre={setGerekceFiltre}
-              formFiltre={formFiltre}
-              onFormFiltre={(f) => {
-                setFormFiltre(f);
-                setOncelikFiltre(null);
-                setGerekceFiltre(null);
-              }}
-            />
-          </div>
-
-          {kart ? (
-            <>
-              <div className="min-h-0 space-y-3 overflow-y-auto lg:col-span-5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-sm font-semibold">{kart.alan_kodu}</span>
-                  <Badge variant="outline">{ONCELIK_ETIKETLERI[kart.oncelik] ?? `Öncelik ${kart.oncelik}`}</Badge>
-                  <span className="ml-auto text-xs text-muted-foreground">
-                    Form {kart.form_id} · Sayfa {kart.sayfa_no ?? "—"}
-                  </span>
-                </div>
-                {kart.soru_metni && <p className="text-sm font-medium leading-snug">{kart.soru_metni}</p>}
-                {formEslesmeKarti ? (
-                  <div className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground shadow-xs">
-                    Sayfalar bir forma bağlanamadığı için bu kayıtta tek bir alan kırpımı yok. Sağdaki adımlarla formu
-                    yeniden okutun veya sayfalara bakın.
-                  </div>
-                ) : (
-                  <KirpimGorunumu kart={kart} sayfa={sayfa} alan={alan} onSayfalaraBak={onSayfalaraBak} />
-                )}
-              </div>
-
-              <div className="min-h-0 overflow-y-auto rounded-xl border border-border bg-card p-4 shadow-xs lg:col-span-4">
-                <h3 className="mb-3 text-sm font-semibold">Karar</h3>
-                {formEslesmeKarti ? (
-                  <FormOkunmadi
-                    key={oturumId}
-                    oturumId={oturumId}
-                    gerekce={kart.inceleme_gerekcesi}
-                    onYenidenOkundu={onYenidenOkundu}
-                    onSayfalaraBak={onSayfalaraBak}
-                    cokFormlu={cokFormlu}
-                  />
-                ) : (
-                  <KararPaneli
-                    kart={kart}
-                    secenekler={secenekler}
-                    cokluMod={cokluMod}
-                    metinDeger={metinDeger}
-                    onMetinDeger={setMetinDeger}
-                    cokluSecim={cokluSecim}
-                    onCokluSecimDegistir={cokluSecimDegistir}
-                    kaydediliyor={kaydediliyor}
-                    onKarar={gonderKarar}
-                  />
-                )}
-                <p className="mt-4 border-t border-border pt-3 text-[11px] leading-relaxed text-muted-foreground">
-                  Kaydedince sıradaki alana geçilir. Son kararı <kbd className="font-mono">Ctrl+Z</kbd> veya bildirimdeki
-                  “Geri al” ile geri alabilirsiniz.
-                </p>
-              </div>
-            </>
           ) : (
-            <div className="flex items-center justify-center rounded-xl border border-dashed border-border p-8 text-sm text-muted-foreground lg:col-span-9">
-              {yukleniyor ? "Kuyruk yükleniyor…" : "Bu süzgeçte bekleyen alan yok; süzgeci değiştirin."}
-            </div>
+            bekleyenler.length === 0 &&
+            sonrakiBekleyenForm && (
+              <Button onClick={() => formaGec(sonrakiBekleyenForm)}>
+                Sonraki form <ChevronRight aria-hidden="true" />
+              </Button>
+            )
           )}
         </div>
-      )}
+      </section>
+
+      <section className="hidden min-h-0 lg:block" aria-label="Taranmış sayfa">
+        {gecerliOnizleme && gecerliOnizleme.sayfalar.length > 0 ? (
+          <SayfaGorunumu
+            sayfalar={gecerliOnizleme.sayfalar}
+            sayfaIdx={Math.min(sayfaIdx, gecerliOnizleme.sayfalar.length - 1)}
+            onSayfa={setSayfaIdx}
+            isaretler={formEslesme ? [] : sayfaIsaretleri}
+            seciliAnahtar={seciliKey}
+            onSec={sayfadanSec}
+            ust={
+              gecerliOnizleme.form_okundu && gecerliOnizleme.eksik_sayfalar.length > 0
+                ? `Taramada ${gecerliOnizleme.eksik_sayfalar.join(", ")}. sayfa yok`
+                : undefined
+            }
+          />
+        ) : (
+          <div className="flex h-full items-center justify-center bg-muted text-sm text-muted-foreground">
+            {onizlemeYok ? "Bu taramanın sayfaları gösterilemiyor." : kuyrukHazir ? <Loader2 className="size-5 animate-spin" aria-label="Sayfa yükleniyor" /> : null}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

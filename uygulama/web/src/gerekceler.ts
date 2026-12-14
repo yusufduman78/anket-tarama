@@ -67,3 +67,35 @@ export function gerekceOnemi(g: string | null): GerekceOnemi {
   if (BILGI_GEREKCELERI.has(g)) return "bilgi";
   return "uyari";
 }
+
+const KISA_GEREKCELER: Record<string, string> = {
+  belirsiz_isaret: "Silik işaret",
+  kutuda_iz: "Kutuda küçük iz",
+  coklu_isaret: "Birden çok kutu işaretli",
+  tek_iz_degil: "Karalama olabilir",
+  koridor_tasma: "İşaret kutudan taşmış",
+  yerel_hizalama_belirsiz: "Kutu yeri bulunamadı",
+  dusuk_guven: "Okuma emin değil",
+  supheli_zayif_iz: "Çok hafif iz",
+  yanit_kesildi: "Metin yarım kalmış olabilir",
+  okunaksiz: "Okunamadı",
+  motor_hatasi: "Okuyucu yanıt vermedi",
+  sozluk_disi: "Listede yok",
+  sozluk_belirsiz: "Birden çok eşleşme",
+  alan_siniri_dogrulanamadi: "Alan sınırı bulunamadı",
+  eksik_hane: "Eksik hane",
+};
+
+/**
+ * İncele ekranındaki kısa gerekçe (#103 kural 4): yalnız gerçek bir sorun varsa tek ifade.
+ * Kural gereği onaya gelen alanlarda (el yazısı onayı gibi) hiçbir şey gösterilmez.
+ * Birden çok işaret varsa işaretli şıklar sayılır: "2 ve 4 birlikte işaretli".
+ */
+export function kisaGerekce(g: string | null, isaretliler: string[] = []): string | null {
+  if (!g || BILGI_GEREKCELERI.has(g)) return null;
+  if (g === "coklu_isaret" && isaretliler.length > 1) {
+    const son = isaretliler[isaretliler.length - 1];
+    return `${isaretliler.slice(0, -1).join(", ")} ve ${son} birlikte işaretli`;
+  }
+  return KISA_GEREKCELER[g] ?? gerekceMetni(g);
+}
