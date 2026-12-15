@@ -1,4 +1,4 @@
-"""Anket Tarama yerel web demosu için tek komutluk başlatıcı (#98, #75, #76).
+"""Anket Tarama yerel web uygulaması için tek komutluk başlatıcı (#98, #75, #76).
 
 Kullanım:
     python -m uygulama.baslat
@@ -182,7 +182,7 @@ def main(argv: list[str] | None = None) -> int:
 
     print("", flush=True)
     print("============================================================", flush=True)
-    print("  Anket Tarama Yerel Uygulaması (Demo)", flush=True)
+    print("  Anket Tarama Yerel Uygulaması", flush=True)
     print("============================================================", flush=True)
     if secilen_port != args.port:
         print(f"  Not       : {args.port} dolu olduğu için {secilen_port} seçildi.", flush=True)

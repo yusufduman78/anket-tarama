@@ -159,12 +159,28 @@ def _pdf_sayfa_goruntusu(doc, sayfa) -> np.ndarray:
     resimler = sayfa.get_images(full=True)
     gri = None
     if len(resimler) == 1 and not sayfa.get_text("text").strip():
-        bilgi = doc.extract_image(resimler[0][0])
-        gri = cv2.imdecode(np.frombuffer(bilgi["image"], np.uint8), cv2.IMREAD_GRAYSCALE)
+        gri = _gomulu_goruntu_gri(doc, resimler[0][0])
     if gri is None:
         pix = sayfa.get_pixmap(dpi=DPI, colorspace=pymupdf.csGRAY, alpha=False)
         gri = np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.width).copy()
     return gri
+
+
+def _gomulu_goruntu_gri(doc, xref: int) -> np.ndarray | None:
+    """Taranmış sayfanın gömülü görüntüsünü gri olarak çöz.
+
+    MuPDF ile çözülür, OpenCV ile değil. Bazı tarayıcılar (ör. Samsung SCX-6545) JPEG'e başlıkta
+    yazdığından bir şerit (8 satır) fazla beyaz satır kodlar. libjpeg başlıktaki satırda durup
+    "Corrupt JPEG data: N extraneous bytes before marker 0xd9" uyarısını her sayfa için stderr'e basıyor
+    ve sunucu günlüğünü dolduruyordu. Görüntü iki yolda da eksiksizdir; MuPDF uyarı basmaz.
+    """
+    try:
+        pix = pymupdf.Pixmap(doc, xref)
+        if pix.alpha or pix.n != 1:
+            pix = pymupdf.Pixmap(pymupdf.csGRAY, pix)
+    except (RuntimeError, ValueError):
+        return None
+    return np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.width).copy()
 
 
 def sayfa_yukleyicileri(girdi) -> list:
