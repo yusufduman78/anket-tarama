@@ -159,7 +159,13 @@ def _pdf_sayfa_goruntusu(doc, sayfa) -> np.ndarray:
     resimler = sayfa.get_images(full=True)
     gri = None
     if len(resimler) == 1 and not sayfa.get_text("text").strip():
-        gri = _gomulu_goruntu_gri(doc, resimler[0][0])
+        xref, _, _, _, _, renk_uzayi, _, _, filtre, _ = resimler[0]
+        if renk_uzayi == "DeviceGray" and filtre == "DCTDecode":
+            gri = _gomulu_goruntu_gri(doc, xref)
+        else:
+            # Renkli taramalarda ölçek eşiklerinin kullandığı gri tonları koru.
+            bilgi = doc.extract_image(xref)
+            gri = cv2.imdecode(np.frombuffer(bilgi["image"], np.uint8), cv2.IMREAD_GRAYSCALE)
     if gri is None:
         pix = sayfa.get_pixmap(dpi=DPI, colorspace=pymupdf.csGRAY, alpha=False)
         gri = np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.width).copy()
@@ -167,7 +173,7 @@ def _pdf_sayfa_goruntusu(doc, sayfa) -> np.ndarray:
 
 
 def _gomulu_goruntu_gri(doc, xref: int) -> np.ndarray | None:
-    """Taranmış sayfanın gömülü görüntüsünü gri olarak çöz.
+    """Taranmış sayfanın gömülü gri JPEG görüntüsünü çöz.
 
     MuPDF ile çözülür, OpenCV ile değil. Bazı tarayıcılar (ör. Samsung SCX-6545) JPEG'e başlıkta
     yazdığından bir şerit (8 satır) fazla beyaz satır kodlar. libjpeg başlıktaki satırda durup
@@ -176,8 +182,8 @@ def _gomulu_goruntu_gri(doc, xref: int) -> np.ndarray | None:
     """
     try:
         pix = pymupdf.Pixmap(doc, xref)
-        if pix.alpha or pix.n != 1:
-            pix = pymupdf.Pixmap(pymupdf.csGRAY, pix)
+        if pix.n != 1:
+            return None
     except (RuntimeError, ValueError):
         return None
     return np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.width).copy()
