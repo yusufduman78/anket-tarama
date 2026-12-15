@@ -2,7 +2,7 @@
 
 Anket Tarama, kurumda kullanılan kâğıt anketleri sayısallaştırmayı amaçlayan projenin ana deposudur. Araştırma notları, teknik kararlar, prototipler ve uygulama kodu burada tutulur.
 
-Proje şu anda araştırma aşamasında. Ekip form yapısını, okuma yöntemlerini ve pilot ölçütlerini netleştiriyor. Uygulama geliştirme işleri kapsamları belirlendikçe aynı depoda ilgili issue’lar üzerinden yürütülecek.
+Proje uygulama geliştirme ve pilot hazırlığı aşamasında. Ana ürün [yerel web uygulamasıdır](uygulama/README.md): taranmış formları bilgisayardan çıkarmadan okur, bakılması gereken alanları operatöre gösterir ve sonuçları Excel olarak verir. Okuma motoru [`prototip/`](prototip/README.md) klasöründedir; okuma yöntemi ve eşik ölçümleri issue'lar üzerinden sürüyor.
 
 ## Üzerinde çalıştığımız form
 

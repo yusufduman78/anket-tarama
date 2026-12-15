@@ -1,8 +1,12 @@
 # Yerel Web Uygulaması (`uygulama/`)
 
-Bu modül, Anket Tarama projesinin **#75 (1/2)** yerel web uygulaması çekirdeğini ve **#76 (2/2)** ekranlarını içerir:
+Anket Tarama'nın ana ürünü: operatörün pilotta kullanacağı yerel web uygulaması. Çekirdek #75 ve #76 ile kuruldu, arayüz #103 ile yeniden tasarlandı.
 
-## Hızlı Demo Başlatma (Tek Komut / Çift Tık, `#98`)
+**Ekranlar:** Tara (PDF yükleme ve okuma), İncele (bakılacak alanlar ve taranmış sayfa yan yana), Sonuçlar (tablo, özet grafikleri, Excel), Formlar (numaralı form basma ve form tasarımı), Ayarlar.
+
+## Hızlı Başlatma (Tek Komut / Çift Tık, `#98`)
+
+Başlatıcı dosyaların adındaki "demo" tarihseldir; açılan uygulama ana uygulamanın kendisidir.
 
 Web arayüzü eksik veya eskiyse otomatik derler, yalnızca bu bilgisayardan erişilebilen boş yerel portu seçer ve sunucu hazır olunca tarayıcıyı açar:
 
@@ -89,22 +93,23 @@ cd uygulama/web && npm run dev
 - **`POST /api/oturumlar/oku` & `DELETE /api/oturumlar/{id}`:** PDF + sözleşme yükleyip `sozlesme_form_oku` (isteğe bağlı `el_yazisi_motoru=kapali|hibrit|ollama|kirpma|tesseract`, `el_yazisi_model`, `el_yazisi_acik_model`, `el_yazisi_son_duzeltme`) ve `disa_aktar` çalıştırır (varsayılan `sayfa_gruplamasi=None`); yerel oturumu diskten siler.
 - **Arka planda okuma (#106):** `POST /api/oturumlar/oku` isteğine `arka_planda=true` verilirse girdi ve şablon hemen doğrulanır, oturum `okuma_durumu="okunuyor"` ile döner ve okuma ayrı bir iş parçacığında sürer (arayüz her zaman bu yolu kullanır; alan verilmezse eski eşzamanlı davranış korunur). **`GET /api/oturumlar/{id}/durum`** aşamayı (`hizalama` → `el_yazisi` n/m alan → `kaydetme`), bitince inceleme özetini döndürür. Okuma sürerken veya başarısız olduysa (`hata`, sunucu okuma sırasında kapandıysa `yarida_kaldi`) kuyruk, karar, sonuç ve önizleme uçları `409` döner; okuma sürerken oturum silinemez.
 - **Bir oturumda birden çok form (#106):** `POST /api/oturumlar/oku` aynı `pdf` alanıyla birden çok dosya alır; her dosya ayrı bir form olarak sırayla okunur ve form kimliği dosya adından türetilir (tek dosyada `form_id` kullanılır). `oturum.json`'daki `formlar` listesi form başına okuma sonucunu tutar; eski oturumlarda bu alan yoktur ve tek form üst alanlardan okunur. Durum ucu `form_tamamlanan/form_toplam` verir; `GET .../onizleme?form_id=` formun önizlemesini, `GET .../sonuclar` `form_ozetleri` ile form bazlı kabul/bekleyen sayılarını döndürür. Aynı adlı dosyalar (büyük/küçük harf farkı dahil, ör. `SCAN0001.pdf` / `scan0001.pdf`) `-2`, `-3` ekiyle ayrı tutulur. Bozuk bir dosya tüm yüklemeyi reddeder; okuma sırasında bir formda hata çıkarsa o form `okuma_durumu="hata"` ve `okuma_hatasi` ile işaretlenir, diğer formlar okunup dışa aktarılır (`hatali_form_sayisi`; hiçbir form okunamazsa oturum `hata` olur). Okunamayan form kuyrukta, dışa aktarımda ve önizlemede yer almaz, sonuçlarda hata gerekçesiyle listelenir. Tek kişi olarak yeniden okuma yalnız tek formlu oturumda çalışır.
-- **Nüsha kodlu karışık tarama (#106, #113):** Şablon nüsha kodu sözleşmesi taşıyorsa (`aday-v2`) yüklenen bütün dosyaların sayfaları sırayla birleştirilir ve `toplu_oku` ile nüsha koduna göre formlara bölünür; form kimliği `N-000037` biçimindedir ve her formun sayfaları `girdi/formlar/<form_id>.pdf` olarak saklanır. İsteğe bağlı `beklenen_nusha_araligi` (`"1-200, 205"`) verilirse eksik nüshalar raporlanır; aralık yalnız nüsha kodlu şablonla kabul edilir. Kodu okunamayan sayfalar `ESLESMEYEN-NNN` sözde formu olarak `FORM_ESLESME` satırıyla kuyruğun başına düşer. `oturum.json`'daki `nusha_ozeti` eksik, aralık dışı, tekrarlanan nüshaları ve eşleşmeyen sayfaların kaynak dosya/sayfasını tutar. Not: `toplu_oku` bütün sayfaları aynı anda belleğe alır; çok büyük destelerde bellek sınırı #113'te ele alınmalıdır.
+- **Nüsha kodlu karışık tarama (#106, #113):** Şablon nüsha kodu sözleşmesi taşıyorsa (`aday-v2`) yüklenen bütün dosyaların sayfaları sırayla birleştirilir ve `toplu_oku` ile nüsha koduna göre formlara bölünür; form kimliği `N-000037` biçimindedir ve her formun sayfaları `girdi/formlar/<form_id>.pdf` olarak saklanır. İsteğe bağlı `beklenen_nusha_araligi` (`"1-200, 205"`) verilirse eksik nüshalar raporlanır; aralık yalnız nüsha kodlu şablonla kabul edilir. Kodu okunamayan sayfalar `ESLESMEYEN-NNN` sözde formu olarak `FORM_ESLESME` satırıyla kuyruğun başına düşer. `oturum.json`'daki `nusha_ozeti` eksik, aralık dışı, tekrarlanan nüshaları ve eşleşmeyen sayfaların kaynak dosya/sayfasını tutar. Bellek (#143): web akışı okuyucuya PDF yollarını verir; okuyucu sayfaları gerektiğinde açar ve her nüshanın hizalı görüntülerini işledikten sonra bırakır, bütün deste aynı anda belleğe alınmaz.
 - **İnceleme ekranı ve el yazısı önerisi:** `kisa_yazi` / `acik_uclu` alanlarında `ham_deger` korunur; varsa 2. katman önerisi (`norm_deger`) tek tıkla **"Öneriyi Onayla"** düğmesiyle onaylanabilir.
 - **`POST /api/oturumlar/{id}/tek-kisi-olarak-oku`:** Yalnız sayfa onayı eksik olduğu için okunmamış oturumu, kullanıcının onayıyla yeniden okur; yeni oturum eskisinin yerini alır.
 - **`GET /api/oturumlar/{id}/kuyruk` & `POST /api/oturumlar/{id}/karar`:** İnceleme kuyruğu ve `IncelemeDeposu.karar_kaydet`.
 - **`POST /api/oturumlar/{id}/karar/geri-al`:** Alanın son kararını geri alır (`IncelemeDeposu.karar_geri_al`). Her karar, kartın açılış ve kapanış zamanı ve karar süresiyle (`sure_sn`) birlikte oturumun `cikti/inceleme_gunlugu.jsonl` dosyasına yazılır; Katman A/B sütunları değişmez (#103, #50).
-- **`GET /api/oturumlar/{id}/sonuclar` & `GET /api/oturumlar/{id}/indir/{dosya}`:** `Katman B` tablosu ve `katman_a.csv`, `katman_b.csv`, `katman_a.jsonl`, `inceleme_kuyrugu.csv` indirme.
-- **`GET /api/oturumlar/{id}/onizleme` & `/onizleme/sayfa-N.png`:** Okuma Önizleme verisi ve sayfa görüntüleri. İlk istekte üretilir, oturum klasöründe tutulur; operatörün güncel kararları her istekte üstüne işlenir.
+- **`GET /api/oturumlar/{id}/sonuclar` & `GET /api/oturumlar/{id}/indir/{dosya}`:** `Katman B` tablosu ve `katman_a.csv`, `katman_b.csv`, `katman_a.jsonl`, `inceleme_kuyrugu.csv` indirme; arayüzde Sonuçlar ekranındaki **Diğer biçimler** altındadır.
+- **`GET /api/oturumlar/{id}/excel`:** Sonuçlar ekranındaki ana indirme düğmesi; soru adlı sütunlarla Excel dosyası.
+- **`GET /api/oturumlar/{id}/onizleme` & `/onizleme/sayfa-N.png`:** İncele ekranında gösterilen sayfa görüntüleri ve alan konumları. İlk istekte üretilir, oturum klasöründe tutulur; operatörün güncel kararları her istekte üstüne işlenir.
 - **`GET /api/studyo`:** Soru türleri, hazır tanımlar, kayıtlı şablonlar ve boş şablon kodu.
 - **`POST /api/studyo/onizle`:** Tanımdan form önizlemesi ve sorun listesi. Görüntüler yanıtın içindedir, diske yazılmaz.
 - **`POST /api/studyo/kaydet`:** Formu kaydeder (`201`) ya da sorunları döndürür (`422`).
 - **`GET /api/studyo/sablonlar/{ad}/{sablon.pdf|geometri.json|tanim.json}`:** Kayıtlı formun dosyaları.
 
-## Okuma Önizleme ve Şablon Stüdyosu (#76)
+## Sayfa görünümü ve form tasarımı (#76, #103)
 
-- **Okuma Önizleme:** Seçili oturumun sayfaları üstünde her soru renkli gösterilir: yeşil düz çizgi kabul, sarı kesikli inceleme, kırmızı noktalı hizalama hatası. Soruya tıklayınca kutu dolulukları, eşikler ve incelemeye gitme nedeni görünür. Alanlara klavyeyle de ulaşılır.
-- **Şablon Stüdyosu:** Form yazılır, basılacak hali yazdıkça yanda görünür. Basılamayan yazı, boş soru gibi sorunlar düzelmeden kayıt açılmaz; kaydederken form okuyucuyla sınanır. Kaydedilen form **Tarama Yükle** ekranının şablon listesine eklenir.
+- **Sayfa görünümü:** Ayrı Okuma Önizleme ekranı kaldırıldı; İncele ekranında formun sayfaları alt alta gösterilir, bakılacak alanlar sayfa üzerinde vurgulanır ve tıklanınca seçilir.
+- **Form tasarımı (Şablon Stüdyosu):** Formlar ekranının içindedir. Form yazılır, basılacak hali yazdıkça yanda görünür. Basılamayan yazı, boş soru gibi sorunlar düzelmeden kayıt açılmaz; kaydederken form okuyucuyla sınanır. Kaydedilen form Tara ekranında okunabilir.
 - **Kayıt yeri:** Formlar oturum klasörünün yanındaki `sablonlar` klasöründe (Windows: `%LOCALAPPDATA%\anket-tarama\sablonlar`). Yarım kalan taslak yalnız tarayıcının yerel deposundadır.
-- **Kod:** Uçlar `uygulama/api/gorsel.py`, ekranlar `uygulama/web/src/components/OkumaOnizleme.tsx` ve `SablonStudyosu.tsx`. İş kuralları `prototip/birlesik/onizleme.py` ve `prototip/sablon/studyo.py`'dedir.
+- **Kod:** Uçlar `uygulama/api/gorsel.py`, ekranlar `uygulama/web/src/components/inceleme/SayfaGorunumu.tsx` ve `SablonStudyosu.tsx`. İş kuralları `prototip/birlesik/onizleme.py` ve `prototip/sablon/studyo.py`'dedir.
 - **PDF kilidi:** PyMuPDF eş zamanlı kullanıma uygun değildir; PDF açan yeni bir uç `PDF_KILIDI`'ni almalıdır.

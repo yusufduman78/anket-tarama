@@ -1,6 +1,6 @@
-# Anket Tarama — demo sürümü ({SURUM})
+# Anket Tarama — sürüm {SURUM}
 
-Taranmış anket formlarını yerel bilgisayarda okuyan prototip. Veriler bilgisayardan çıkmaz.
+Taranmış anket formlarını yerel bilgisayarda okuyan uygulama. Veriler bilgisayardan çıkmaz.
 Bu klasör `{COMMIT}` commit'inden hazırlandı.
 
 ## Gerekenler
@@ -28,11 +28,11 @@ Kapatmak için pencerede **Ctrl+C** yapın ya da pencereyi kapatın. Model indir
 
 1. **Formlar:** "Kaç kişi?" yazın, numaralı PDF'i indirip yazıcıdan basın. Fotokopi çekmeyin: her kâğıdın numarası farklıdır.
 2. Formlar doldurulunca hepsini **istediğiniz sırayla tek PDF olarak** tarayın.
-3. **Tarama Yükle:** PDF'i seçip "Oku"ya basın. Şablon (aday-v2) ve el yazısı motoru (hibrit) hazır gelir. "Beklenen nüsha aralığı"na basılan aralığı yazarsanız eksik ya da tekrarlanan kâğıtlar raporlanır.
+3. **Tara:** PDF'i seçip "Oku"ya basın. Uygulama şablonu taramadaki optik koddan tanır; el yazısı tercihleri Ayarlar'dadır. Sonuçlar ekranındaki "Kâğıt denetimi" bölümü tekrarlanan ve tanınmayan kâğıtları, eşleşen baskı kaydından da gelmeyen nüshaları listeler.
 4. **İncele:** Bakılacak alanlar taranmış sayfada işaretli gelir; Enter ile onaylayın ya da doğru şıkkı seçin.
-5. **Sonuçlar & İndir:** Katman A/B dosyalarını indirin.
+5. **Sonuçlar:** Yanıtları tabloda ve özet grafiklerinde görün, Excel olarak indirin.
 
-Denemek için örnek taramalar: `docs/arastirma/pilot-ornekleri/tarama-2026-12-09/` (beşini birlikte yükleyin, aralık `6-10`).
+Denemek için örnek taramalar: `docs/arastirma/pilot-ornekleri/tarama-2026-12-09/` (beşini birlikte yükleyin).
 
 ## Sorun çıkarsa
 
