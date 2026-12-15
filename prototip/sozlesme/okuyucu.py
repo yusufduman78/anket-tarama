@@ -72,6 +72,10 @@ KOMPAKT_KUTU_ICI_GENISLIK_MM = 5.5  # bu genişlik içinde birden çok parça va
 # Parçalar kutu içinin enine ve boyuna bu oranını birlikte kaplıyorsa yazı değil işarettir
 # (kesik çizgili çarpı, karalama, daire). Kutuya yazılan kısa kelime boyuna bu kadar yayılmaz.
 KOMPAKT_ISARET_KAPSAMA = 0.6
+# Bu istisna yalnız koyu işarete uygulanır. Silinmiş ya da çok silik iz (kutu içi mürekkebin 90.
+# yüzdelik şablon farkı bunun altında) eskisi gibi incelemeye gider: boş mu işaretli mi insan karar verir.
+# Gerçek taramada: kabul edilen işaretler 105–216, silinmiş iz 61.
+KOMPAKT_ISARET_KOYULUK = 90
 
 # Koridor taşması denetimi (#59 B3 uyarlaması: kutular arasına taşan ya da koridora konulan işaret)
 KORIDOR_DIKEY_PAY_MM = 1.8          # satır üst/alt tablo çizgilerinden içeride bırakılan pay
@@ -453,7 +457,8 @@ def _kutu_ici_tek_iz_degil(
     px1 = max(int(st_ic[i, cv2.CC_STAT_LEFT] + st_ic[i, cv2.CC_STAT_WIDTH]) for i in parcalar)
     py0 = min(int(st_ic[i, cv2.CC_STAT_TOP]) for i in parcalar)
     py1 = max(int(st_ic[i, cv2.CC_STAT_TOP] + st_ic[i, cv2.CC_STAT_HEIGHT]) for i in parcalar)
-    if (px1 - px0) >= KOMPAKT_ISARET_KAPSAMA * bw_ic.shape[1] and (py1 - py0) >= KOMPAKT_ISARET_KAPSAMA * bw_ic.shape[0]:
+    kapliyor = (px1 - px0) >= KOMPAKT_ISARET_KAPSAMA * bw_ic.shape[1] and (py1 - py0) >= KOMPAKT_ISARET_KAPSAMA * bw_ic.shape[0]
+    if kapliyor and float(np.percentile(fark_ic[bw_ic > 0], 90)) >= KOMPAKT_ISARET_KOYULUK:
         return False
 
     # Kutu çerçevesinin dışındaki gerçek kayık çarpı kollarının yanlışlıkla takılmaması için
