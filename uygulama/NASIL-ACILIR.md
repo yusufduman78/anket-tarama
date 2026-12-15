@@ -28,7 +28,7 @@ Kapatmak için pencerede **Ctrl+C** yapın ya da pencereyi kapatın. Model indir
 
 1. **Formlar:** "Kaç kişi?" yazın, numaralı PDF'i indirip yazıcıdan basın. Fotokopi çekmeyin: her kâğıdın numarası farklıdır.
 2. Formlar doldurulunca hepsini **istediğiniz sırayla tek PDF olarak** tarayın.
-3. **Tara:** PDF'i seçip "Oku"ya basın. Şablon (aday-v2) hazır gelir; el yazısı tercihleri Ayarlar'dadır. Tekrarlanan ya da tanınmayan kâğıtlar Sonuçlar ekranındaki "Kâğıt denetimi" bölümünde listelenir.
+3. **Tara:** PDF'i seçip "Oku"ya basın. Uygulama şablonu taramadaki optik koddan tanır; el yazısı tercihleri Ayarlar'dadır. Sonuçlar ekranındaki "Kâğıt denetimi" bölümü tekrarlanan ve tanınmayan kâğıtları, eşleşen baskı kaydından da gelmeyen nüshaları listeler.
 4. **İncele:** Bakılacak alanlar taranmış sayfada işaretli gelir; Enter ile onaylayın ya da doğru şıkkı seçin.
 5. **Sonuçlar:** Yanıtları tabloda ve özet grafiklerinde görün, Excel olarak indirin.
 
