@@ -3,6 +3,9 @@
 Kullanım:
     python -m prototip.elyazisi.kiyasla --hedef hepsi --motor kirpma --motor ollama:qwen3.5:4b
 
+`--klasor <yol>` ile `beklenen.json` taşıyan herhangi bir tarama klasörü (ör. yeni ölçüm kümesi) kod
+değiştirmeden ölçülür; biçim için `docs/arastirma/el-yazisi-olcum-kumesi.md`.
+
 `--kaydet` ile her alanın model çıktısı (ham ve öneri metni) ve ölçüm ortamı (Ollama sürümü,
 model SHA-256 özetleri, commit) `docs/arastirma/olcum-ciktilari/` altına JSON olarak yazılır.
 """
@@ -32,6 +35,42 @@ KOK = Path(__file__).resolve().parents[2]
 VARSAYILAN_PILOT = KOK / "docs" / "arastirma" / "pilot-ornekleri"
 METIN_KODLARI = tuple(UST_ALAN_KODLARI) + tuple(ACIK_ALAN_KODLARI)
 VARSAYILAN_CIKTI_KLASORU = KOK / "docs" / "arastirma" / "olcum-ciktilari"
+ADAY_FORM_KLASORU = VARSAYILAN_PILOT / "aday-form"
+# `beklenen.json` içindeki `sablon_surumu` → (geometri, boş baskı)
+SABLONLAR = {
+    "aday-v1": ("aday-form-geometri.json", "aday-form-bos.pdf"),
+    "aday-v2": ("aday-form-v2-geometri.json", "aday-form-v2-bos.pdf"),
+}
+
+
+def klasor_hazirla(klasor: Path) -> dict:
+    """`beklenen.json` taşıyan bir tarama klasörünü ölçüme hazırla.
+
+    Beklenen biçim: `sablon_surumu`, `dosyalar` (form adı → PDF) ve `referans_formlar`
+    (form adı → alan kodu → `{"durum", "deger"}`; kısa alanlarda isteğe bağlı `norm`).
+    El yazısı alanları şablonun geometrisinden alınır; v2'de işaretlemeye taşınan
+    Cinsiyet bu yüzden ölçüme girmez.
+    """
+    bek = json.loads((klasor / "beklenen.json").read_text(encoding="utf-8"))
+    surum = bek.get("sablon_surumu")
+    if surum not in SABLONLAR:
+        raise ValueError(f"{klasor}: desteklenmeyen sablon_surumu {surum!r} (beklenen: {', '.join(SABLONLAR)})")
+    geometri_adi, bos_adi = SABLONLAR[surum]
+    sozlesme = sozlesme_okuyucu.sozlesme_yukle(ADAY_FORM_KLASORU / geometri_adi, ADAY_FORM_KLASORU / bos_adi)
+    kisa: list[str] = []
+    acik: list[str] = []
+    geo = sozlesme.geometri
+    for alan in [*geo.get("ust_alanlar", []), *geo.get("acik_uclu_alanlar", []), *geo.get("alanlar", [])]:
+        if alan.get("soru_turu") == "kisa_yazi":
+            kisa.append(alan["alan_kodu"])
+        elif alan.get("soru_turu") == "acik_uclu":
+            acik.append(alan["alan_kodu"])
+    kisa, acik = list(dict.fromkeys(kisa)), list(dict.fromkeys(acik))
+    eksik = [ad for ad in bek["dosyalar"] if ad not in bek["referans_formlar"]]
+    if eksik:
+        raise ValueError(f"{klasor}: cevap anahtarı olmayan formlar: {', '.join(eksik)}")
+    formlar = [(klasor / dosya, bek["referans_formlar"][ad], ad) for ad, dosya in bek["dosyalar"].items()]
+    return {"ad": klasor.name, "sozlesme": sozlesme, "formlar": formlar, "kisa": tuple(kisa), "acik": tuple(acik)}
 
 
 def _ollama_json(url: str, yol: str) -> dict | None:
@@ -134,7 +173,14 @@ def motor_olustur(
     raise ValueError(f"Desteklenmeyen motor tanımı: {spec!r}")
 
 
-def _form_metrikleri(cikti: dict, ref: dict, motor_aktif: bool) -> dict:
+def _form_metrikleri(
+    cikti: dict,
+    ref: dict,
+    motor_aktif: bool,
+    kisa_kodlari: tuple[str, ...] = tuple(UST_ALAN_KODLARI),
+    acik_kodlari: tuple[str, ...] = tuple(ACIK_ALAN_KODLARI),
+) -> dict:
+    METIN_KODLARI = tuple(kisa_kodlari) + tuple(acik_kodlari)
     alanlar = {a["alan_kodu"]: a for a in cikti.get("alanlar", [])}
     kirpilan = sum(1 for k in METIN_KODLARI if k in alanlar and alanlar[k].get("inceleme_gerekcesi") != "alan_siniri_dogrulanamadi")
 
@@ -151,7 +197,7 @@ def _form_metrikleri(cikti: dict, ref: dict, motor_aktif: bool) -> dict:
     kisa_tam = 0
     kisa_kucuk = 0
     kisa_oneri = 0
-    kisa_ref = [k for k in UST_ALAN_KODLARI if k in dolu_ref]
+    kisa_ref = [k for k in kisa_kodlari if k in dolu_ref]
     cer_hata = grafem_top = wer_hata = kelime_top = 0
     sure_top = 0.0
     cagrilan = 0
@@ -169,16 +215,18 @@ def _form_metrikleri(cikti: dict, ref: dict, motor_aktif: bool) -> dict:
             tahmin = okuyucu.metin_normalize(alan_kaydi.get("ham_deger"))
             oneri = okuyucu.metin_normalize(alan_kaydi.get("norm_deger") or tahmin)
             beklenen = okuyucu.metin_normalize(ref[k]["deger"])
+            # `norm`: yazılanın listedeki karşılığı (ör. "Nijeryalı" → "Nijerya"); öneri buna göre puanlanır.
+            beklenen_oneri = okuyucu.metin_normalize(ref[k].get("norm") or ref[k]["deger"])
             tam = tahmin == beklenen
             kucuk = okuyucu.turkce_kucult(tahmin) == okuyucu.turkce_kucult(beklenen)
-            oneri_ok = okuyucu.turkce_kucult(oneri) == okuyucu.turkce_kucult(beklenen)
+            oneri_ok = okuyucu.turkce_kucult(oneri) == okuyucu.turkce_kucult(beklenen_oneri)
             kisa_tam += int(tam)
             kisa_kucuk += int(kucuk)
             kisa_oneri += int(oneri_ok)
             if not kucuk:
                 ornekler.append({"alan": k, "beklenen": beklenen, "tahmin": tahmin})
 
-        for k in ACIK_ALAN_KODLARI:
+        for k in acik_kodlari:
             if k not in dolu_ref:
                 continue
             tahmin = alanlar.get(k, {}).get("ham_deger") or ""
@@ -260,8 +308,10 @@ def kiyasla(
     alan_baglami: bool = True,
     son_duzeltme: bool = False,
     duzeltme_model: str | None = None,
+    klasorler: list[Path] | tuple[Path, ...] = (),
 ) -> list[dict]:
     sonuclar: list[dict] = []
+    klasor_hazir = [klasor_hazirla(Path(k)) for k in klasorler]
 
     tarama_hazir = None
     if hedef in {"tarama-2026-11-30", "hepsi"}:
@@ -364,6 +414,27 @@ def kiyasla(
                     "formlar": form_raporlari,
                 })
 
+            for kume in klasor_hazir:
+                form_raporlari = []
+                for pdf_yol, ref, ad in kume["formlar"]:
+                    kk = (kirpim_klasoru / kume["ad"] / motor.ad.replace(":", "_")) if kirpim_klasoru else None
+                    cikti = okuyucu.oku_sozlesme(
+                        pdf_yol,
+                        kume["sozlesme"],
+                        motor=motor,
+                        sayfa_gruplamasi="doğrulanmış",
+                        kirpim_klasoru=str(kk) if kk else None,
+                    )
+                    m = _form_metrikleri(cikti, ref, motor_aktif, kume["kisa"], kume["acik"])
+                    m["form"] = ad
+                    form_raporlari.append(m)
+                sonuclar.append({
+                    "hedef": kume["ad"],
+                    "motor": motor.ad,
+                    "ozet": _topla(form_raporlari),
+                    "formlar": form_raporlari,
+                })
+
             if aday_hazir is not None:
                 sozlesme, aformlar = aday_hazir
                 form_raporlari = []
@@ -424,7 +495,19 @@ def main(argv=None) -> int:
 
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--pilot-dir", type=Path, default=VARSAYILAN_PILOT, help="pilot örnekleri klasörü")
-    ap.add_argument("--hedef", choices=("tarama-2026-11-30", "tarama-2026-12-01", "aday-v1", "hepsi"), default="hepsi")
+    ap.add_argument(
+        "--hedef",
+        choices=("tarama-2026-11-30", "tarama-2026-12-01", "aday-v1", "hepsi", "yok"),
+        default=None,
+        help="hazır kümeler (varsayılan: hepsi; --klasor verilirse yok)",
+    )
+    ap.add_argument(
+        "--klasor",
+        action="append",
+        type=Path,
+        default=[],
+        help="beklenen.json taşıyan tarama klasörü; birden çok kez verilebilir",
+    )
     ap.add_argument(
         "--motor",
         action="append",
@@ -446,9 +529,10 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
 
     motorlar = args.motorlar or ["kirpma"]
+    hedef = args.hedef or ("yok" if args.klasor else "hepsi")
     sonuclar = kiyasla(
         args.pilot_dir,
-        args.hedef,
+        hedef,
         motorlar,
         ollama_url=args.ollama_url,
         kirpim_klasoru=args.kirpim_klasoru,
@@ -456,12 +540,14 @@ def main(argv=None) -> int:
         alan_baglami=not args.ham_kirpim,
         son_duzeltme=args.son_duzeltme,
         duzeltme_model=args.duzeltme_model,
+        klasorler=args.klasor,
     )
     if args.json is not None:
         args.json.parent.mkdir(parents=True, exist_ok=True)
         args.json.write_text(json.dumps(sonuclar, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     if args.kaydet:
-        yol = cikti_kaydet(sonuclar, ortam_bilgisi(motorlar, args.ollama_url), args.hedef)
+        kayit_adi = hedef if not args.klasor else "+".join(Path(k).name for k in args.klasor)
+        yol = cikti_kaydet(sonuclar, ortam_bilgisi(motorlar, args.ollama_url), kayit_adi)
         print(f"Ölçüm çıktısı kaydedildi: {yol}", file=sys.stderr)
     print(rapor_markdown(sonuclar))
     return 0
