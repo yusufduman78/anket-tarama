@@ -1,4 +1,4 @@
-import { Minus, Plus } from "lucide-react";
+import { Eye, EyeOff, Minus, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Konum, OnizlemeSayfasi } from "../../api";
 import { gerekceMetni } from "../../gerekceler";
@@ -14,12 +14,33 @@ export interface SayfaIsareti {
   etiket: string;
 }
 
+/** Kabul edilmiş bir alanda seçili kutu: operatör kâğıtla karşılaştırsın diye sayfada çerçevelenir. */
+export interface OkunanIsaret {
+  anahtar: string;
+  sayfaIdx: number;
+  konum: Konum;
+  /** Değeri operatör verdiyse true; sistemin kendi okuması false. */
+  insan: boolean;
+}
+
+const OKUNAN_ANAHTARI = "incele.okunanlariGoster";
+
+function okunanTercihi(): boolean {
+  try {
+    return window.localStorage.getItem(OKUNAN_ANAHTARI) !== "0";
+  } catch {
+    return true;
+  }
+}
+
 interface Props {
   sayfalar: OnizlemeSayfasi[];
   /** Gösterilen formun kimliği. Yalnız bu değişince görünüm başa döner; kayıttan sonra yenilenen sayfalar konumu bozmaz. */
   formAnahtari: string;
   /** Bütün sayfalardaki alanlar; bekleyenler fosforlu kalemle boyanır. */
   isaretler: SayfaIsareti[];
+  /** Kabul edilmiş işaretli alanlarda seçilen kutular. */
+  okunanlar?: OkunanIsaret[];
   seciliAnahtar: string | null;
   onSec: (anahtar: string) => void;
   ust?: string;
@@ -31,8 +52,18 @@ const OLCEKLER = [1, 1.25, 1.5, 2, 2.5];
  * Taranmış formun sayfaları alt alta, kâğıttaki gibi (#103 kural 6). Bakılacak alanlar sayfa üzerinde
  * vurgulu; seçili alan görünür alana kaydırılır.
  */
-export function SayfaGorunumu({ sayfalar, formAnahtari, isaretler, seciliAnahtar, onSec, ust }: Props) {
+export function SayfaGorunumu({ sayfalar, formAnahtari, isaretler, okunanlar = [], seciliAnahtar, onSec, ust }: Props) {
   const [olcekIdx, setOlcekIdx] = useState(0);
+  const [okunanGoster, setOkunanGoster] = useState(okunanTercihi);
+  const okunanDegistir = () =>
+    setOkunanGoster((g) => {
+      try {
+        window.localStorage.setItem(OKUNAN_ANAHTARI, g ? "0" : "1");
+      } catch {
+        /* özel gezinme: tercih yalnız bu oturumda kalır */
+      }
+      return !g;
+    });
   const kap = useRef<HTMLDivElement>(null);
   const olcek = OLCEKLER[olcekIdx];
 
@@ -75,6 +106,34 @@ export function SayfaGorunumu({ sayfalar, formAnahtari, isaretler, seciliAnahtar
         )}
         {ust && <span className="truncate text-xs text-muted-foreground">{ust}</span>}
         <div className="ml-auto flex items-center gap-1">
+          {okunanlar.length > 0 && (
+            <>
+              {okunanGoster && (
+                <span className="mr-1 hidden items-center gap-3 text-xs text-muted-foreground md:flex" aria-hidden="true">
+                  <span className="flex items-center gap-1.5">
+                    <span className="inline-block size-3 rounded-[3px] border-2 border-basari" />
+                    Sistem okudu
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <span className="inline-block size-3 rounded-[3px] border-2 border-dashed border-primary" />
+                    Operatör seçti
+                  </span>
+                </span>
+              )}
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7"
+                aria-pressed={okunanGoster}
+                onClick={okunanDegistir}
+                title="Kabul edilen işaretleri kâğıt üzerinde çerçevele"
+              >
+                {okunanGoster ? <Eye aria-hidden="true" /> : <EyeOff aria-hidden="true" />}
+                Okunanlar
+              </Button>
+              <span className="mx-1 h-4 w-px bg-border" aria-hidden="true" />
+            </>
+          )}
           <Button variant="ghost" size="icon" className="size-7" disabled={olcekIdx === 0} onClick={() => setOlcekIdx((i) => i - 1)} aria-label="Uzaklaştır">
             <Minus aria-hidden="true" />
           </Button>
@@ -93,6 +152,7 @@ export function SayfaGorunumu({ sayfalar, formAnahtari, isaretler, seciliAnahtar
             cokSayfa={sayfalar.length > 1}
             olcek={olcek}
             isaretler={isaretler.filter((a) => a.sayfaIdx === i)}
+            okunanlar={okunanGoster ? okunanlar.filter((o) => o.sayfaIdx === i) : []}
             seciliAnahtar={seciliAnahtar}
             onSec={onSec}
           />
@@ -108,6 +168,7 @@ function Sayfa({
   cokSayfa,
   olcek,
   isaretler,
+  okunanlar,
   seciliAnahtar,
   onSec,
 }: {
@@ -116,6 +177,7 @@ function Sayfa({
   cokSayfa: boolean;
   olcek: number;
   isaretler: SayfaIsareti[];
+  okunanlar: OkunanIsaret[];
   seciliAnahtar: string | null;
   onSec: (anahtar: string) => void;
 }) {
@@ -142,6 +204,28 @@ function Sayfa({
       <div className="relative bg-white shadow-md">
         <img src={sayfa.goruntu_url} width={w} height={h} alt={`Taranmış ${ad.toLocaleLowerCase("tr")}`} loading="lazy" className="block h-auto w-full" draggable={false} />
         <svg viewBox={`0 0 ${w} ${h}`} className="absolute inset-0 h-full w-full" role="group" aria-label={`${ad} üzerindeki alanlar`}>
+          {okunanlar.length > 0 && (
+            <g aria-hidden="true" className="pointer-events-none">
+              {okunanlar.map((o, j) => {
+                const pad = 5;
+                return (
+                  <rect
+                    key={`${o.anahtar}:${j}`}
+                    data-okunan={o.insan ? "insan" : "sistem"}
+                    x={o.konum.x * w - pad}
+                    y={o.konum.y * h - pad}
+                    width={o.konum.w * w + 2 * pad}
+                    height={o.konum.h * h + 2 * pad}
+                    rx={5}
+                    className={cn("fill-transparent", o.insan ? "stroke-primary" : "stroke-basari")}
+                    strokeWidth={4}
+                    strokeDasharray={o.insan ? "10 7" : undefined}
+                    strokeOpacity={0.85}
+                  />
+                );
+              })}
+            </g>
+          )}
           {isaretler.map((a) => {
             const secili = a.anahtar === seciliAnahtar;
             const pad = 6;

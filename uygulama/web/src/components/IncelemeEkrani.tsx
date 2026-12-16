@@ -18,7 +18,7 @@ import { kisaGerekce } from "../gerekceler";
 import { cn } from "../lib/utils";
 import { FormOkunmadi } from "./FormOkunmadi";
 import { type KartGorunumu, KararKarti } from "./inceleme/KararKarti";
-import { type SayfaIsareti, SayfaGorunumu } from "./inceleme/SayfaGorunumu";
+import { type OkunanIsaret, type SayfaIsareti, SayfaGorunumu } from "./inceleme/SayfaGorunumu";
 import { Button } from "./ui/button";
 
 interface Props {
@@ -512,6 +512,24 @@ export function IncelemeEkrani({ oturumId, onOzetGuncellendi, onSonuclaraGit, on
     [satirlar],
   );
 
+  // Kabul edilmiş işaretli alanlarda seçilen kutular: operatör kâğıtla yan yana görsün (ikinci göz).
+  const okunanIsaretler = useMemo<OkunanIsaret[]>(
+    () =>
+      satirlar.flatMap((s) =>
+        !s.bekliyor && s.sayfaIdx !== null && s.alan?.sinif === "kabul"
+          ? s.alan.kutular
+              .filter((k) => k.secili)
+              .map((k) => ({
+                anahtar: s.anahtar,
+                sayfaIdx: s.sayfaIdx as number,
+                konum: k.konum,
+                insan: Boolean(s.alan?.operator_karari),
+              }))
+          : [],
+      ),
+    [satirlar],
+  );
+
   const sayfadanSec = useCallback(
     (anahtar: string) => {
       // Kayıt sürerken seçim değişmez; kayıt bitince sıradaki alana geçilir.
@@ -701,6 +719,7 @@ export function IncelemeEkrani({ oturumId, onOzetGuncellendi, onSonuclaraGit, on
             sayfalar={gecerliOnizleme.sayfalar}
             formAnahtari={`${oturumId}:${gecerliOnizleme.form_id}`}
             isaretler={formEslesme ? [] : sayfaIsaretleri}
+            okunanlar={formEslesme ? [] : okunanIsaretler}
             seciliAnahtar={seciliKey}
             onSec={sayfadanSec}
             ust={
