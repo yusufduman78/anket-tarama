@@ -10,6 +10,8 @@ import {
 } from "../api";
 import { Logo } from "./Logo";
 import { OkumaIlerlemesi } from "./OkumaIlerlemesi";
+import { Alert, AlertDescription } from "./ui/alert";
+import { Button } from "./ui/button";
 
 interface Props {
   oturumlar: OturumMeta[];
@@ -176,14 +178,14 @@ export function YuklemeEkrani({ oturumlar, aktifOturumId, onOturumSec, onYeniOtu
           >
             <Logo taraniyor={yukleniyor || okumaSuruyor} className="size-14" />
             <p className="text-base font-medium text-foreground">Taranmış formları buraya bırakın</p>
-            <button
+            <Button
               type="button"
+              variant="outline"
               onClick={() => dosyaGirdisi.current?.click()}
-              className="inline-flex items-center gap-2 rounded-lg border border-input bg-card px-3.5 py-2 text-sm font-medium text-primary transition hover:bg-accent"
             >
-              <Upload className="h-4 w-4" aria-hidden="true" />
+              <Upload aria-hidden="true" />
               Dosya seç
-            </button>
+            </Button>
             <input
               ref={dosyaGirdisi}
               id="tarama-pdf"
@@ -191,6 +193,7 @@ export function YuklemeEkrani({ oturumlar, aktifOturumId, onOturumSec, onYeniOtu
               multiple
               accept={KABUL_EDILEN}
               aria-label="Taranmış form dosyaları"
+              tabIndex={-1}
               onChange={(e) => {
                 dosyaEkle(e.target.files);
                 e.target.value = "";
@@ -205,26 +208,23 @@ export function YuklemeEkrani({ oturumlar, aktifOturumId, onOturumSec, onYeniOtu
                 <span className="font-medium text-foreground">
                   {dosyalar.length} dosya · {boyutYaz(toplamBoyut)}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setDosyalar([])}
-                  className="text-xs font-medium text-muted-foreground hover:text-foreground"
-                >
+                <Button variant="ghost" size="sm" onClick={() => setDosyalar([])}>
                   Temizle
-                </button>
+                </Button>
               </div>
               <ul className="max-h-40 divide-y divide-border overflow-y-auto border-t border-border text-sm">
                 {dosyalar.map((f) => (
                   <li key={`${f.name}:${f.size}`} className="flex items-center justify-between gap-2 px-3.5 py-1.5">
                     <span className="truncate text-foreground">{f.name}</span>
-                    <button
-                      type="button"
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="size-7 text-muted-foreground"
                       aria-label={`${f.name} dosyasını çıkar`}
                       onClick={() => setDosyalar((l) => l.filter((x) => x !== f))}
-                      className="shrink-0 rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
                     >
-                      <X className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
+                      <X className="size-3.5" aria-hidden="true" />
+                    </Button>
                   </li>
                 ))}
               </ul>
@@ -232,40 +232,38 @@ export function YuklemeEkrani({ oturumlar, aktifOturumId, onOturumSec, onYeniOtu
           )}
 
           {motorUyarisi && (
-            <p role="status" className="flex items-start gap-2 text-sm text-uyari">
-              <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              {motorUyarisi}
-            </p>
+            <Alert variant="uyari" role="status">
+              <CircleAlert aria-hidden="true" />
+              <AlertDescription>{motorUyarisi}</AlertDescription>
+            </Alert>
           )}
           {hata && (
-            <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive">
-              {hata}
-            </div>
+            <Alert variant="destructive">
+              <AlertDescription>{hata}</AlertDescription>
+            </Alert>
           )}
           {bilgi && (
-            <div role="status" className="rounded-lg border border-basari/30 bg-basari/10 px-3.5 py-2.5 text-sm text-basari">
-              {bilgi}
-            </div>
+            <Alert role="status" className="border-basari/30 bg-basari/10">
+              <AlertDescription className="text-basari">{bilgi}</AlertDescription>
+            </Alert>
           )}
           {sonOkuma && okumaSuruyor && (
-            <div role="status" className="rounded-lg border border-border bg-muted/40 px-3.5 py-3">
-              <p className="mb-2 text-sm font-medium text-foreground">Okunuyor</p>
-              <OkumaIlerlemesi ilerleme={sonOkuma.ilerleme} />
-            </div>
+            <Alert role="status" className="bg-muted/40">
+              <AlertDescription className="gap-2">
+                <p className="font-medium text-foreground">Okunuyor</p>
+                <OkumaIlerlemesi ilerleme={sonOkuma.ilerleme} />
+              </AlertDescription>
+            </Alert>
           )}
 
-          <button
-            type="submit"
-            disabled={yukleniyor}
-            className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-xs transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
-          >
+          <Button type="submit" size="lg" disabled={yukleniyor}>
             {yukleniyor ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              <Loader2 className="animate-spin" aria-hidden="true" />
             ) : (
-              <FileUp className="h-4 w-4" aria-hidden="true" />
+              <FileUp aria-hidden="true" />
             )}
             {yukleniyor ? "Yükleniyor" : "Oku"}
-          </button>
+          </Button>
         </form>
       </section>
 
@@ -314,15 +312,16 @@ export function YuklemeEkrani({ oturumlar, aktifOturumId, onOturumSec, onYeniOtu
                       </div>
                     )}
                   </button>
-                  <button
-                    type="button"
+                  <Button
+                    variant="ghost"
+                    size="icon"
                     aria-label={`Taramayı sil: ${taramaAdi(o)}`}
                     title="Taramayı sil"
                     onClick={() => onOturumSil(o.oturum_id)}
-                    className="shrink-0 rounded-lg p-1.5 text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive"
+                    className="size-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                   >
-                    <Trash2 className="h-4 w-4" aria-hidden="true" />
-                  </button>
+                    <Trash2 aria-hidden="true" />
+                  </Button>
                 </li>
               );
             })}
