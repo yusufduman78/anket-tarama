@@ -29,10 +29,11 @@ from .kirpici import (
     kirp_sozlesme,
 )
 from .motor import MetinMotoru, SadeceKirpmaMotoru, toplu_kirpim_oku
+from .sozluk import UYRUK_KISALTMALARI
 
 TUM_METIN_KODLARI = UST_ALAN_KODLARI + ACIK_ALAN_KODLARI
 SOZLUK_OTOMATIK_ESIK = 0.90
-SOZLUK_ONERI_ESIK = 0.65
+SOZLUK_ONERI_ESIK = 0.80  # 0.65 kısa kelimeleri uzun listede alakasız kayda bağlıyordu ("Alevi" → "Malavi")
 GUVEN_OTOMATIK_ESIK = 0.80
 GRAFEM = regex.compile(r"\X")
 
@@ -50,6 +51,7 @@ VARSAYILAN_KISALTMALAR = {
     "müh": "Mühendislik",
     "müh fak": "Mühendislik Fakültesi",
 }
+VARSAYILAN_KISALTMALAR.update(UYRUK_KISALTMALARI)
 
 
 # --------------------------------------------------------------------------- #4 metin ölçütleri
@@ -143,6 +145,11 @@ def sozluk_eslestir(
         kis_harita.update({_anahtar_sadelestir(k): v for k, v in kisaltmalar.items()})
     anahtar = _anahtar_sadelestir(temiz)
     hedef = kis_harita.get(anahtar)
+    if not hedef:
+        # "Faslı", "Bosnalı" gibi -lı/-li/-lu/-lü ekli sıfatlar: ek atılınca listede ya da kısaltmalarda varsa.
+        kok = re.sub(r"(lı|li|lu|lü)$", "", anahtar)
+        if kok != anahtar and len(kok) >= 3:
+            hedef = kucuk_adaylar.get(kok) or kis_harita.get(kok)
     if hedef:
         hedef_kucuk = turkce_kucult(hedef)
         if hedef_kucuk in kucuk_adaylar:
@@ -355,6 +362,9 @@ def _alanlari_oku(
         gerekce = None
         if bolum == "ust_bilgi" and sozlukler and kod in sozlukler:
             norm_deger, _, gerekce = sozluk_eslestir(ham, sozlukler[kod])
+            if norm_deger is None and ms.oneri:
+                # Listede karşılığı yoksa Türkçe düzeltme önerisi kaybolmasın.
+                norm_deger = unicodedata.normalize("NFC", ms.oneri)
         elif bolum == "ust_bilgi" and ms.oneri:
             norm_deger = unicodedata.normalize("NFC", ms.oneri)
 
