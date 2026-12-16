@@ -299,9 +299,16 @@ def _alanlari_oku(
 
         motor_isler.append((idx, kod, bolum, sayfa_no, kirpim.goruntu, ek))
 
+    # Şablondaki alan başlığı (ör. "Uyruk", "Dönem") kısa alan ipucunu belirler; eski şablonda boştur.
+    etiketler = {
+        kod: bulunan_kirpimlar[kod].soru_metni
+        for _, kod, _, _, _, _ in motor_isler
+        if bulunan_kirpimlar[kod].soru_metni
+    }
     motor_sonuclari = toplu_kirpim_oku(
         [(goruntu, kod, bolum) for _, kod, bolum, _, goruntu, _ in motor_isler],
         aktif_motor,
+        etiketler=etiketler,
     )
 
     for (idx, kod, bolum, sayfa_no, _, ek), ms in zip(motor_isler, motor_sonuclari):

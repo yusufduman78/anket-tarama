@@ -62,6 +62,83 @@ ALAN_BAGLAMI = {
         "Kutuda yazı yoksa boş döndür; önek/yorum ekleme."
     ),
 }
+# Bilinen etiketler, şablondaki alan etiketinin sadeleştirilmiş biçimiyle eşlenir (ör. "Uyruk", "Uyruğu").
+# Böylece ayarlanmış ipucu alan koduna değil, kâğıtta yazan başlığa bağlı olur.
+_BILINEN_ETIKETLER = {
+    "bölüm": "UST_BOLUM",
+    "bölümü": "UST_BOLUM",
+    "bölümünüz": "UST_BOLUM",
+    "program": "UST_PROGRAM",
+    "programı": "UST_PROGRAM",
+    "programınız": "UST_PROGRAM",
+    "uyruk": "UST_UYRUK",
+    "uyruğu": "UST_UYRUK",
+    "uyruğunuz": "UST_UYRUK",
+    "cinsiyet": "UST_CINSIYET",
+    "cinsiyeti": "UST_CINSIYET",
+    "cinsiyetiniz": "UST_CINSIYET",
+}
+# 2. katman düzeltmede modele söylenen alan türü.
+DUZELTME_BAGLAMI = {
+    "UST_BOLUM": "üniversite bölümü adı",
+    "UST_PROGRAM": "eğitim programı / fakülte adı",
+    "UST_UYRUK": "uyruk / ülke adı",
+    "UST_CINSIYET": "cinsiyet",
+}
+ETIKET_EN_UZUN = 60
+
+
+def etiket_sadelestir(etiket: str | None) -> str:
+    """Komuta girecek etiketi tek satıra indir, tırnak ve sondaki iki noktayı at, uzunluğu sınırla."""
+    temiz = " ".join(str(etiket or "").replace("'", " ").replace('"', " ").split()).strip(" :：")
+    return temiz[:ETIKET_EN_UZUN].strip()
+
+
+def _etiket_anahtari(etiket: str) -> str:
+    return etiket_sadelestir(etiket).replace("İ", "i").replace("I", "ı").lower()
+
+
+def bilinen_alan(alan_kodu: str, etiket: str | None) -> str | None:
+    """Ayarlanmış ipucunun hangi alana ait olduğunu bul.
+
+    Etiket varsa yalnız etikete bakılır: yeni bir şablon `UST_UYRUK` kodunu başka bir soru için
+    kullansa bile "Uyruk" ipucu verilmez. Etiket yoksa (eski taranmış şablon) alan koduna dönülür.
+    """
+    if etiket_sadelestir(etiket):
+        return _BILINEN_ETIKETLER.get(_etiket_anahtari(etiket))
+    return alan_kodu if alan_kodu in ALAN_BAGLAMI else None
+
+
+def kisa_alan_komutu(alan_kodu: str, etiket: str | None = None) -> str:
+    """Kısa yazı kutusu için okuma komutu: bilinen başlıkta ayarlanmış ipucu, yeni başlıkta etiketli genel ipucu."""
+    bilinen = bilinen_alan(alan_kodu, etiket)
+    if bilinen:
+        return ALAN_BAGLAMI[bilinen]
+    temiz = etiket_sadelestir(etiket)
+    if not temiz:
+        return KISA_ALAN_KOMUT
+    return (
+        f"Bu kutu anketin '{temiz}' alanıdır. "
+        "Yalnızca yazılan metni Türkçe harflere (ç, ğ, ı, İ, ö, ş, ü) dikkat ederek aynen yaz. "
+        "Kutuda yazı yoksa boş döndür; önek/yorum ekleme."
+    )
+
+
+def duzeltme_baglami(alan_kodu: str, etiket: str | None = None) -> str:
+    bilinen = bilinen_alan(alan_kodu, etiket)
+    if bilinen:
+        return DUZELTME_BAGLAMI[bilinen]
+    temiz = etiket_sadelestir(etiket)
+    return f"'{temiz}' alanı" if temiz else "kısa anket alanı"
+
+
+def etiket_yankisi_mi(metin: str, etiket: str | None) -> bool:
+    """Model kutudaki yazı yerine yalnız alan başlığını döndürdüyse (ör. "Uyruk:") yanıt yok sayılır."""
+    if not etiket_sadelestir(etiket) or not metin:
+        return False
+    return _etiket_anahtari(metin).strip(" .") == _etiket_anahtari(etiket)
+
+
 _YANKI_PARCALARI = (
     "basılı kutu çerçevesini yok say",
     "kutuda hiç yazı yoksa tamamen boş döndür",
@@ -153,6 +230,8 @@ class MotorSonucu:
 
 
 class MetinMotoru(Protocol):
+    """`etiket_destekli = True` olan motorlara `oku_kirpim(..., etiket=...)` ile alan başlığı da verilir."""
+
     ad: str
 
     def oku_kirpim(self, goruntu: np.ndarray, alan_kodu: str, bolum: str) -> MotorSonucu:
@@ -184,6 +263,8 @@ def _boyut_sinirla(goruntu: np.ndarray, max_kenar: int = VLM_MAX_KENAR) -> np.nd
 
 class OllamaMotoru:
     """Yerel Ollama VLM adaptörü (ör. `qwen3.5:4b`, `hf.co/moganai/MoganOCR-TR-1.5-GGUF:Q8_0`)."""
+
+    etiket_destekli = True
 
     def __init__(
         self,
@@ -229,14 +310,9 @@ class OllamaMotoru:
                 return self._istek_gonder(sade_govde)
             raise
 
-    def _kisa_alan_duzelt(self, alan_kodu: str, ham_metin: str) -> str | None:
+    def _kisa_alan_duzelt(self, alan_kodu: str, ham_metin: str, etiket: str | None = None) -> str | None:
         """2. katman muhafazakâr Türkçe kısa alan düzeltmesi (`ham_deger` korunur)."""
-        baglam = {
-            "UST_BOLUM": "üniversite bölümü adı",
-            "UST_PROGRAM": "eğitim programı / fakülte adı",
-            "UST_UYRUK": "uyruk / ülke adı",
-            "UST_CINSIYET": "cinsiyet",
-        }.get(alan_kodu, "kısa anket alanı")
+        baglam = duzeltme_baglami(alan_kodu, etiket)
         komut = (
             f"Aşağıdaki metin el yazısı tanıma çıktısıdır (alan: {baglam}). "
             "Yalnızca bariz OCR harf/yazım hatalarını Türkçe imlaya göre düzelt; "
@@ -260,7 +336,9 @@ class OllamaMotoru:
         temiz = vlm_metin_temizle(veri.get("response") or "")
         return temiz or None
 
-    def oku_kirpim(self, goruntu: np.ndarray, alan_kodu: str, bolum: str) -> MotorSonucu:
+    def oku_kirpim(
+        self, goruntu: np.ndarray, alan_kodu: str, bolum: str, etiket: str | None = None
+    ) -> MotorSonucu:
         t0 = time.perf_counter()
         hazir = (
             on_isle_el_yazisi(goruntu, ust_bilgi=(bolum == "ust_bilgi"), max_kenar=VLM_MAX_KENAR)
@@ -272,10 +350,13 @@ class OllamaMotoru:
         if not ok:
             return MotorSonucu(metin="", sure_sn=time.perf_counter() - t0, gerekce="goruntu_kodlama_hatasi")
 
-        if self.alan_baglami and bolum == "ust_bilgi" and alan_kodu in ALAN_BAGLAMI:
-            komut = ALAN_BAGLAMI[alan_kodu]
+        # Açık uçluda soru metni verilmez: #81'de soru yankısı CER'i %21,6'dan %34'e çıkarmıştı.
+        if bolum != "ust_bilgi":
+            komut = ACIK_UCLU_KOMUT
+        elif self.alan_baglami:
+            komut = kisa_alan_komutu(alan_kodu, etiket)
         else:
-            komut = KISA_ALAN_KOMUT if bolum == "ust_bilgi" else ACIK_UCLU_KOMUT
+            komut = KISA_ALAN_KOMUT
 
         govde = {
             "model": self.model,
@@ -298,6 +379,8 @@ class OllamaMotoru:
             )
 
         metin = vlm_metin_temizle(veri.get("response") or "")
+        if bolum == "ust_bilgi" and self.alan_baglami and etiket_yankisi_mi(metin, etiket):
+            metin = ""
         done_reason = veri.get("done_reason")
         if done_reason == "length":
             return MotorSonucu(
@@ -310,7 +393,7 @@ class OllamaMotoru:
 
         oneri = None
         if self.son_duzeltme and bolum == "ust_bilgi" and metin:
-            oneri = self._kisa_alan_duzelt(alan_kodu, metin)
+            oneri = self._kisa_alan_duzelt(alan_kodu, metin, etiket)
 
         return MotorSonucu(metin=metin, guven=None, sure_sn=time.perf_counter() - t0, oneri=oneri)
 
@@ -318,13 +401,19 @@ class OllamaMotoru:
 class HibritMetinMotoru:
     """Kısa alanlar ve açık uçlu yanıtlar için ayrı yerel motorlar kullanan hibrit adaptör (#81)."""
 
+    etiket_destekli = True
+
     def __init__(self, kisa_motor: MetinMotoru, acik_motor: MetinMotoru) -> None:
         self.kisa_motor = kisa_motor
         self.acik_motor = acik_motor
         self.ad = f"hibrit({kisa_motor.ad}+{acik_motor.ad})"
 
-    def oku_kirpim(self, goruntu: np.ndarray, alan_kodu: str, bolum: str) -> MotorSonucu:
+    def oku_kirpim(
+        self, goruntu: np.ndarray, alan_kodu: str, bolum: str, etiket: str | None = None
+    ) -> MotorSonucu:
         hedef = self.kisa_motor if bolum == "ust_bilgi" else self.acik_motor
+        if etiket is not None and getattr(hedef, "etiket_destekli", False):
+            return hedef.oku_kirpim(goruntu, alan_kodu, bolum, etiket=etiket)
         return hedef.oku_kirpim(goruntu, alan_kodu, bolum)
 
 
@@ -430,20 +519,30 @@ def motor_olustur(
 def toplu_kirpim_oku(
     isler: list[tuple[np.ndarray, str, str]],
     motor: MetinMotoru,
+    etiketler: dict[str, str] | None = None,
 ) -> list[MotorSonucu]:
     """Kırpımları yerel motorla oku; `HibritMetinMotoru` için iki geçişte VRAM değişimini önle.
 
     `isler`: `(goruntu, alan_kodu, bolum)` listesi. Çıktı sırası girdi sırasıyla birebir aynıdır.
+    `etiketler`: alan kodu → şablondaki alan başlığı; yalnız `etiket_destekli` motorlara iletilir.
     """
     if not isler:
         return []
+    etiketli = bool(etiketler) and getattr(motor, "etiket_destekli", False)
+
+    def oku(goruntu: np.ndarray, kod: str, bolum: str) -> MotorSonucu:
+        etiket = etiketler.get(kod) if etiketli else None
+        if etiket:
+            return motor.oku_kirpim(goruntu, kod, bolum, etiket=etiket)
+        return motor.oku_kirpim(goruntu, kod, bolum)
+
     if not isinstance(motor, HibritMetinMotoru):
-        return [motor.oku_kirpim(goruntu, kod, bolum) for goruntu, kod, bolum in isler]
+        return [oku(goruntu, kod, bolum) for goruntu, kod, bolum in isler]
 
     sonuclar: list[MotorSonucu | None] = [None] * len(isler)
     kisa_indeksler = [idx for idx, (_, _, bolum) in enumerate(isler) if bolum == "ust_bilgi"]
     acik_indeksler = [idx for idx, (_, _, bolum) in enumerate(isler) if bolum != "ust_bilgi"]
     for idx in kisa_indeksler + acik_indeksler:
         goruntu, kod, bolum = isler[idx]
-        sonuclar[idx] = motor.oku_kirpim(goruntu, kod, bolum)
+        sonuclar[idx] = oku(goruntu, kod, bolum)
     return [s for s in sonuclar if s is not None]
