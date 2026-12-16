@@ -21,6 +21,8 @@ export interface OkunanIsaret {
   konum: Konum;
   /** Değeri operatör verdiyse true; sistemin kendi okuması false. */
   insan: boolean;
+  /** Hiçbir kutu seçilmeden kabul edildiyse durumu (ör. "Boş", "Okunaksız"): bütün satır gri bantlanır. */
+  bosEtiketi?: string;
 }
 
 const OKUNAN_ANAHTARI = "incele.okunanlariGoster";
@@ -118,6 +120,10 @@ export function SayfaGorunumu({ sayfalar, formAnahtari, isaretler, okunanlar = [
                     <span className="inline-block size-3 rounded-[3px] border-2 border-dashed border-primary" />
                     Operatör seçti
                   </span>
+                  <span className="flex items-center gap-1.5">
+                    <span className="inline-block h-3 w-5 rounded-[3px] border-2 border-muted-foreground/70 bg-muted-foreground/10" />
+                    Boş okundu
+                  </span>
                 </span>
               )}
               <Button
@@ -208,6 +214,24 @@ function Sayfa({
             <g aria-hidden="true" className="pointer-events-none">
               {okunanlar.map((o, j) => {
                 const pad = 5;
+                if (o.bosEtiketi) {
+                  // Satırın tamamı gri bantlanır. Yazı eklenmez: tablo çoğu şablonda sayfa kenarına kadar uzanıyor.
+                  return (
+                    <rect
+                      key={`${o.anahtar}:${j}`}
+                      data-okunan={o.insan ? "insan-bos" : "sistem-bos"}
+                      x={o.konum.x * w}
+                      y={o.konum.y * h}
+                      width={o.konum.w * w}
+                      height={o.konum.h * h}
+                      rx={6}
+                      className={cn(o.insan ? "fill-primary/10 stroke-primary" : "fill-muted-foreground/15 stroke-muted-foreground")}
+                      strokeWidth={3}
+                      strokeDasharray={o.insan ? "10 7" : undefined}
+                      strokeOpacity={0.8}
+                    />
+                  );
+                }
                 return (
                   <rect
                     key={`${o.anahtar}:${j}`}

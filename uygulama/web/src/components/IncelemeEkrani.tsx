@@ -515,18 +515,21 @@ export function IncelemeEkrani({ oturumId, onOzetGuncellendi, onSonuclaraGit, on
   // Kabul edilmiş işaretli alanlarda seçilen kutular: operatör kâğıtla yan yana görsün (ikinci göz).
   const okunanIsaretler = useMemo<OkunanIsaret[]>(
     () =>
-      satirlar.flatMap((s) =>
-        !s.bekliyor && s.sayfaIdx !== null && s.alan?.sinif === "kabul"
-          ? s.alan.kutular
-              .filter((k) => k.secili)
-              .map((k) => ({
-                anahtar: s.anahtar,
-                sayfaIdx: s.sayfaIdx as number,
-                konum: k.konum,
-                insan: Boolean(s.alan?.operator_karari),
-              }))
-          : [],
-      ),
+      satirlar.flatMap((s): OkunanIsaret[] => {
+        const alan = s.alan;
+        if (s.bekliyor || s.sayfaIdx === null || alan?.sinif !== "kabul" || alan.kutular.length === 0) return [];
+        const insan = Boolean(alan.operator_karari);
+        const secilenler = alan.kutular.filter((k) => k.secili);
+        if (secilenler.length > 0) {
+          return secilenler.map((k) => ({ anahtar: s.anahtar, sayfaIdx: s.sayfaIdx as number, konum: k.konum, insan }));
+        }
+        // Hiçbir kutu seçilmeden kabul edildi (boş bırakılmış, okunaksız…): bunu da kâğıtta göster.
+        const sinir = kutuSiniri(alan);
+        if (!sinir) return [];
+        const d = (alan.durum || "boş").toLocaleLowerCase("tr");
+        const bosEtiketi = d.charAt(0).toLocaleUpperCase("tr") + d.slice(1);
+        return [{ anahtar: s.anahtar, sayfaIdx: s.sayfaIdx as number, konum: sinir, insan, bosEtiketi }];
+      }),
     [satirlar],
   );
 
