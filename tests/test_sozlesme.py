@@ -33,6 +33,21 @@ class SozlesmeOkuyucuTesti(unittest.TestCase):
         self.assertEqual(k["yanlis"], [])
         self.assertEqual(k["otomatik"], self.tekil)
 
+    def test_renkli_pdf_goruntusu_opencv_gri_donusumunu_korur(self):
+        renkli = np.full((40, 60, 3), 255, dtype=np.uint8)
+        renkli[8:32, 8:28] = (192, 63, 20)
+        renkli[8:32, 36:52] = (255, 191, 255)
+
+        for uzanti in (".jpg", ".png"):
+            with self.subTest(uzanti=uzanti), pymupdf.open() as belge:
+                sayfa = belge.new_page(width=60, height=40)
+                basarili, veri = cv2.imencode(uzanti, renkli)
+                self.assertTrue(basarili)
+                xref = sayfa.insert_image(sayfa.rect, stream=veri.tobytes())
+                gomulu = np.frombuffer(belge.extract_image(xref)["image"], dtype=np.uint8)
+                beklenen = cv2.imdecode(gomulu, cv2.IMREAD_GRAYSCALE)
+                np.testing.assert_array_equal(o._pdf_sayfa_goruntusu(belge, sayfa), beklenen)
+
     def test_ters_taranmis_sayfa_duzeltilir(self):
         sayfalar = [cv2.rotate(g, cv2.ROTATE_180) for g in olc.tarama_taklidi(self.sentetik, "300 dpi")]
         c = o.oku(sayfalar, self.s, "doğrulanmış")
