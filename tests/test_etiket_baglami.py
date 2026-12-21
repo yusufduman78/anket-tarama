@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
-from prototip.elyazisi import MotorSonucu, oku_sozlesme
+from prototip.elyazisi import MotorSonucu, oku, oku_sozlesme
 from prototip.elyazisi.motor import (
     ACIK_UCLU_KOMUT,
     ALAN_BAGLAMI,
@@ -17,7 +17,6 @@ from prototip.elyazisi.motor import (
     OllamaMotoru,
     duzeltme_baglami,
     etiket_sadelestir,
-    etiket_yankisi_mi,
     kisa_alan_komutu,
     toplu_kirpim_oku,
 )
@@ -80,12 +79,6 @@ class KomutSecimiTestleri(unittest.TestCase):
         self.assertLessEqual(len(etiket_sadelestir("a" * 500)), 60)
         self.assertNotIn("\n", kisa_alan_komutu("X", "Satır\nbir"))
 
-    def test_baslik_yankisi(self):
-        self.assertTrue(etiket_yankisi_mi("Uyruk:", "Uyruk"))
-        self.assertTrue(etiket_yankisi_mi("DÖNEM.", "Dönem"))
-        self.assertFalse(etiket_yankisi_mi("Türkiye", "Uyruk"))
-        self.assertFalse(etiket_yankisi_mi("Uyruk", None))
-
 
 class MotorTestleri(unittest.TestCase):
     def test_ollama_kisa_alanda_etiketi_kullanir_acikta_kullanmaz(self):
@@ -94,10 +87,6 @@ class MotorTestleri(unittest.TestCase):
         m.oku_kirpim(_kutu(), "ACIK_01", "acik_uclu", etiket="En çok neyi beğeniyorsunuz?")
         self.assertIn("'Dönem'", m.komutlar[0])
         self.assertEqual(m.komutlar[1], ACIK_UCLU_KOMUT)
-
-    def test_yalniz_baslik_donerse_bos_sayilir(self):
-        m = _KayitliOllama(["Dönem:"])
-        self.assertEqual(m.oku_kirpim(_kutu(), "UST_DONEM", "ust_bilgi", etiket="Dönem").metin, "")
 
     def test_duzeltme_katmani_etiketi_kullanir(self):
         m = _KayitliOllama(["Gz", "Güz"], son_duzeltme=True)
@@ -132,6 +121,11 @@ class MotorTestleri(unittest.TestCase):
 
 
 class SablondanOkumaTestleri(unittest.TestCase):
+    def test_eski_pdf_okuma_ayarlanmis_komutlari_korur(self):
+        motor = _KayitliOllama(["örnek"] * 9)
+        oku(str(ADAY.parent / "ters-sira.pdf"), motor=motor, sayfa_gruplamasi="doğrulanmış")
+        self.assertEqual(motor.komutlar, [*ALAN_BAGLAMI.values(), *([ACIK_UCLU_KOMUT] * 5)])
+
     def test_yeni_sablon_basligi_motora_ulasir(self):
         class _Kaydeden:
             ad = "kaydeden"
@@ -156,6 +150,23 @@ class SablondanOkumaTestleri(unittest.TestCase):
             oku_sozlesme(ADAY / "aday-form-sentetik.pdf", sozlesme, motor=motor, sayfa_gruplamasi="doğrulanmış")
         self.assertEqual(motor.etiketler.get("UST_UYRUK"), "Memleket")
         self.assertEqual(motor.etiketler.get("UST_BOLUM"), "Bölümü")
+
+    def test_baslikla_ayni_yanit_ham_deger_olarak_incelemeye_gider(self):
+        geo = json.loads((ADAY / "aday-form-geometri.json").read_text(encoding="utf-8"))
+        uyruk = next(alan for alan in geo["ust_alanlar"] if alan["alan_kodu"] == "UST_UYRUK")
+        uyruk["etiket"] = uyruk["metin"] = "Türkçe"
+        with tempfile.TemporaryDirectory() as tmp:
+            yol = Path(tmp) / "geo.json"
+            yol.write_text(json.dumps(geo, ensure_ascii=False), encoding="utf-8")
+            sozlesme = sozlesme_okuyucu.sozlesme_yukle(yol, ADAY / "aday-form-bos.pdf")
+            motor = _KayitliOllama(["Türkçe"] * 9)
+            sonuc = oku_sozlesme(
+                ADAY / "aday-form-sentetik.pdf", sozlesme, motor=motor, sayfa_gruplamasi="doğrulanmış",
+            )
+        alan = next(a for a in sonuc["alanlar"] if a["alan_kodu"] == "UST_UYRUK")
+        self.assertEqual(alan["ham_deger"], "Türkçe")
+        self.assertIsNone(alan["deger"])
+        self.assertEqual(alan["inceleme_karari"], "insan incelemesi gerekli")
 
 
 if __name__ == "__main__":

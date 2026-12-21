@@ -132,13 +132,6 @@ def duzeltme_baglami(alan_kodu: str, etiket: str | None = None) -> str:
     return f"'{temiz}' alanı" if temiz else "kısa anket alanı"
 
 
-def etiket_yankisi_mi(metin: str, etiket: str | None) -> bool:
-    """Model kutudaki yazı yerine yalnız alan başlığını döndürdüyse (ör. "Uyruk:") yanıt yok sayılır."""
-    if not etiket_sadelestir(etiket) or not metin:
-        return False
-    return _etiket_anahtari(metin).strip(" .") == _etiket_anahtari(etiket)
-
-
 _YANKI_PARCALARI = (
     "basılı kutu çerçevesini yok say",
     "kutuda hiç yazı yoksa tamamen boş döndür",
@@ -379,8 +372,6 @@ class OllamaMotoru:
             )
 
         metin = vlm_metin_temizle(veri.get("response") or "")
-        if bolum == "ust_bilgi" and self.alan_baglami and etiket_yankisi_mi(metin, etiket):
-            metin = ""
         done_reason = veri.get("done_reason")
         if done_reason == "length":
             return MotorSonucu(

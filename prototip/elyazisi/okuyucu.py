@@ -216,6 +216,8 @@ def _alanlari_oku(
     dosya_oneki: str,
     kirpim_klasoru: str | Path | None,
     sozlukler: dict[str, list[str]] | None,
+    *,
+    etiketler: dict[str, str] | None = None,
 ) -> tuple[list[dict], list[str]]:
     if kirpim_klasoru:
         Path(kirpim_klasoru).mkdir(parents=True, exist_ok=True)
@@ -299,12 +301,6 @@ def _alanlari_oku(
 
         motor_isler.append((idx, kod, bolum, sayfa_no, kirpim.goruntu, ek))
 
-    # Şablondaki alan başlığı (ör. "Uyruk", "Dönem") kısa alan ipucunu belirler; eski şablonda boştur.
-    etiketler = {
-        kod: bulunan_kirpimlar[kod].soru_metni
-        for _, kod, _, _, _, _ in motor_isler
-        if bulunan_kirpimlar[kod].soru_metni
-    }
     motor_sonuclari = toplu_kirpim_oku(
         [(goruntu, kod, bolum) for _, kod, bolum, _, goruntu, _ in motor_isler],
         aktif_motor,
@@ -524,8 +520,14 @@ def oku_sozlesme(
         if meta.get("soru_turu") in {"kisa_yazi", "acik_uclu"}
     ]
     dosya_oneki = Path(girdi).stem if isinstance(girdi, (str, Path)) else "sozlesme_form"
+    etiketler = {
+        kod: meta["soru_metni"]
+        for kod, meta in harita.items()
+        if meta["soru_turu"] == "kisa_yazi" and meta["soru_metni"]
+    }
     alanlar, ek_notlar = _alanlari_oku(
-        beklenen, sayfalar, eksik_sayfalar, aktif_motor, dosya_oneki, kirpim_klasoru, sozlukler
+        beklenen, sayfalar, eksik_sayfalar, aktif_motor, dosya_oneki, kirpim_klasoru, sozlukler,
+        etiketler=etiketler,
     )
     sonuc["alanlar"] = alanlar
     sonuc["notlar"].extend(ek_notlar)

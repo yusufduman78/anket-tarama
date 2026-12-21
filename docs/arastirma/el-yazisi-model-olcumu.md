@@ -171,6 +171,7 @@ python -m prototip.elyazisi.kiyasla --hedef hepsi --motor kirpma --motor ollama:
 - Bilinen başlık (Bölüm/Bölümü, Program/Programı, Uyruk/Uyruğu, Cinsiyet ve "-nız" biçimleri) → #81'de ayarlanmış ipucu.
 - Yeni başlık → aynı kalıpta başlıklı genel ipucu: `Bu kutu anketin 'Dönem' alanıdır. …`.
 - Başlık yoksa (eski `mevcut-2026-11` taramaları) → eskisi gibi alan kodu.
+- Başlıkla aynı dönen yanıtın ham metni korunur ve Ollama çıktısı operatör incelemesine gider.
 - Model yalnız başlığı döndürürse ("Uyruk:") yanıt boş sayılır.
 - Açık uçlu alanlara soru metni verilmez; #81'de soru yankısı CER'i `0.216` → `0.340` yapmıştı.
 
