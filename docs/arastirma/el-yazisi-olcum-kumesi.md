@@ -90,6 +90,8 @@ docs/arastirma/pilot-ornekleri/tarama-<tarih>-elyazisi/
 
 `--klasor` birden çok kez verilebilir. `--kaydet` Ollama sürümünü, model SHA-256 özetlerini ve commit'i her alanın çıktısıyla birlikte `docs/arastirma/olcum-ciktilari/` altına yazar.
 
+Uygulamanın uyruk sözlüğüyle de ölçmek için aynı komutu `--uygulama-sozlugu` ile çalıştır. Sözlük varsayılan olarak kapalıdır. JSON'daki `uygulama_sozlugu` alanı kullanılan modu gösterir. Öneri doğruluğunu ölçerken `beklenen.json`'da uyruk önerisinin kanonik karşılığını `norm` olarak ver. Ham metin `deger` üzerinden puanlanır. [#160](https://github.com/yusufduman78/anket-tarama/issues/160)
+
 **İki ölçüm yalnız aynı Ollama sürümü ve aynı model özetleriyle karşılaştırılır.** Sürüm değişirse önce eski ayar yeni sürümde yeniden ölçülür.
 
 ## Belirsizlikler ve açık sorular

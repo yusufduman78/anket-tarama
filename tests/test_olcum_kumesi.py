@@ -5,9 +5,13 @@ import json
 import shutil
 import tempfile
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
+from unittest.mock import patch
 
 from prototip.elyazisi import kiyasla
+from prototip.elyazisi.motor import MotorSonucu
 
 KOK = Path(__file__).resolve().parents[1]
 V2_TARAMA = KOK / "docs" / "arastirma" / "pilot-ornekleri" / "tarama-2026-12-09" / "nusha-06.pdf"
@@ -52,6 +56,42 @@ class OlcumKumesiTestleri(unittest.TestCase):
         ref_eski = {"UST_UYRUK": {"durum": "okunabilir", "deger": "Nijeryalı"}}
         m = kiyasla._form_metrikleri(cikti, ref_eski, True, ("UST_UYRUK",), ())
         self.assertEqual(m["kisa_oneri"], 0)
+
+    def test_uygulama_sozlugu_cli_kisa_alan_onerisini_olcer(self):
+        class SahteMotor:
+            ad = "sahte"
+
+            def oku_kirpim(self, goruntu, alan_kodu, bolum):
+                return MotorSonucu(metin="NIJERYALI" if alan_kodu == "UST_UYRUK" else "")
+
+        with tempfile.TemporaryDirectory() as td:
+            ref = {"durum": "okunabilir", "deger": "NIJERYALI", "norm": "Nijerya"}
+            bek = {
+                "sablon_surumu": "aday-v2",
+                "dosyalar": {"F-01": "form-01.pdf"},
+                "referans_formlar": {"F-01": {"UST_UYRUK": ref}},
+            }
+            klasor = _kume(Path(td), bek)
+            cikti = klasor / "sonuc.json"
+            taban = ["--klasor", str(klasor), "--json", str(cikti)]
+            for aktif, norm, puan in ((False, None, 0), (True, "Nijerya", 1)):
+                with (
+                    self.subTest(aktif=aktif),
+                    patch.object(kiyasla, "motor_olustur", return_value=SahteMotor()),
+                    redirect_stdout(StringIO()) as rapor,
+                ):
+                    args = [*taban, "--uygulama-sozlugu"] if aktif else taban
+                    self.assertEqual(kiyasla.main(args), 0)
+                    sonuc, = json.loads(cikti.read_text(encoding="utf-8"))
+                    alan = next(a for a in sonuc["formlar"][0]["alan_ciktilari"] if a["alan_kodu"] == "UST_UYRUK")
+                    self.assertEqual((alan["ham_deger"], alan["norm_deger"]), ("NIJERYALI", norm))
+                    self.assertEqual(sonuc["ozet"]["kisa_tam"], 1)
+                    self.assertEqual(sonuc["ozet"]["kisa_oneri"], puan)
+                    self.assertEqual(sonuc["uygulama_sozlugu"], aktif)
+                    if aktif:
+                        self.assertIn("öneri: 1/1", rapor.getvalue())
+                        sonuc["ozet"]["kisa_oneri"] = 0
+                        self.assertIn("öneri: 0/1", kiyasla.rapor_markdown([sonuc]))
 
 
 if __name__ == "__main__":
