@@ -81,6 +81,7 @@ KOMPAKT_ISARET_KOYULUK = 90
 KORIDOR_DIKEY_PAY_MM = 1.8          # satır üst/alt tablo çizgilerinden içeride bırakılan pay
 KORIDOR_KENAR_PAY_MM = 1.5          # koridor bandının sol/sağ dış uç payı
 KORIDOR_SECILI_PAY_MM = 2.0         # seçili kutu çevresinde büyük normal X işaretine tanınan pay
+IPTAL_EGIM_UST_SINIR = 0.58          # tan(30°): iptal çizgisi sayılacak en dik eğim; çarpı kolu ~45°
 KORIDOR_CERCEVE_DIS_MM = 0.8        # seçili olmayan kutunun yerel çerçeve maskesi dış payı
 KORIDOR_BILESEN_EN_AZ_MM2 = 0.25    # tek koridor bileşeni en az alanı (gürültü/leke eleme)
 KORIDOR_ALAN_ESIK_MM2 = 0.70        # toplam koridor alanı bu değer ve üstüyse incelemeye gider
@@ -565,6 +566,31 @@ def _kutuyu_banttan_gizle(
     bant[cer_mask] = 0
 
 
+def _dikey_kosu_merkezleri(sutun: np.ndarray, bosluk_px: int) -> list[float]:
+    """Bir sütundaki mürekkep koşularının (aralarında `bosluk_px`'ten büyük boşluk olan) merkezleri."""
+    ys = np.flatnonzero(sutun)
+    if ys.size == 0:
+        return []
+    kopuk = np.flatnonzero(np.diff(ys) > bosluk_px)
+    baslar = np.r_[ys[0], ys[kopuk + 1]]
+    sonlar = np.r_[ys[kopuk], ys[-1]]
+    return [(b + e) / 2 for b, e in zip(baslar, sonlar, strict=True)]
+
+
+def _egik_iptal_cizgisi_mi(bilesen: np.ndarray, sol: int, sag: int, bosluk_px: int) -> bool:
+    """Seçili kutunun iki yanında tek bir izle geçen, en çok IPTAL_EGIM_UST_SINIR eğimli çizgi.
+
+    Payın dışındaki iki sütunda bileşenin tek koşusu varsa iz orada tek çizgidir. Büyük çarpının
+    kolları payı aşsa bile o sütunlarda üst ve alt kol iki ayrı koşu verir; tek kolu taşan çarpı
+    ise ~45° eğimli olduğu için eğim sınırına takılır.
+    """
+    sol_y = _dikey_kosu_merkezleri(bilesen[:, sol], bosluk_px)
+    sag_y = _dikey_kosu_merkezleri(bilesen[:, sag], bosluk_px)
+    if len(sol_y) != 1 or len(sag_y) != 1:
+        return False
+    return abs(sag_y[0] - sol_y[0]) <= IPTAL_EGIM_UST_SINIR * (sag - sol)
+
+
 def _secili_isarete_bagli_tasmayi_sil(
     bant: np.ndarray,
     baski_maskesi: np.ndarray,
@@ -615,7 +641,9 @@ def _secili_isarete_bagli_tasmayi_sil(
                 son = bas + istatistik[bilesen, cv2.CC_STAT_WIDTH]
                 if bas <= sol and son > sag:
                     iz = (etiket[ust:alt, sol:sag + 1] == bilesen).astype(np.uint8)
-                    if np.all(cv2.dilate(iz, dikey), axis=1).any():
+                    if np.all(cv2.dilate(iz, dikey), axis=1).any() or _egik_iptal_cizgisi_mi(
+                        etiket == bilesen, sol, sag, cekirdek_px
+                    ):
                         korunacak.add(bilesen)
     silinecek = bagli - korunacak
     if silinecek:

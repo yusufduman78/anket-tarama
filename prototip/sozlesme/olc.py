@@ -177,7 +177,7 @@ def emniyet_formu(bos_pdf: Path, s: o.Sozlesme) -> tuple[list[np.ndarray], dict]
         beklenen["OLCEK_08"] = (None, "tek seçim 2")
 
         # İşaretin üzerinden iki yana uzanan yataya yakın çizgi iptal olabilir.
-        for kod, egim_mm in (("OLCEK_09", 0.0), ("OLCEK_11", 1.0)):
+        for kod, egim_mm in (("OLCEK_09", 0.0), ("OLCEK_11", 1.0), ("OLCEK_13", 3.0)):
             k = kutu(kod, 2)
             _carpi(sayfa(kod), k)
             orta_y = k["y_mm"] + k["h_mm"] / 2

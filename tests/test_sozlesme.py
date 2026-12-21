@@ -97,7 +97,7 @@ class SozlesmeOkuyucuTesti(unittest.TestCase):
             self.assertEqual(alanlar[kod]["inceleme_gerekcesi"], "tek_iz_degil", kod)
             self.assertEqual(alanlar[kod]["inceleme_karari"], o.INCELEME, kod)
         # Koridordaki kopuk izler ve işaretin iki yanına taşan iptal çizgileri incelemeye gider.
-        for kod in ("OLCEK_06", "OLCEK_21", "OLCEK_12", "OLCEK_09", "OLCEK_11"):
+        for kod in ("OLCEK_06", "OLCEK_21", "OLCEK_12", "OLCEK_09", "OLCEK_11", "OLCEK_13"):
             self.assertEqual(alanlar[kod].get("inceleme_gerekcesi"), "koridor_tasma", kod)
             self.assertEqual(alanlar[kod]["inceleme_karari"], o.INCELEME, kod)
             self.assertIsNone(alanlar[kod]["deger"], kod)
