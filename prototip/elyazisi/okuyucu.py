@@ -29,12 +29,14 @@ from .kirpici import (
     kirp_sozlesme,
 )
 from .motor import MetinMotoru, SadeceKirpmaMotoru, toplu_kirpim_oku
+from .sozluk import UYRUK_KISALTMALARI
 
 TUM_METIN_KODLARI = UST_ALAN_KODLARI + ACIK_ALAN_KODLARI
 SOZLUK_OTOMATIK_ESIK = 0.90
-SOZLUK_ONERI_ESIK = 0.65
+SOZLUK_ONERI_ESIK = 0.80  # 0.65 kısa kelimeleri uzun listede alakasız kayda bağlıyordu ("Alevi" → "Malavi")
 GUVEN_OTOMATIK_ESIK = 0.80
 GRAFEM = regex.compile(r"\X")
+OCR_TURKCE_HARFLER = str.maketrans("çğıöşü", "cgiosu")
 
 VARSAYILAN_KISALTMALAR = {
     "bilg müh": "Bilgisayar Mühendisliği",
@@ -50,6 +52,7 @@ VARSAYILAN_KISALTMALAR = {
     "müh": "Mühendislik",
     "müh fak": "Mühendislik Fakültesi",
 }
+VARSAYILAN_KISALTMALAR.update(UYRUK_KISALTMALARI)
 
 
 # --------------------------------------------------------------------------- #4 metin ölçütleri
@@ -122,6 +125,8 @@ def sozluk_eslestir(
     ham: str,
     adaylar: list[str] | None,
     kisaltmalar: dict[str, str] | None = None,
+    *,
+    ocr_harflerini_esle: bool = False,
 ) -> tuple[str | None, float, str | None]:
     """Kısa alan ham çıktısını Türkçe büyük/küçük harf ve kısaltma duyarlı sözlükle eşleştir.
 
@@ -143,10 +148,38 @@ def sozluk_eslestir(
         kis_harita.update({_anahtar_sadelestir(k): v for k, v in kisaltmalar.items()})
     anahtar = _anahtar_sadelestir(temiz)
     hedef = kis_harita.get(anahtar)
+    if not hedef:
+        # "Faslı", "Bosnalı" gibi -lı/-li/-lu/-lü ekli sıfatlar: ek atılınca listede ya da kısaltmalarda varsa.
+        kok = re.sub(r"(lı|li|lu|lü)$", "", anahtar)
+        if kok != anahtar and len(kok) >= 3:
+            hedef = kucuk_adaylar.get(kok) or kis_harita.get(kok)
     if hedef:
         hedef_kucuk = turkce_kucult(hedef)
         if hedef_kucuk in kucuk_adaylar:
             return kucuk_adaylar[hedef_kucuk], 0.95, "kisaltma_eslestirme"
+
+    if ocr_harflerini_esle:
+        # OCR'da kaybolan Türkçe harfleri yalnız birebir anahtar eşleşmesinde katla.
+        ocr_hedefler: dict[str, set[str]] = {}
+        for aday in adaylar:
+            ocr_anahtari = _anahtar_sadelestir(aday).translate(OCR_TURKCE_HARFLER)
+            ocr_hedefler.setdefault(ocr_anahtari, set()).add(aday)
+        for kisa_ad, ulke in kis_harita.items():
+            aday = kucuk_adaylar.get(turkce_kucult(ulke))
+            if aday:
+                ocr_anahtari = kisa_ad.translate(OCR_TURKCE_HARFLER)
+                ocr_hedefler.setdefault(ocr_anahtari, set()).add(aday)
+
+        ocr_anahtari = anahtar.translate(OCR_TURKCE_HARFLER)
+        ocr_eslesenler = ocr_hedefler.get(ocr_anahtari)
+        if not ocr_eslesenler:
+            kok = re.sub(r"(li|lu)$", "", ocr_anahtari)
+            if kok != ocr_anahtari and len(kok) >= 3:
+                ocr_eslesenler = ocr_hedefler.get(kok)
+        if ocr_eslesenler:
+            if len(ocr_eslesenler) == 1:
+                return next(iter(ocr_eslesenler)), 0.95, "kisaltma_eslestirme"
+            return None, 0.0, "sozluk_eslesmedi"
 
     en_iyi = None
     en_yuksek = 0.0
@@ -354,7 +387,12 @@ def _alanlari_oku(
         norm_deger = None
         gerekce = None
         if bolum == "ust_bilgi" and sozlukler and kod in sozlukler:
-            norm_deger, _, gerekce = sozluk_eslestir(ham, sozlukler[kod])
+            norm_deger, _, gerekce = sozluk_eslestir(
+                ham, sozlukler[kod], ocr_harflerini_esle=(kod == "UST_UYRUK")
+            )
+            if norm_deger is None and ms.oneri:
+                # Listede karşılığı yoksa Türkçe düzeltme önerisi kaybolmasın.
+                norm_deger = unicodedata.normalize("NFC", ms.oneri)
         elif bolum == "ust_bilgi" and ms.oneri:
             norm_deger = unicodedata.normalize("NFC", ms.oneri)
 

@@ -17,6 +17,7 @@ import pymupdf
 
 from prototip.birlesik.akisi import disa_aktar, sozlesme_form_oku
 from prototip.elyazisi.motor import MetinMotoru, motor_olustur, ollama_modellerini_listele
+from prototip.elyazisi.sozluk import varsayilan_sozlukler
 from prototip.inceleme.depo import KABUL_KARARLARI, IncelemeDeposu
 from prototip.sozlesme import okuyucu as sozlesme_okuyucu
 from prototip.sozlesme.nusha_kodu import nusha_kodu_sozlesmesini_dogrula
@@ -39,6 +40,8 @@ def _ollama_erisilebilir(deneme: int = 3, zaman_asimi: float = 5.0, bekleme_sn: 
             time.sleep(bekleme_sn)
     return False
 VARSAYILAN_EL_YAZISI_MOTORU = "hibrit"
+# Kısa yazı alanlarında okunanı öneriye çeviren listeler (şimdilik yalnız Uyruk).
+SOZLUKLER = varsayilan_sozlukler()
 
 DEPO_KOKU = Path(__file__).resolve().parents[2]
 ADAY_FORM_KLASORU = DEPO_KOKU / "docs" / "arastirma" / "pilot-ornekleri" / "aday-form"
@@ -742,6 +745,7 @@ class OturumYoneticisi:
                         form_id=form["form_id"],
                         kirpim_klasoru=kirpim_dir,
                         motor=aktif_motor,
+                        sozlukler=SOZLUKLER,
                         pdf_kilidi=PDF_KILIDI,
                         okuma_sonucu=okuma,
                     )
@@ -838,6 +842,7 @@ class OturumYoneticisi:
                             sayfa_gruplamasi=temiz_gruplama,
                             kirpim_klasoru=kirpim_dir,
                             motor=aktif_motor,
+                            sozlukler=SOZLUKLER,
                             pdf_kilidi=PDF_KILIDI,
                         )
                     except Exception as exc:
