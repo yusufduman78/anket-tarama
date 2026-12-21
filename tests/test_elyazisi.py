@@ -353,6 +353,16 @@ class ElYazisiTestleri(unittest.TestCase):
             ):
                 self.assertEqual(motor.oku_kirpim(kutu, "ACIK_01", "acik_uclu").supheli_kelimeler, [])
 
+        # Puan gelmezse (eski Ollama 400 sonrası puansız yeniden deneme) vurgu yok, not düşülür.
+        with mock.patch.object(motor, "_istek_gonder", return_value={"response": ham, "done_reason": "stop"}):
+            puansiz = motor.oku_kirpim(kutu, "ACIK_01", "acik_uclu")
+        self.assertEqual(puansiz.supheli_kelimeler, [])
+        self.assertTrue(any("belirteç puanı alınamadı" in n for n in puansiz.notlar))
+        with mock.patch.object(motor, "_istek_gonder", return_value={
+            "response": ham, "done_reason": "stop", "logprobs": puanlar,
+        }):
+            self.assertEqual(motor.oku_kirpim(kutu, "ACIK_01", "acik_uclu").notlar, [])
+
         for diger_motor, bolum in (
             (motor, "ust_bilgi"),
             (OllamaMotoru(model="MoganOCR-TR-1.5"), "acik_uclu"),

@@ -354,13 +354,17 @@ class OllamaMotoru:
             oneri = self._kisa_alan_duzelt(alan_kodu, metin)
 
         supheli = []
-        if govde.get("logprobs") and metin == ham.strip():
+        notlar = []
+        if govde.get("logprobs"):
             puanlar = veri.get("logprobs")
-            if isinstance(puanlar, list):
+            if not isinstance(puanlar, list):
+                # Ollama puanları reddetti ya da göndermedi: "vurgu yok" ile "vurgu alınamadı" ayrılsın.
+                notlar.append(f"{alan_kodu}: belirteç puanı alınamadı; kelime vurgusu yok")
+            elif metin == ham.strip():
                 supheli = supheli_kelime_indeksleri(ham, puanlar)
         return MotorSonucu(
             metin=metin, guven=None, sure_sn=time.perf_counter() - t0, oneri=oneri,
-            supheli_kelimeler=supheli,
+            supheli_kelimeler=supheli, notlar=notlar,
         )
 
 
