@@ -179,7 +179,17 @@ def sozluk_eslestir(
         if ocr_eslesenler:
             if len(ocr_eslesenler) == 1:
                 return next(iter(ocr_eslesenler)), 0.95, "kisaltma_eslestirme"
-            return None, 0.0, "sozluk_eslesmedi"
+            return None, 0.0, "sozluk_belirsiz"
+        # "Koreli" → Kuzey Kore / Güney Kore: kök birden çok adın içinde ayrı kelimeyse öneri yok,
+        # operatör "Listede yok" yerine "Birden çok eşleşme" görür.
+        kok = re.sub(r"(li|lu)$", "", ocr_anahtari)
+        if len(kok) >= 3:
+            icerenler = {
+                aday for aday in adaylar
+                if kok in _anahtar_sadelestir(aday).translate(OCR_TURKCE_HARFLER).split()
+            }
+            if len(icerenler) > 1:
+                return None, 0.0, "sozluk_belirsiz"
 
     en_iyi = None
     en_yuksek = 0.0

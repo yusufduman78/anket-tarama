@@ -93,15 +93,17 @@ class UyrukSozluguTestleri(unittest.TestCase):
     def test_ocr_anahtari_birden_cok_adayi_gosterirse_eslesmez(self):
         norm, _, gerekce = sozluk_eslestir("ŞIRAK", ["Sirak", "Sırak"], ocr_harflerini_esle=True)
         self.assertIsNone(norm)
-        self.assertEqual(gerekce, "sozluk_eslesmedi")
+        self.assertEqual(gerekce, "sozluk_belirsiz")
 
     def test_belirsiz_uyruk_ulke_onerisi_uretmez(self):
         ulkeler = list(ULKELER)
-        for ham in ("Arap", "Kore", "Koreli", "KORELI"):
+        # Kore iki ülkeye uyar (operatöre "Birden çok eşleşme"); Arap tek bir ülke adı değil.
+        for ham, beklenen in (("Arap", "sozluk_eslesmedi"), ("Kore", "sozluk_belirsiz"),
+                              ("Koreli", "sozluk_belirsiz"), ("KORELI", "sozluk_belirsiz")):
             with self.subTest(ham=ham):
                 norm, _, gerekce = sozluk_eslestir(ham, ulkeler, ocr_harflerini_esle=True)
                 self.assertIsNone(norm)
-                self.assertEqual(gerekce, "sozluk_eslesmedi")
+                self.assertEqual(gerekce, beklenen)
         belirli = {"Suudi": "Suudi Arabistan", "Kuzey Kore": "Kuzey Kore", "Güney Kore": "Güney Kore"}
         for ham, ulke in belirli.items():
             with self.subTest(ham=ham):
