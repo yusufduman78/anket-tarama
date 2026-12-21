@@ -13,13 +13,16 @@ Bu klasör `{COMMIT}` commit'inden hazırlandı.
 
 ## Açma
 
-- **Windows:** `Demoyu Baslat (Windows).bat` dosyasına çift tıklayın.
-- **macOS:** `Demoyu Baslat (Mac).command` dosyasına **sağ tıklayıp "Aç"** deyin (ilk seferde Mac, internetten inen dosyayı böyle açtırır). Sonraki açılışlarda çift tık yeter.
+- **Windows:** `Anket Taramayi Baslat (Windows).bat` dosyasına çift tıklayın.
+- **macOS:** `Anket Taramayi Baslat (Mac).command` dosyasına çift tıklayın. macOS geliştiriciyi doğrulayamadığını bildirirse yalnız proje deposunun Releases bölümünden indirdiğiniz pakette [Apple'ın uygulamaya özel açma adımlarını](https://support.apple.com/en-us/102445) izleyin:
+  1. Uyarıyı **Bitti** ile kapatın.
+  2. **Sistem Ayarları → Gizlilik ve Güvenlik**'e gidin, aşağıdaki "… engellendi" satırında **Yine de Aç**'a basın ve parolanızla onaylayın.
+  3. Yeniden çıkan uyarıda **Aç**'ı seçin. Sonraki açılışlarda çift tık yeter.
 
 İlk açılışta pencerede sırayla şunlar olur:
 
 1. Python paketleri kurulur (birkaç dakika).
-2. Ollama kapalıysa başlatılır; el yazısı modelleri eksikse indirilir (`qwen3.5:4b` ve `MoganOCR-TR`, toplam ~6,6 GB; bağlantıya göre uzun sürebilir).
+2. Ollama kapalıysa başlatılır; el yazısı modelleri eksikse indirilir (`qwen3.5:4b` ve `MoganOCR-TR`, toplam ~7,2 GB, diskte en az 10 GB boş yer bırakın; bağlantıya göre uzun sürebilir).
 3. Uygulama tarayıcıda açılır.
 
 Kapatmak için pencerede **Ctrl+C** yapın ya da pencereyi kapatın. Model indirmeyi atlamak isterseniz başlatıcıyı terminalden `--model-indirme` ile çalıştırın.
@@ -36,6 +39,7 @@ Denemek için örnek taramalar: `docs/arastirma/pilot-ornekleri/tarama-2026-12-0
 
 ## Sorun çıkarsa
 
+- **Mac "açılamadı" / "Apple doğrulayamadı" diyor:** Yukarıdaki "Açma" bölümündeki Gizlilik ve Güvenlik adımını yapın.
 - **"Python bulunamadı":** Python'u kurup başlatıcıyı yeniden açın (Windows'ta PATH kutusu işaretli olmalı).
 - **Paketler kurulamadı:** İnternet bağlantısını kontrol edip yeniden açın. Bozulduysa klasördeki `.venv` klasörünü silip tekrar deneyin.
 - **El yazısı alanları boş geliyor:** Ollama kurulu ve açık mı bakın; uygulama açılırken pencerede "Ollama : Hazır" yazmalı.
