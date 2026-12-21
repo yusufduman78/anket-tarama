@@ -249,6 +249,8 @@ def _alanlari_oku(
     dosya_oneki: str,
     kirpim_klasoru: str | Path | None,
     sozlukler: dict[str, list[str]] | None,
+    *,
+    etiketler: dict[str, str] | None = None,
 ) -> tuple[list[dict], list[str]]:
     if kirpim_klasoru:
         Path(kirpim_klasoru).mkdir(parents=True, exist_ok=True)
@@ -335,6 +337,7 @@ def _alanlari_oku(
     motor_sonuclari = toplu_kirpim_oku(
         [(goruntu, kod, bolum) for _, kod, bolum, _, goruntu, _ in motor_isler],
         aktif_motor,
+        etiketler=etiketler,
     )
 
     for (idx, kod, bolum, sayfa_no, _, ek), ms in zip(motor_isler, motor_sonuclari):
@@ -555,8 +558,14 @@ def oku_sozlesme(
         if meta.get("soru_turu") in {"kisa_yazi", "acik_uclu"}
     ]
     dosya_oneki = Path(girdi).stem if isinstance(girdi, (str, Path)) else "sozlesme_form"
+    etiketler = {
+        kod: meta["soru_metni"]
+        for kod, meta in harita.items()
+        if meta["soru_turu"] == "kisa_yazi" and meta["soru_metni"]
+    }
     alanlar, ek_notlar = _alanlari_oku(
-        beklenen, sayfalar, eksik_sayfalar, aktif_motor, dosya_oneki, kirpim_klasoru, sozlukler
+        beklenen, sayfalar, eksik_sayfalar, aktif_motor, dosya_oneki, kirpim_klasoru, sozlukler,
+        etiketler=etiketler,
     )
     sonuc["alanlar"] = alanlar
     sonuc["notlar"].extend(ek_notlar)

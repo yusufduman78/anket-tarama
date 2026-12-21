@@ -162,3 +162,28 @@ python -m prototip.elyazisi.kiyasla --hedef hepsi --motor kirpma --motor ollama:
 ```powershell
 .venv\Scripts\python.exe -m prototip.elyazisi.kiyasla --hedef hepsi --motor kirpma --motor ollama:qwen3.5:4b --motor "hibrit:ollama:qwen3.5:4b+ollama:hf.co/moganai/MoganOCR-TR-1.5-GGUF:Q8_0" --son-duzeltme --json olcum.json
 ```
+
+## 9. Kısa alan ipucunun şablondaki başlıktan üretilmesi (2026-12-16)
+
+**Sorun.** #81'de kısa alanlara verilen ipucu ("Bu kutu anketin 'Uyruk' alanıdır") alan koduna bağlıydı (`UST_BOLUM`, `UST_PROGRAM`, `UST_UYRUK`, `UST_CINSIYET`). Yeni bir şablondaki "Dönem" gibi bir alan ipucusuz, genel komutla okunuyordu. Bir şablon `UST_UYRUK` kodunu başka bir soru için kullansaydı model yanlış ipucu alacaktı.
+
+**Değişiklik.** Şablonun `geometri.json` dosyasındaki alan başlığı (`etiket` / `metin`) okuyucuya iletilir:
+- Bilinen başlık (Bölüm/Bölümü, Program/Programı, Uyruk/Uyruğu, Cinsiyet ve "-nız" biçimleri) → #81'de ayarlanmış ipucu.
+- Yeni başlık → aynı kalıpta başlıklı genel ipucu: `Bu kutu anketin 'Dönem' alanıdır. …`.
+- Başlık yoksa (eski `mevcut-2026-11` taramaları) → eskisi gibi alan kodu.
+- Başlıkla aynı dönen yanıtın ham metni korunur ve Ollama çıktısı operatör incelemesine gider.
+- Açık uçlu alanlara soru metni verilmez; #81'de soru yankısı CER'i `0.216` → `0.340` yapmıştı.
+
+**Ölçüm** (`tarama-2026-11-30`, 20 dolu kısa alan, `qwen3.5:4b`, 2. katman öneri kapalı, Ollama `0.40.19`). Aynı kırpımlar, alan kodu gizlenerek üç komutla okundu:
+
+| Komut | Tam doğru (Tr-küçük) | CER |
+| --- | --- | --- |
+| İpucusuz genel komut (yeni şablonda önceki davranış) | 4/20 | 0.370 |
+| Başlıklı genel ipucu (yeni şablonda bu değişiklik) | **9/20** | 0.296 |
+| Ayarlı ipucu (bilinen başlık) | 9/20 | **0.176** |
+
+Bilinmeyen başlıkta yalnız başlığın verilmesi tam doğruyu ayarlı ipucu düzeyine çıkardı; ayarlı ipucu karakter hatasında hâlâ önde. Bu bir geliştirme kümesi ölçümüdür; dört başlığın gerçekten yeni olduğu bir şablonda doğrulanmadı.
+
+**Mevcut şablonda sonuç değişmedi.** `aday-v1` ve `aday-v2` başlıkları eski komutların birebir aynısını üretiyor (`tests/test_etiket_baglami.py`). `tarama-2026-12-01` üzerinde hibrit ölçüm, `main` ile bu değişiklik arasında 27/27 alanda aynı çıktıyı verdi.
+
+**Ölçüm notu: aynı kod iki koşuda farklı çıkabiliyor.** Aynı `main`, aynı makine ve aynı Ollama ile iki ayrı koşuda `tarama-2026-12-01`'in 27 alanından 5'i farklı okundu (açık uçlu CER `0.069` / `0.077`). Sıcaklık 0 olsa da çıkarım tam belirlenimci değil. Küçük farklar karşılaştırılırken her yöntem aynı oturumda ve birden çok koşuyla ölçülmeli.
