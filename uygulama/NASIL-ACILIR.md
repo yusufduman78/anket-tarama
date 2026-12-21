@@ -14,12 +14,10 @@ Bu klasör `{COMMIT}` commit'inden hazırlandı.
 ## Açma
 
 - **Windows:** `Anket Taramayi Baslat (Windows).bat` dosyasına çift tıklayın.
-- **macOS:** `Anket Taramayi Baslat (Mac).command` dosyasına çift tıklayın. İlk seferde Mac, internetten inen imzasız dosya için "açılamadı" uyarısı verir:
+- **macOS:** `Anket Taramayi Baslat (Mac).command` dosyasına çift tıklayın. macOS geliştiriciyi doğrulayamadığını bildirirse yalnız proje deposunun Releases bölümünden indirdiğiniz pakette [Apple'ın uygulamaya özel açma adımlarını](https://support.apple.com/en-us/102445) izleyin:
   1. Uyarıyı **Bitti** ile kapatın.
   2. **Sistem Ayarları → Gizlilik ve Güvenlik**'e gidin, aşağıdaki "… engellendi" satırında **Yine de Aç**'a basın ve parolanızla onaylayın.
-  3. Dosyaya yeniden çift tıklayıp **Aç** deyin. Sonraki açılışlarda çift tık yeter.
-
-  Bunun yerine Terminal'de bir kez `xattr -dr com.apple.quarantine ` yazıp ZIP'ten çıkan klasörü pencereye sürükleyin ve Enter'a basın; sonra çift tık yeter. (macOS 15 ve sonrasında eski "sağ tık → Aç" yolu bu uyarıyı geçmez.)
+  3. Yeniden çıkan uyarıda **Aç**'ı seçin. Sonraki açılışlarda çift tık yeter.
 
 İlk açılışta pencerede sırayla şunlar olur:
 

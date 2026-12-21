@@ -47,6 +47,7 @@ def _web_derle() -> Path:
 
 def _ekle(zf: zipfile.ZipFile, ad: str, veri: bytes, kip: int, zaman: float) -> None:
     bilgi = zipfile.ZipInfo(ad, date_time=time.localtime(zaman)[:6])
+    bilgi.create_system = 3  # Windows'ta da kip alanını Unix olarak işaretle.
     bilgi.external_attr = (0o100000 | kip) << 16  # Unix dosya kipi: .command çalıştırılabilir kalsın
     bilgi.compress_type = zipfile.ZIP_DEFLATED
     zf.writestr(bilgi, veri)
