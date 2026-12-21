@@ -118,14 +118,20 @@ class ModelHazirlayiciTesti(unittest.TestCase):
     def test_windows_imzasi_yayinciyi_denetler(self) -> None:
         import subprocess
 
-        def yanit(cikti, kod=0):
-            return lambda *a, **k: subprocess.CompletedProcess(a, kod, stdout=cikti, stderr="")
+        dosya = Path("Ollama Kurulum") / "k.exe"
 
-        dogru = "Valid\nCN=Ollama Inc., O=Ollama Inc., L=Palo Alto, S=California, C=US\n"
-        mh.windows_imzasini_dogrula(Path("k.exe"), yanit(dogru))
-        for cikti in ("NotSigned\n", "HashMismatch\nCN=Ollama Inc.\n", "Valid\nCN=Baskası Ltd., O=Baskası Ltd.\n", ""):
+        def yanit(cikti, kod=0):
+            def calistir(komut, *, env, **_):
+                self.assertEqual(env["ANKET_OLLAMA_IMZA_DOSYASI"], str(dosya))
+                self.assertNotIn("PSModulePath", env)
+                self.assertEqual(komut[-2], "-Command")
+                return subprocess.CompletedProcess(komut, kod, stdout=cikti, stderr="")
+            return calistir
+
+        mh.windows_imzasini_dogrula(dosya, yanit("Valid\nOllama Inc.\n"))
+        for cikti in ("NotSigned\n", "HashMismatch\nOllama Inc.\n", "Valid\nBaşka Yayıncı\n", ""):
             with self.assertRaises(mh.ImzaHatasi):
-                mh.windows_imzasini_dogrula(Path("k.exe"), yanit(cikti))
+                mh.windows_imzasini_dogrula(dosya, yanit(cikti))
 
     def test_mac_imzasi_ekibi_denetler(self) -> None:
         import subprocess

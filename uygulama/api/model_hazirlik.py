@@ -12,6 +12,7 @@ Her adımın durumu `durum()` ile okunur; arayüz `/api/elyazisi/durum` üzerind
 from __future__ import annotations
 
 import json
+import os
 import platform
 import shutil
 import subprocess
@@ -110,19 +111,25 @@ def mac_imzasini_dogrula(uygulama: Path, calistir: Calistir = subprocess.run) ->
 def windows_imzasini_dogrula(kurulum: Path, calistir: Calistir = subprocess.run) -> None:
     """Authenticode imzası geçerli ve yayıncısı Ollama Inc. değilse ImzaHatasi."""
     betik = (
-        "$s = Get-AuthenticodeSignature -LiteralPath $args[0]; "
-        "$s.Status.ToString(); if ($s.SignerCertificate) { $s.SignerCertificate.Subject }"
+        "$ErrorActionPreference = 'Stop'; "
+        "Import-Module (Join-Path $PSHOME 'Modules/Microsoft.PowerShell.Security/Microsoft.PowerShell.Security.psd1'); "
+        "$s = Get-AuthenticodeSignature -LiteralPath $env:ANKET_OLLAMA_IMZA_DOSYASI; "
+        "$s.Status.ToString(); "
+        "if ($s.SignerCertificate) { $s.SignerCertificate.GetNameInfo('SimpleName', $false) }"
     )
+    ortam = dict(os.environ, ANKET_OLLAMA_IMZA_DOSYASI=str(kurulum))
+    # Üst süreç pwsh ise Windows PowerShell kendi sistem modüllerini yüklesin.
+    ortam.pop("PSModulePath", None)
     sonuc = calistir(
-        ["powershell", "-NoProfile", "-NonInteractive", "-Command", betik, str(kurulum)],
-        capture_output=True, text=True,
+        ["powershell", "-NoProfile", "-NonInteractive", "-Command", betik],
+        capture_output=True, text=True, errors="replace", env=ortam,
     )
     satirlar = (sonuc.stdout or "").strip().splitlines()
     durum = satirlar[0].strip() if satirlar else ""
-    konu = satirlar[1] if len(satirlar) > 1 else ""
+    yayinci = satirlar[1].strip() if len(satirlar) > 1 else ""
     if sonuc.returncode != 0 or durum != "Valid":
         raise ImzaHatasi(f"Ollama kurulum dosyasının imzası doğrulanamadı ({durum or 'yanıt yok'}).")
-    if f"O={OLLAMA_WINDOWS_YAYINCI}" not in konu and f"CN={OLLAMA_WINDOWS_YAYINCI}" not in konu:
+    if yayinci != OLLAMA_WINDOWS_YAYINCI:
         raise ImzaHatasi("Ollama kurulum dosyası beklenen yayıncının imzasını taşımıyor.")
 
 
@@ -258,4 +265,3 @@ class ModelHazirlayici:
             return
         self._guncelle(asama=HAZIR, model=None, mesaj=None)
         self._kayit("El yazısı modelleri hazır.")
-
