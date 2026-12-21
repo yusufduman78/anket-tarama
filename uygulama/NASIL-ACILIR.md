@@ -14,7 +14,12 @@ Bu klasör `{COMMIT}` commit'inden hazırlandı.
 ## Açma
 
 - **Windows:** `Anket Taramayi Baslat (Windows).bat` dosyasına çift tıklayın.
-- **macOS:** `Anket Taramayi Baslat (Mac).command` dosyasına **sağ tıklayıp "Aç"** deyin (ilk seferde Mac, internetten inen dosyayı böyle açtırır). Sonraki açılışlarda çift tık yeter.
+- **macOS:** `Anket Taramayi Baslat (Mac).command` dosyasına çift tıklayın. İlk seferde Mac, internetten inen imzasız dosya için "açılamadı" uyarısı verir:
+  1. Uyarıyı **Bitti** ile kapatın.
+  2. **Sistem Ayarları → Gizlilik ve Güvenlik**'e gidin, aşağıdaki "… engellendi" satırında **Yine de Aç**'a basın ve parolanızla onaylayın.
+  3. Dosyaya yeniden çift tıklayıp **Aç** deyin. Sonraki açılışlarda çift tık yeter.
+
+  Bunun yerine Terminal'de bir kez `xattr -dr com.apple.quarantine ` yazıp ZIP'ten çıkan klasörü pencereye sürükleyin ve Enter'a basın; sonra çift tık yeter. (macOS 15 ve sonrasında eski "sağ tık → Aç" yolu bu uyarıyı geçmez.)
 
 İlk açılışta pencerede sırayla şunlar olur:
 
@@ -36,6 +41,7 @@ Denemek için örnek taramalar: `docs/arastirma/pilot-ornekleri/tarama-2026-12-0
 
 ## Sorun çıkarsa
 
+- **Mac "açılamadı" / "Apple doğrulayamadı" diyor:** Yukarıdaki "Açma" bölümündeki Gizlilik ve Güvenlik adımını yapın.
 - **"Python bulunamadı":** Python'u kurup başlatıcıyı yeniden açın (Windows'ta PATH kutusu işaretli olmalı).
 - **Paketler kurulamadı:** İnternet bağlantısını kontrol edip yeniden açın. Bozulduysa klasördeki `.venv` klasörünü silip tekrar deneyin.
 - **El yazısı alanları boş geliyor:** Ollama kurulu ve açık mı bakın; uygulama açılırken pencerede "Ollama : Hazır" yazmalı.
