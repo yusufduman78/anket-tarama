@@ -13,8 +13,8 @@ Bu klasör `{COMMIT}` commit'inden hazırlandı.
 
 ## Açma
 
-- **Windows:** `Demoyu Baslat (Windows).bat` dosyasına çift tıklayın.
-- **macOS:** `Demoyu Baslat (Mac).command` dosyasına **sağ tıklayıp "Aç"** deyin (ilk seferde Mac, internetten inen dosyayı böyle açtırır). Sonraki açılışlarda çift tık yeter.
+- **Windows:** `Anket Taramayi Baslat (Windows).bat` dosyasına çift tıklayın.
+- **macOS:** `Anket Taramayi Baslat (Mac).command` dosyasına **sağ tıklayıp "Aç"** deyin (ilk seferde Mac, internetten inen dosyayı böyle açtırır). Sonraki açılışlarda çift tık yeter.
 
 İlk açılışta pencerede sırayla şunlar olur:
 
