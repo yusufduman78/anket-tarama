@@ -117,7 +117,7 @@ def olc(kumeler):
     temel, oneriler, ref = [], [], []
     gereken = vurgu = isabet = puansiz = 0
     sure = ek_sure = 0.0
-    kabul = deneme = kesilen = 0
+    kabul = deneme = kesilen = ilk_okuma_kesildi = 0
     for dosya, klasor in kumeler:
         girdi = json.loads(Path(dosya).read_text(encoding="utf-8"))
         if not isinstance(girdi, list):
@@ -127,6 +127,7 @@ def olc(kumeler):
             raise ValueError("Her dosyada tek bir küme ve motor olmalı.")
         for no, form in enumerate(girdi[0]["formlar"], 1):
             resimler, yanitlar = [], []
+            ilk_okuma_tam = True
             for alan in form["alan_ciktilari"]:
                 kod = alan["alan_kodu"]
                 if not kod.startswith("ACIK_"):
@@ -145,12 +146,15 @@ def olc(kumeler):
                     g = on_isle_el_yazisi(gri, ust_bilgi=False, max_kenar=VLM_MAX_KENAR)
                     g = _boyut_sinirla(g, VLM_MAX_KENAR)
                     sonuc = motor.oku_kirpim(g, kod, "acik_uclu")
-                    if sonuc.gerekce:
-                        raise RuntimeError(sonuc.gerekce)
                     sure += sonuc.sure_sn
+                    if sonuc.gerekce == "yanit_kesildi":
+                        ilk_okuma_kesildi += 1
+                        ilk_okuma_tam = False
+                    elif sonuc.gerekce:
+                        raise RuntimeError(sonuc.gerekce)
                     metin = metin_normalize(sonuc.metin)
                     secim = None
-                    if metin == metin_normalize(motor.ham):
+                    if not sonuc.gerekce and metin == metin_normalize(motor.ham):
                         secim = tereddutler(motor.ham, motor.puanlar)
                     resimler.append(g)
                 if hedef:
@@ -164,7 +168,7 @@ def olc(kumeler):
                 oneriler.append(metin)
                 if alan["durum"] != "boş":
                     yanitlar.append(len(temel) - 1)
-            if not 2 <= len(resimler) <= 5:
+            if not ilk_okuma_tam or not 2 <= len(resimler) <= 5:
                 continue
             deneme += 1
             okumalar = []
@@ -187,6 +191,7 @@ def olc(kumeler):
         "temel": puanla(temel, ref, temel),
         "oneri": puanla(oneriler, ref, temel),
         "form_deneme": deneme, "form_eslesen": kabul, "form_ek_okuma_kesildi": kesilen,
+        "ilk_okuma_kesildi": ilk_okuma_kesildi,
         "dolu_puansiz": puansiz, "gereken": gereken, "vurgu": vurgu, "isabet": isabet,
         "temel_sn": round(sure, 3), "ek_sn": round(ek_sure, 3),
     }

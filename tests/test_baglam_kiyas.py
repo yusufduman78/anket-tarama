@@ -59,7 +59,7 @@ class BaglamTestleri(unittest.TestCase):
         self.assertEqual(temel[0], "kitp")
         self.assertEqual(oner(temel, "kitap\nkalem", "kalem"), (temel, False))
 
-    def test_ek_okuma_kesilirse_ilk_yanitlar_korunur_ve_olcum_surer(self):
+    def test_okuma_kesilirse_olcum_surer(self):
         with TemporaryDirectory() as tmp:
             kok = Path(tmp)
             formlar = []
@@ -103,3 +103,37 @@ class BaglamTestleri(unittest.TestCase):
                     self.assertEqual(sonuc["temel"]["karakter_hatasi"], 2)
                     self.assertEqual(sonuc["oneri"]["karakter_hatasi"], 1)
                     self.assertEqual(sonuc["ek_sn"], 17 if once_duz_okuma else 15)
+
+            with self.subTest(ilk_okuma=True), patch(
+                "prototip.elyazisi.baglam_kiyas.OlcumMotoru"
+            ) as motor_sinifi:
+                motor = motor_sinifi.return_value
+                motor.ham = "kit"
+                motor.puanlar = [{"bytes": list(b"kit"), "logprob": -2}]
+                motor.oku_kirpim.side_effect = [
+                    MotorSonucu(metin="kit", sure_sn=3, gerekce="yanit_kesildi"),
+                    MotorSonucu(metin="kalem", sure_sn=2),
+                    MotorSonucu(metin="kitp", sure_sn=2),
+                    MotorSonucu(metin="kalem", sure_sn=2),
+                    MotorSonucu(metin="kitap\nkalem", sure_sn=5),
+                    MotorSonucu(metin="kalem\nkitap", sure_sn=7),
+                ]
+                sonuc = olc([(girdi, kok)])
+                self.assertEqual(sonuc["ilk_okuma_kesildi"], 1)
+                self.assertEqual(sonuc["form_ek_okuma_kesildi"], 0)
+                self.assertEqual(sonuc["form_deneme"], 1)
+                self.assertEqual(sonuc["form_eslesen"], 1)
+                self.assertEqual(sonuc["temel"]["karakter_hatasi"], 3)
+                self.assertEqual(sonuc["oneri"]["karakter_hatasi"], 2)
+                self.assertEqual(sonuc["vurgu"], 0)
+                self.assertEqual(sonuc["temel_sn"], 9)
+                self.assertEqual(sonuc["ek_sn"], 12)
+
+            with self.subTest(motor_hatasi=True), patch(
+                "prototip.elyazisi.baglam_kiyas.OlcumMotoru"
+            ) as motor_sinifi:
+                motor_sinifi.return_value.oku_kirpim.return_value = MotorSonucu(
+                    metin="", gerekce="motor_hatasi"
+                )
+                with self.assertRaisesRegex(RuntimeError, "motor_hatasi"):
+                    olc([(girdi, kok)])

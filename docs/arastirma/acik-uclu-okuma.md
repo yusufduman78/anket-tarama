@@ -85,6 +85,8 @@ Geliştirme verisinde birkaç eşik denendi. Bir kelimede en az bir parça 0,70'
 
 ### Tekrar çalıştırma
 
+İlk kutu okuması belirteç sınırında kesilirse kısmi metin, süre ve eksik metnin hataları rapora dahil edilir. `ilk_okuma_kesildi` alanı kesilen kutu sayısını gösterir. O nüsha için tereddüt vurgusu kesilen kutuda devre dışı kalır ve ek okuma atlanır. Sonraki nüshalar ölçülür. Bağlantı ve motor hataları koşuyu durdurur.
+
 İlk kıyastaki tek motorlu JSON dosyalarını ve aynı çalışmadan gelen `form-01_ACIK_01.png` biçimindeki kırpımları kullan. Her JSON bir küme içermeli. Form numarası dosyadaki sırayla eşleşmeli. Yalnız bu iki geliştirme kümesine ait klasörleri ver. Komut tam koşuyu ve vurguyu tekrar ölçer. Ayrı ön eleme ve tek satır kontrollerini çalıştırmaz.
 
 ```text
