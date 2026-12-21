@@ -117,7 +117,7 @@ def olc(kumeler):
     temel, oneriler, ref = [], [], []
     gereken = vurgu = isabet = puansiz = 0
     sure = ek_sure = 0.0
-    kabul = deneme = 0
+    kabul = deneme = kesilen = 0
     for dosya, klasor in kumeler:
         girdi = json.loads(Path(dosya).read_text(encoding="utf-8"))
         if not isinstance(girdi, list):
@@ -170,10 +170,15 @@ def olc(kumeler):
             okumalar = []
             for sira in (resimler, resimler[::-1]):
                 sonuc = motor.oku_kirpim(sayfa(sira), "ACIK_01", "acik_uclu")
+                ek_sure += sonuc.sure_sn
+                if sonuc.gerekce == "yanit_kesildi":
+                    kesilen += 1
+                    break
                 if sonuc.gerekce:
                     raise RuntimeError(sonuc.gerekce)
-                ek_sure += sonuc.sure_sn
                 okumalar.append(sonuc.metin)
+            if len(okumalar) != 2:
+                continue
             yeni, uygun = oner([temel[i] for i in yanitlar], *okumalar)
             kabul += uygun
             for i, deger in zip(yanitlar, yeni, strict=True):
@@ -181,7 +186,7 @@ def olc(kumeler):
     return {
         "temel": puanla(temel, ref, temel),
         "oneri": puanla(oneriler, ref, temel),
-        "form_deneme": deneme, "form_eslesen": kabul,
+        "form_deneme": deneme, "form_eslesen": kabul, "form_ek_okuma_kesildi": kesilen,
         "dolu_puansiz": puansiz, "gereken": gereken, "vurgu": vurgu, "isabet": isabet,
         "temel_sn": round(sure, 3), "ek_sn": round(ek_sure, 3),
     }

@@ -1,10 +1,16 @@
 """#154, sentetik sınır ve belirteç örnekleri. Model gerektirmez."""
+import json
 import math
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
+import cv2
 import numpy as np
 
-from prototip.elyazisi.baglam_kiyas import esle, oner, sayfa, tereddutler
+from prototip.elyazisi.baglam_kiyas import esle, olc, oner, sayfa, tereddutler
+from prototip.elyazisi.motor import MotorSonucu
 
 
 class BaglamTestleri(unittest.TestCase):
@@ -52,3 +58,48 @@ class BaglamTestleri(unittest.TestCase):
         self.assertEqual(sonuc, ["kitap", "kalem"])
         self.assertEqual(temel[0], "kitp")
         self.assertEqual(oner(temel, "kitap\nkalem", "kalem"), (temel, False))
+
+    def test_ek_okuma_kesilirse_ilk_yanitlar_korunur_ve_olcum_surer(self):
+        with TemporaryDirectory() as tmp:
+            kok = Path(tmp)
+            formlar = []
+            goruntu = np.full((30, 50), 255, dtype=np.uint8)
+            cv2.line(goruntu, (5, 6), (42, 24), 0, 3)
+            _, png = cv2.imencode(".png", goruntu)
+            for no in (1, 2):
+                form = f"form-{no:02d}"
+                alanlar = []
+                for kod, beklenen in (("ACIK_01", "kitap"), ("ACIK_02", "kalem")):
+                    (kok / f"{form}_{kod}.png").write_bytes(png.tobytes())
+                    alanlar.append({
+                        "alan_kodu": kod,
+                        "beklenen_durum": "okunabilir",
+                        "beklenen": beklenen,
+                        "durum": "okunabilir",
+                        "inceleme_gerekcesi": None,
+                    })
+                formlar.append({"form": form, "alan_ciktilari": alanlar})
+            girdi = kok / "girdi.json"
+            girdi.write_text(json.dumps([{"hedef": "sentetik", "formlar": formlar}]), encoding="utf-8")
+
+            for once_duz_okuma in ([], [MotorSonucu(metin="kitap\nkalem", sure_sn=2)]):
+                with self.subTest(ters_okuma=bool(once_duz_okuma)), patch(
+                    "prototip.elyazisi.baglam_kiyas.OlcumMotoru"
+                ) as motor_sinifi:
+                    motor = motor_sinifi.return_value
+                    motor.ham = ""
+                    motor.oku_kirpim.side_effect = [
+                        MotorSonucu(metin="kitp"), MotorSonucu(metin="kalem"),
+                        *once_duz_okuma,
+                        MotorSonucu(metin="kitap", sure_sn=3, gerekce="yanit_kesildi"),
+                        MotorSonucu(metin="kitp"), MotorSonucu(metin="kalem"),
+                        MotorSonucu(metin="kitap\nkalem", sure_sn=5),
+                        MotorSonucu(metin="kalem\nkitap", sure_sn=7),
+                    ]
+                    sonuc = olc([(girdi, kok)])
+                    self.assertEqual(sonuc["form_deneme"], 2)
+                    self.assertEqual(sonuc["form_eslesen"], 1)
+                    self.assertEqual(sonuc["form_ek_okuma_kesildi"], 1)
+                    self.assertEqual(sonuc["temel"]["karakter_hatasi"], 2)
+                    self.assertEqual(sonuc["oneri"]["karakter_hatasi"], 1)
+                    self.assertEqual(sonuc["ek_sn"], 17 if once_duz_okuma else 15)

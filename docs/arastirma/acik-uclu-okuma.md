@@ -52,7 +52,7 @@ Hücreler karakter hatası / referans uzunluğudur. İlk örnekte ayrı okutulan
 1. Her kutuyu tek başına oku. İlk okuma hem karşılaştırma noktası hem de metni doğru soruya bağlamak için dayanak.
 2. Aynı nüshadaki ön işlem görmüş kutuları sola hizala, sağa beyaz pay ekle ve alt alta koy. Sırayı bir kez de ters çevir. **Kutuların içindeki satırların sırasını değiştirme.** İki sayfayı aynı yerel MoganOCR'a sırayla okut. Sayfa başına uzun kenar sınırı 1024 piksel ve çıktı sınırı 160 belirteç. Farklı nüshaları asla birleştirme.
 3. Bir kutunun yanıtı birden çok satıra yayılabilir. Her kutuya en az bir ardışık satır verecek dağılımları dene. İlk okumalara toplam karakter uzaklığı en küçük olanı seç. Eşitlik, eksik satır, boş ilk okuma veya başka bir sorunun metnine aynı derecede yakın parça varsa nüshadaki ilk okumaları koru. Deney 2–5 kutu ve en çok 10 çıktı satırıyla sınırlı. Bu kontrol yanlış eşleşmeyi tamamen dışlamaz.
-4. Her iki sırada da aynı aralığa aynı grafem değişikliği gelirse öner. İki okuma aynı modelden geldiği için ortak bir yanlış da üretebilir. Ham veri ve operatör onayı korunur. Bu araç yalnız ölçüm yapıyor.
+4. Her iki sırada da aynı aralığa aynı grafem değişikliği gelirse öner. İki okuma aynı modelden geldiği için ortak bir yanlış da üretebilir. Ek okuma belirteç sınırında kesilirse o nüshanın ilk yanıtlarıyla devam edilir. Rapor, kesilen nüsha sayısını `form_ek_okuma_kesildi` alanında verir ve gerçekleşen çağrıları ek süreye katar. Ham veri ve operatör onayı korunur. Bu araç yalnız ölçüm yapıyor.
 
 ### Tam koşu
 
