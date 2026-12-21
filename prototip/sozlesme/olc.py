@@ -175,6 +175,18 @@ def emniyet_formu(bos_pdf: Path, s: o.Sozlesme) -> tuple[list[np.ndarray], dict]
         # Çerçeveden hafifçe (~1,2 mm) taşan büyük ama normal X -> otomatik kabul kalmalı
         _carpi(sayfa("OLCEK_08"), kutu("OLCEK_08", 2), yari_oran=0.74)
         beklenen["OLCEK_08"] = (None, "tek seçim 2")
+
+        # İşaretin üzerinden iki yana uzanan yataya yakın çizgi iptal olabilir.
+        for kod, egim_mm in (("OLCEK_09", 0.0), ("OLCEK_11", 1.0), ("OLCEK_13", 3.0)):
+            k = kutu(kod, 2)
+            _carpi(sayfa(kod), k)
+            orta_y = k["y_mm"] + k["h_mm"] / 2
+            sayfa(kod).draw_line(
+                pymupdf.Point((k["x_mm"] - 5.0) * MM, (orta_y - egim_mm / 2) * MM),
+                pymupdf.Point((k["x_mm"] + k["w_mm"] + 5.0) * MM, (orta_y + egim_mm / 2) * MM),
+                color=(0.08, 0.24, 0.56), width=0.65 * MM,
+            )
+            beklenen[kod] = ("koridor_tasma", None)
         goruntuler = _sayfa_goruntuleri(doc)
     return goruntuler, beklenen
 
