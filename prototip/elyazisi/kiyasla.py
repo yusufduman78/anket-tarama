@@ -5,6 +5,7 @@ Kullanım:
 
 `--klasor <yol>` ile `beklenen.json` taşıyan herhangi bir tarama klasörü (ör. yeni ölçüm kümesi) kod
 değiştirmeden ölçülür; biçim için `docs/arastirma/el-yazisi-olcum-kumesi.md`.
+`--uygulama-sozlugu` ile uygulamanın kısa alan sözlüğü ölçüme dahil edilir (#160).
 
 `--kaydet` ile her alanın model çıktısı (ham ve öneri metni) ve ölçüm ortamı (Ollama sürümü,
 model SHA-256 özetleri, commit) `docs/arastirma/olcum-ciktilari/` altına JSON olarak yazılır.
@@ -30,6 +31,7 @@ from prototip.sozlesme import okuyucu as sozlesme_okuyucu
 from . import okuyucu
 from .kirpici import ACIK_ALAN_KODLARI, UST_ALAN_KODLARI
 from .motor import HibritMetinMotoru, MetinMotoru, OllamaMotoru, SadeceKirpmaMotoru, TesseractMotoru
+from .sozluk import varsayilan_sozlukler
 
 KOK = Path(__file__).resolve().parents[2]
 VARSAYILAN_PILOT = KOK / "docs" / "arastirma" / "pilot-ornekleri"
@@ -309,8 +311,10 @@ def kiyasla(
     son_duzeltme: bool = False,
     duzeltme_model: str | None = None,
     klasorler: list[Path] | tuple[Path, ...] = (),
+    uygulama_sozlugu: bool = False,
 ) -> list[dict]:
     sonuclar: list[dict] = []
+    sozlukler = varsayilan_sozlukler() if uygulama_sozlugu else None
     klasor_hazir = [klasor_hazirla(Path(k)) for k in klasorler]
 
     tarama_hazir = None
@@ -376,6 +380,7 @@ def kiyasla(
                         str(pdf_yol),
                         motor=motor,
                         sayfa_gruplamasi="doğrulanmış",
+                        sozlukler=sozlukler,
                         kirpim_klasoru=str(kk) if kk else None,
                         sablon=sablon,
                         hizalayici=hiz,
@@ -402,6 +407,7 @@ def kiyasla(
                         sozlesme,
                         motor=motor,
                         sayfa_gruplamasi="doğrulanmış",
+                        sozlukler=sozlukler,
                         kirpim_klasoru=str(kk) if kk else None,
                     )
                     m = _form_metrikleri(cikti, ref, motor_aktif)
@@ -423,6 +429,7 @@ def kiyasla(
                         kume["sozlesme"],
                         motor=motor,
                         sayfa_gruplamasi="doğrulanmış",
+                        sozlukler=sozlukler,
                         kirpim_klasoru=str(kk) if kk else None,
                     )
                     m = _form_metrikleri(cikti, ref, motor_aktif, kume["kisa"], kume["acik"])
@@ -445,6 +452,7 @@ def kiyasla(
                         sozlesme,
                         motor=motor,
                         sayfa_gruplamasi="doğrulanmış",
+                        sozlukler=sozlukler,
                         kirpim_klasoru=str(kk) if kk else None,
                     )
                     m = _form_metrikleri(cikti, ref, motor_aktif)
@@ -460,6 +468,8 @@ def kiyasla(
         if tarama_hazir is not None:
             tarama_hazir[0].cleanup()
 
+    for sonuc in sonuclar:
+        sonuc["uygulama_sozlugu"] = uygulama_sozlugu
     return sonuclar
 
 
@@ -475,8 +485,9 @@ def rapor_markdown(sonuclar: list[dict]) -> str:
         cer_s = f"{o['cer']:.3f}" if o["cer"] is not None else "-"
         wer_s = f"{o['wer']:.3f}" if o["wer"] is not None else "-"
         if o["kisa_ref"]:
-            if o.get("kisa_oneri", 0) > o["kisa_kucuk"]:
-                kisa_s = f"{o['kisa_tam']}/{o['kisa_ref']} ({o['kisa_kucuk']}/{o['kisa_ref']}, öneri: {o['kisa_oneri']}/{o['kisa_ref']})"
+            if r.get("uygulama_sozlugu") or o.get("kisa_oneri", 0) > o["kisa_kucuk"]:
+                oneri = o.get("kisa_oneri", 0)
+                kisa_s = f"{o['kisa_tam']}/{o['kisa_ref']} ({o['kisa_kucuk']}/{o['kisa_ref']}, öneri: {oneri}/{o['kisa_ref']})"
             else:
                 kisa_s = f"{o['kisa_tam']}/{o['kisa_ref']} ({o['kisa_kucuk']}/{o['kisa_ref']})"
         else:
@@ -519,6 +530,7 @@ def main(argv=None) -> int:
     ap.add_argument("--ham-kirpim", action="store_true", help="E1 sıkı kırpma/büyütme ve kısa alan bağlamını kapat (taban kıyas)")
     ap.add_argument("--son-duzeltme", action="store_true", help="Kısa alanlara 2. katman muhafazakâr Türkçe öneri katmanı ekle")
     ap.add_argument("--duzeltme-model", default=None, help="2. katman öneri için ayrı Ollama modeli")
+    ap.add_argument("--uygulama-sozlugu", action="store_true", help="uygulamadaki kısa alan sözlüğüyle ülke önerisini ölç")
     ap.add_argument("--kirpim-klasoru", type=Path, default=None)
     ap.add_argument("--json", type=Path, default=None, help="ayrıntılı JSON çıktı yolu")
     ap.add_argument(
@@ -541,6 +553,7 @@ def main(argv=None) -> int:
         son_duzeltme=args.son_duzeltme,
         duzeltme_model=args.duzeltme_model,
         klasorler=args.klasor,
+        uygulama_sozlugu=args.uygulama_sozlugu,
     )
     if args.json is not None:
         args.json.parent.mkdir(parents=True, exist_ok=True)
