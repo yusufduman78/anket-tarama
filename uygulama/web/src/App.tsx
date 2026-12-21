@@ -13,6 +13,7 @@ import {
   sablonlariGetir,
 } from "./api";
 import { AyarlarEkrani } from "./components/AyarlarEkrani";
+import { ElYazisiHazirlik } from "./components/ElYazisiHazirlik";
 import { Logo } from "./components/Logo";
 import { FormlarEkrani } from "./components/FormlarEkrani";
 import { IncelemeEkrani } from "./components/IncelemeEkrani";
@@ -232,6 +233,7 @@ export default function App() {
               </TabsList>
             </nav>
           </header>
+          <ElYazisiHazirlik />
 
           {/* İncele ekranı kâğıdı tam genişlikte gösterir (#103 kural 6). */}
           <main className={aktifSekme === "inceleme" ? "w-full" : "mx-auto w-full max-w-7xl px-4 py-6 sm:px-6"}>
