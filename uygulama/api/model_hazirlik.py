@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import platform
+import shutil
 import subprocess
 import tempfile
 import threading
@@ -30,6 +31,9 @@ OLLAMA_URL = "http://127.0.0.1:11434"
 HIBRIT_MODELLERI = (VARSAYILAN_KISA_MODEL, VARSAYILAN_ACIK_MODEL)
 MAC_OLLAMA_INDIRME = "https://ollama.com/download/Ollama-darwin.zip"
 WINDOWS_OLLAMA_INDIRME = "https://ollama.com/download/OllamaSetup.exe"
+# İndirilen paket yalnız Ollama'nın kendi imzasını taşıyorsa kurulur (#165 incelemesi).
+OLLAMA_APPLE_EKIP = "3MU9H2V9Y9"  # Developer ID Application: Infra Technologies, Inc (Ollama)
+OLLAMA_WINDOWS_YAYINCI = "Ollama Inc."
 ACILIS_BEKLEME_SN = 45.0
 
 # Aşamalar: arayüz bunlara göre metin seçer.
@@ -86,23 +90,68 @@ def dosya_indir(url: str, hedef: Path, ilerleme: Ilerleme) -> None:
             ilerleme(inen, toplam)
 
 
-def ollama_kur(ilerleme: Ilerleme, sistem: str | None = None) -> str | None:
-    """Ollama'yı kullanıcı hesabına kur; kurulan `ollama` komutunun yolunu ya da None döndür."""
+class ImzaHatasi(RuntimeError):
+    """İndirilen Ollama paketi beklenen yayıncının geçerli imzasını taşımıyor."""
+
+
+Calistir = Callable[..., subprocess.CompletedProcess]
+
+
+def mac_imzasini_dogrula(uygulama: Path, calistir: Calistir = subprocess.run) -> None:
+    """Paket bütünüyle imzalı ve Ollama'nın Apple ekibine ait değilse ImzaHatasi."""
+    dogrula = calistir(["codesign", "--verify", "--deep", "--strict", str(uygulama)], capture_output=True, text=True)
+    if dogrula.returncode != 0:
+        raise ImzaHatasi(f"Ollama paketinin imzası geçersiz: {(dogrula.stderr or '').strip()[:200]}")
+    bilgi = calistir(["codesign", "-dv", str(uygulama)], capture_output=True, text=True)
+    if f"TeamIdentifier={OLLAMA_APPLE_EKIP}" not in (bilgi.stderr or "") + (bilgi.stdout or ""):
+        raise ImzaHatasi("Ollama paketi beklenen geliştiricinin imzasını taşımıyor.")
+
+
+def windows_imzasini_dogrula(kurulum: Path, calistir: Calistir = subprocess.run) -> None:
+    """Authenticode imzası geçerli ve yayıncısı Ollama Inc. değilse ImzaHatasi."""
+    betik = (
+        "$s = Get-AuthenticodeSignature -LiteralPath $args[0]; "
+        "$s.Status.ToString(); if ($s.SignerCertificate) { $s.SignerCertificate.Subject }"
+    )
+    sonuc = calistir(
+        ["powershell", "-NoProfile", "-NonInteractive", "-Command", betik, str(kurulum)],
+        capture_output=True, text=True,
+    )
+    satirlar = (sonuc.stdout or "").strip().splitlines()
+    durum = satirlar[0].strip() if satirlar else ""
+    konu = satirlar[1] if len(satirlar) > 1 else ""
+    if sonuc.returncode != 0 or durum != "Valid":
+        raise ImzaHatasi(f"Ollama kurulum dosyasının imzası doğrulanamadı ({durum or 'yanıt yok'}).")
+    if f"O={OLLAMA_WINDOWS_YAYINCI}" not in konu and f"CN={OLLAMA_WINDOWS_YAYINCI}" not in konu:
+        raise ImzaHatasi("Ollama kurulum dosyası beklenen yayıncının imzasını taşımıyor.")
+
+
+def ollama_kur(ilerleme: Ilerleme, sistem: str | None = None, calistir: Calistir = subprocess.run) -> str | None:
+    """Ollama'yı kullanıcı hesabına kur; kurulan `ollama` komutunun yolunu ya da None döndür.
+
+    İndirilen paket çalıştırılmadan/yerine konmadan önce imzası doğrulanır.
+    """
     sistem = sistem or platform.system()
     if sistem == "Darwin":
+        hedef = Path.home() / "Applications" / "Ollama.app"
         with tempfile.TemporaryDirectory() as gecici:
             zip_yolu = Path(gecici) / "Ollama-darwin.zip"
             dosya_indir(MAC_OLLAMA_INDIRME, zip_yolu, ilerleme)
-            hedef = Path.home() / "Applications"
-            hedef.mkdir(exist_ok=True)
+            acik = Path(gecici) / "acik"
             # ditto uygulama paketindeki bağlantıları ve izinleri korur.
-            subprocess.run(["ditto", "-x", "-k", str(zip_yolu), str(hedef)], check=True)
+            calistir(["ditto", "-x", "-k", str(zip_yolu), str(acik)], check=True)
+            mac_imzasini_dogrula(acik / "Ollama.app", calistir)
+            hedef.parent.mkdir(exist_ok=True)
+            if hedef.exists():
+                shutil.rmtree(hedef)
+            shutil.move(str(acik / "Ollama.app"), str(hedef))
         return ollama_komutu_bul()
     if sistem == "Windows":
         with tempfile.TemporaryDirectory() as gecici:
             kurulum = Path(gecici) / "OllamaSetup.exe"
             dosya_indir(WINDOWS_OLLAMA_INDIRME, kurulum, ilerleme)
-            subprocess.run([str(kurulum), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"], check=True)
+            windows_imzasini_dogrula(kurulum, calistir)
+            calistir([str(kurulum), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"], check=True)
         return ollama_komutu_bul()
     return None  # Linux: kurulum yönetici izni ister; arayüz komutu gösterir.
 

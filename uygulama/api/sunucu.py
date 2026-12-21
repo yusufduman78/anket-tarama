@@ -28,7 +28,7 @@ from prototip.elyazisi.motor import (
 
 from .ayarlar import AYAR_MOTORLARI, AyarDeposu, AyarHatasi
 from .baski import BaskiDefteri, BaskiHatasi
-from .model_hazirlik import ModelHazirlayici
+from .model_hazirlik import OLLAMA_BASLATILIYOR, SURUYOR as HAZIRLIK_SURUYOR, ModelHazirlayici
 from .ollama_baslatici import OllamaBaslatici
 from .gorsel import gorsel_yonlendirici
 from .oturum import (
@@ -175,8 +175,15 @@ def uygulama_olustur(
     @app.get("/api/elyazisi/durum")
     def elyazisi_durum():
         ok, modeller = ollama_modellerini_listele()
+        hazirlik = model_hazirlayici.durum() if model_hazirlayici else None
         # Kapalıysa kullanıcı uğraşmasın: uygulama Ollama'yı kendisi açar, ekran birkaç saniye sonra yeniden sorar.
-        baslatiliyor = False if ok else ollama_baslatici.baslat()
+        # Arka plan hazırlığı sürüyorsa Ollama'yı o kurar/başlatır; burada ikinci `serve` açılmasın.
+        if ok:
+            baslatiliyor = False
+        elif hazirlik and hazirlik["asama"] in HAZIRLIK_SURUYOR:
+            baslatiliyor = hazirlik["asama"] == OLLAMA_BASLATILIYOR
+        else:
+            baslatiliyor = ollama_baslatici.baslat()
         return {
             "ollama_erisilebilir": ok,
             "ollama_kurulu": ok or ollama_baslatici.kurulu_mu(),
@@ -187,7 +194,7 @@ def uygulama_olustur(
             "motorlar": list(EL_YAZISI_MOTORLARI),
             "varsayilan_motor": VARSAYILAN_EL_YAZISI_MOTORU,
             "ayarlar": ayar_deposu.oku(),
-            "hazirlik": model_hazirlayici.durum() if model_hazirlayici else None,
+            "hazirlik": hazirlik,
         }
 
     @app.post("/api/elyazisi/hazirla")

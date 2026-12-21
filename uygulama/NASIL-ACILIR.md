@@ -8,7 +8,7 @@ Bu klasör `{COMMIT}` commit'inden hazırlandı.
 | | |
 | --- | --- |
 | **Python 3.10+** (önerilen 3.12) | Şart. https://www.python.org/downloads/ — Windows'ta kurulumda **"Add python.exe to PATH"** kutusunu işaretleyin. |
-| **Ollama** | El yazısını okumak için. Kurulu değilse uygulama macOS'ta ve Windows'ta ilk açılışta **kendisi indirip kurar** (macOS ~240 MB, Windows ~2,1 GB). Linux'ta https://ollama.com/download adresinden elle kurun. |
+| **Ollama** | El yazısını okumak için. Kurulu değilse uygulama macOS'ta ve Windows'ta ilk açılışta **kendisi indirip kurar** (macOS ~240 MB, Windows ~2,1 GB); yalnız Ollama imzalı resmi paket kurulur, imza tutmazsa kurulmaz. Linux'ta https://ollama.com/download adresinden elle kurun. |
 | İnternet | Yalnız ilk açılışta: Python paketleri, Ollama ve el yazısı modelleri indirilir. Sonra çevrimdışı çalışır. |
 
 ## Açma

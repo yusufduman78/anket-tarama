@@ -115,6 +115,43 @@ class ModelHazirlayiciTesti(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "model yok"):
                 mh.model_cek("m", lambda *_: None)
 
+    def test_windows_imzasi_yayinciyi_denetler(self) -> None:
+        import subprocess
+
+        def yanit(cikti, kod=0):
+            return lambda *a, **k: subprocess.CompletedProcess(a, kod, stdout=cikti, stderr="")
+
+        dogru = "Valid\nCN=Ollama Inc., O=Ollama Inc., L=Palo Alto, S=California, C=US\n"
+        mh.windows_imzasini_dogrula(Path("k.exe"), yanit(dogru))
+        for cikti in ("NotSigned\n", "HashMismatch\nCN=Ollama Inc.\n", "Valid\nCN=Baskası Ltd., O=Baskası Ltd.\n", ""):
+            with self.assertRaises(mh.ImzaHatasi):
+                mh.windows_imzasini_dogrula(Path("k.exe"), yanit(cikti))
+
+    def test_mac_imzasi_ekibi_denetler(self) -> None:
+        import subprocess
+
+        def calistir(komut, **_):
+            if "--verify" in komut:
+                return subprocess.CompletedProcess(komut, 0, "", "")
+            return subprocess.CompletedProcess(komut, 0, "", "TeamIdentifier=BASKA12345\n")
+
+        with self.assertRaisesRegex(mh.ImzaHatasi, "geliştiricinin"):
+            mh.mac_imzasini_dogrula(Path("O.app"), calistir)
+
+    def test_imza_tutmazsa_windows_kurulumu_calistirilmaz(self) -> None:
+        import subprocess
+
+        cagrilar = []
+
+        def calistir(komut, **_):
+            cagrilar.append(komut)
+            return subprocess.CompletedProcess(komut, 0, stdout="NotSigned\n", stderr="")
+
+        with mock.patch.object(mh, "dosya_indir"), self.assertRaises(mh.ImzaHatasi):
+            mh.ollama_kur(lambda *_: None, sistem="Windows", calistir=calistir)
+        self.assertEqual(len(cagrilar), 1)  # yalnız imza sorgusu; kurulum dosyası çalışmadı
+        self.assertEqual(cagrilar[0][0], "powershell")
+
     def test_linuxta_kurmaya_kalkmaz(self) -> None:
         self.assertIsNone(mh.ollama_kur(lambda *_: None, sistem="Linux"))
 
@@ -138,6 +175,31 @@ class HazirlikUcuTesti(unittest.TestCase):
                 self.assertEqual(client.post("/api/elyazisi/hazirla").status_code, beklenen)
         h.bekle(5)
         self.assertEqual(h.durum()["asama"], mh.HAZIR)
+
+    def test_hazirlik_surerken_durum_sorgusu_ikinci_ollama_acmaz(self) -> None:
+        import tempfile
+
+        from fastapi.testclient import TestClient
+
+        from uygulama.api import ollama_baslatici as ob
+        from uygulama.api.sunucu import uygulama_olustur
+
+        h = SahteOllama([]).hazirlayici()
+        with tempfile.TemporaryDirectory() as kok:
+            app = uygulama_olustur(oturum_koku=Path(kok) / "o", ollama_otomatik_baslat=True, model_hazirlayici=h)
+            client = TestClient(app, base_url="http://127.0.0.1")
+            with mock.patch("uygulama.api.sunucu.ollama_modellerini_listele", return_value=(False, [])), \
+                    mock.patch.object(ob, "ollama_komutu_bul", return_value="/x/ollama"), \
+                    mock.patch.object(ob, "ollama_sunucusunu_baslat", return_value=True) as serve:
+                for asama in (mh.OLLAMA_BASLATILIYOR, mh.OLLAMA_KURULUYOR, mh.INDIRILIYOR):
+                    h._guncelle(asama=asama)
+                    durum = client.get("/api/elyazisi/durum").json()
+                    self.assertEqual(durum["ollama_baslatiliyor"], asama == mh.OLLAMA_BASLATILIYOR)
+                serve.assert_not_called()
+                # Hazırlık bitip Ollama sonradan kapanırsa eski otomatik başlatma yine çalışır.
+                h._guncelle(asama=mh.HAZIR)
+                client.get("/api/elyazisi/durum")
+                serve.assert_called_once_with("/x/ollama")
 
 
 if __name__ == "__main__":
