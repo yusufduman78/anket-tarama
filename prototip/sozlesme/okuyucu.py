@@ -575,7 +575,7 @@ def _secili_isarete_bagli_tasmayi_sil(
     secili_kume: set[int],
     s: Sozlesme,
 ) -> None:
-    """Seçili kutunun içindeki mürekkebe kopmadan bağlanan bileşenleri banttan sil.
+    """Seçili kutuya bağlı normal taşmaları banttan sil, iptal olabilecek çizgileri koru.
 
     Tikin kuyruğu ya da büyük çarpının kolu koridora uzansa da tek bir işarettir. Başka kutuya giren
     mürekkep zaten kutu ölçümünde (belirsiz işaret / kutuda iz) yakalanır; işarete bağlı olmayan
@@ -592,18 +592,34 @@ def _secili_isarete_bagli_tasmayi_sil(
     # bağlantı çizgi boyunca yayılıp başka bir işarete ulaşmaz.
     kopru = cv2.dilate(murekkep, cekirdek) & baski_maskesi.astype(np.uint8)
     bw = cv2.morphologyEx(murekkep | kopru, cv2.MORPH_CLOSE, cekirdek)
-    n, etiket, _, _ = cv2.connectedComponentsWithStats(bw, connectivity=8)
+    n, etiket, istatistik, _ = cv2.connectedComponentsWithStats(bw, connectivity=8)
     if n <= 1:
         return
     bagli: set[int] = set()
+    korunacak: set[int] = set()
+    dikey = np.ones((cekirdek_px, 1), dtype=np.uint8)
     for j in secili_kume:
         dx_j, dy_j = olcumler[j].kayma_px
         x0, y0, x1, y1 = s.kutu_px(kutular[j], pay_mm=KUTU_IC_PAY_MM)
-        ic = etiket[max(0, y0 + dy_j - t_by0):min(bh, y1 + dy_j - t_by0),
-                    max(0, x0 + dx_j - t_bx0):min(bw_im, x1 + dx_j - t_bx0)]
-        bagli.update(int(v) for v in np.unique(ic) if v)
-    if bagli:
-        bant[np.isin(etiket, list(bagli))] = 0
+        ust, alt = max(0, y0 + dy_j - t_by0), min(bh, y1 + dy_j - t_by0)
+        ic = etiket[ust:alt, max(0, x0 + dx_j - t_bx0):min(bw_im, x1 + dx_j - t_bx0)]
+        bilesenler = {int(v) for v in np.unique(ic) if v}
+        bagli.update(bilesenler)
+
+        # İki tarafta da normal çarpı payını aşan, yaklaşık yatay kesintisiz bir iz bırak.
+        sol, _, sag, _ = s.kutu_px(kutular[j], pay_mm=-KORIDOR_SECILI_PAY_MM)
+        sol, sag = sol + dx_j - t_bx0 - 1, sag + dx_j - t_bx0
+        if 0 <= sol < sag < bw_im:
+            for bilesen in bilesenler:
+                bas = istatistik[bilesen, cv2.CC_STAT_LEFT]
+                son = bas + istatistik[bilesen, cv2.CC_STAT_WIDTH]
+                if bas <= sol and son > sag:
+                    iz = (etiket[ust:alt, sol:sag + 1] == bilesen).astype(np.uint8)
+                    if np.all(cv2.dilate(iz, dikey), axis=1).any():
+                        korunacak.add(bilesen)
+    silinecek = bagli - korunacak
+    if silinecek:
+        bant[np.isin(etiket, list(silinecek))] = 0
 
 
 def _yatay_koridor_alani_mm2(

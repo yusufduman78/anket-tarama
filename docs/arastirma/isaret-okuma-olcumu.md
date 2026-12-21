@@ -108,6 +108,12 @@ Karar `0003` kapsamında `0002` (tek/kompakt iz) ve `#59` (`B3` koridor taşmas�
 
 - **Doluluk marjı (`varsayilan`):** Üç fiziksel taramada otomatik kabul edilen işaretlerin en düşük doluluğu `0,0756` (`form-03 / OLCEK_02`; `form-01`'de `0,1575`, `form-02`'de `0,2030`), otomatik kabul edilen boş kutulardaki en yüksek gürültü `0,0020` oldu (`BELIRSIZ_ESIK = 0,015` ile belirgin ayrım).
 - **Kritik eşik gözlemi (`form-03 / OLCEK_05` — niyet anahtarı yok):** 1. kutuda `0,1091` ve 4. kutuda `0,0152` doluluk var. `varsayilan` (`BELIRSIZ_ESIK=0,015`) bu silik ikinci izi **`belirsiz_isaret`** ile incelemeye ayırırken, `siki_oran` (`BELIRSIZ_ESIK=0,020`) `0,0152` izini eşik altında bırakıp satırı otomatik `tek seçim 1` kabul etti. Bu bulgu, `BELIRSIZ_ESIK`'in `0,015` üstüne çıkarılmamasını destekler.
+
+## 7. İşaretin üzerinden geçen iptal çizgisi
+
+[#50](https://github.com/yusufduman78/anket-tarama/issues/50) kapsamında [#144 incelemesindeki](https://github.com/yusufduman78/anket-tarama/pull/144#pullrequestreview-6330534301) sınır, boş `aday-v1` formuna iki yapay işaret çizilerek yeniden denendi. İkinci kutuda bir çarpının üzerinden, komşu kutulara girmeden iki yana 5 mm taşan düz ve hafif eğik çizgiler `4f9f81c` üzerinde otomatik **2** kabul ediliyordu. İki tarafta da normal taşma payını aşan, yataya yakın kesintisiz bir iz bulunduğunda koridor ölçümü o izi korur. İki örnek de `koridor_tasma` gerekçesiyle operatöre gider.
+
+`python -m prototip.sozlesme.olc docs/arastirma/pilot-ornekleri` komutunda 174/174 kontrol geçti. Düz, 300 dpi ve 200 dpi emniyet senaryolarında normal taşan tik ve büyük çarpı otomatik kabul edildi. [9 Aralık ekip taramalarının](pilot-ornekleri/tarama-2026-12-09/README.md) 130 ölçek satırında önceki ve yeni kararlar aynı çıktı. İptal yorumunun saha doğrulaması için yeni fiziksel örnekler ve kurum kuralı [#14](https://github.com/yusufduman78/anket-tarama/issues/14) kapsamında bekleniyor.
 - **`form-03` niyet anahtarsız 6 satır (`varsayilan`):** `OLCEK_05` (`belirsiz_isaret`), `OLCEK_07` (`koridor_tasma`), `OLCEK_19` (`otomatik kabul · tek seçim 5`), `OLCEK_20` (`tek_iz_degil`), `OLCEK_21` (`kutuda_iz`), `OLCEK_22` (`kutuda_iz`).
 - **Kapanış kapısı (`#50`):** `tarama-2026-12-01` örnekleri `#68` geliştirme sürecinde görüldüğü için kör test değildir. `#50` kapsamındaki nihai karar, geliştirme sırasında görülmemiş yeni yazarlar ve farklı kalemlerden alınan kör fiziksel taramalar gelince doğrulanacaktır.
 
