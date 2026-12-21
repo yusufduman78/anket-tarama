@@ -75,7 +75,6 @@ UYRUK_KISALTMALARI: dict[str, str] = {
     "fransız": "Fransa",
     "rus": "Rusya",
     "yunan": "Yunanistan",
-    "arap": "Suudi Arabistan",
     "suudi": "Suudi Arabistan",
     "iranlı": "İran",
     "afgan": "Afganistan",
@@ -97,7 +96,6 @@ UYRUK_KISALTMALARI: dict[str, str] = {
     "beyaz rusya": "Belarus",
     "svaziland": "Esvatini",
     "yeşil burun adaları": "Cabo Verde",
-    "kore": "Güney Kore",
 }
 
 

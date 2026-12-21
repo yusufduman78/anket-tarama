@@ -69,16 +69,52 @@ class UyrukSozluguTestleri(unittest.TestCase):
         # 0.65 eşiğinde "Alevi" → "Malavi" ve "asd" → "Çad" öneriliyordu.
         for ham in ("Alevi", "asd", "Aktürk Gofret", "Mühendislik", "Kadın"):
             with self.subTest(ham=ham):
-                norm, _, gerekce = sozluk_eslestir(ham, list(ULKELER))
+                norm, _, gerekce = sozluk_eslestir(ham, list(ULKELER), ocr_harflerini_esle=True)
                 self.assertIsNone(norm)
                 self.assertEqual(gerekce, "sozluk_eslesmedi")
 
+    def test_ocr_harfleriyle_yazilan_uyruklar_ulkeye_baglanir(self):
+        beklenen = {
+            "TURKIYE": "Türkiye",
+            "IRAN": "İran",
+            "HINDISTAN": "Hindistan",
+            "NIJERYALI": "Nijerya",
+            "SURIYELI": "Suriye",
+            "INGILTERE": "Birleşik Krallık",
+            "INGILIZ": "Birleşik Krallık",
+            "ISVIÇRE": "İsviçre",
+        }
+        for ham, ulke in beklenen.items():
+            with self.subTest(ham=ham):
+                norm, _, gerekce = sozluk_eslestir(ham, list(ULKELER), ocr_harflerini_esle=True)
+                self.assertEqual(norm, ulke)
+                self.assertEqual(gerekce, "kisaltma_eslestirme")
+
+    def test_ocr_anahtari_birden_cok_adayi_gosterirse_eslesmez(self):
+        norm, _, gerekce = sozluk_eslestir("ŞIRAK", ["Sirak", "Sırak"], ocr_harflerini_esle=True)
+        self.assertIsNone(norm)
+        self.assertEqual(gerekce, "sozluk_eslesmedi")
+
+    def test_belirsiz_uyruk_ulke_onerisi_uretmez(self):
+        ulkeler = list(ULKELER)
+        for ham in ("Arap", "Kore", "Koreli", "KORELI"):
+            with self.subTest(ham=ham):
+                norm, _, gerekce = sozluk_eslestir(ham, ulkeler, ocr_harflerini_esle=True)
+                self.assertIsNone(norm)
+                self.assertEqual(gerekce, "sozluk_eslesmedi")
+        belirli = {"Suudi": "Suudi Arabistan", "Kuzey Kore": "Kuzey Kore", "Güney Kore": "Güney Kore"}
+        for ham, ulke in belirli.items():
+            with self.subTest(ham=ham):
+                self.assertEqual(sozluk_eslestir(ham, ulkeler, ocr_harflerini_esle=True)[0], ulke)
+
     def test_eslesen_uyruk_yine_onaya_gider_ham_korunur(self):
-        alan = _uyruk(_Motor({"UST_UYRUK": "Nijeryalı"}))
-        self.assertEqual(alan["ham_deger"], "Nijeryalı")
-        self.assertEqual(alan["norm_deger"], "Nijerya")
-        self.assertEqual(alan["inceleme_karari"], "insan incelemesi gerekli")
-        self.assertIsNone(alan["deger"])
+        for ham, oneri in (("NIJERYALI", "Nijerya"), ("KORELI", None)):
+            with self.subTest(ham=ham):
+                alan = _uyruk(_Motor({"UST_UYRUK": ham}))
+                self.assertEqual(alan["ham_deger"], ham)
+                self.assertEqual(alan["norm_deger"], oneri)
+                self.assertEqual(alan["inceleme_karari"], "insan incelemesi gerekli")
+                self.assertIsNone(alan["deger"])
 
     def test_listede_yoksa_turkce_duzeltme_onerisi_korunur(self):
         alan = _uyruk(_Motor({"UST_UYRUK": "Aktrk Gofret"}, {"UST_UYRUK": "Aktürk Gofret"}))
