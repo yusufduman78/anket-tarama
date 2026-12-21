@@ -14,6 +14,8 @@ export interface KartGorunumu {
   gerekce: string | null;
   /** Okuyucunun bulduğu değer; onaylanacak olan bu. */
   okunan: string | null;
+  ilkOkuma: string | null;
+  supheliKelimeler: number[];
   bekliyor: boolean;
   secenekler: SecenekTanimi[];
   /** Sayfada işaretli görünen şıklar. */
@@ -46,6 +48,7 @@ export function KararKarti({
   onOnayla,
 }: Props) {
   const kap = useRef<HTMLDivElement>(null);
+  const metinKutusu = useRef<HTMLTextAreaElement>(null);
   // Kart her alanda yeniden açılır. Önceki kutu kaybolunca odak boşa düşer:
   // yazı alanında odak yazı kutusuna geçer (sıradaki alana yazmaya devam edilir, "B" harfi Boş sayılmaz),
   // şıklı alanda karta geçer (klavye ve ekran okuyucu yerini yitirmesin).
@@ -57,6 +60,7 @@ export function KararKarti({
     const kutu = kap.current?.querySelector<HTMLElement>("[data-karar-girdi]");
     (kutu ?? kap.current)?.focus({ preventScroll: true });
   }, []);
+  const ilkOkuma = kart.ilkOkuma?.replace(/\r\n?/g, "\n");
   const secenekli = kart.secenekler.length > 0;
   const degisti = metinDeger.trim() !== (kart.okunan ?? "").trim();
   // Kesinleşmiş alanda yalnız değişiklik kaydedilir; şık tıklanınca zaten kaydolur.
@@ -115,15 +119,32 @@ export function KararKarti({
           })}
         </div>
       ) : kart.soruTuru === "acik_uclu" ? (
-        <textarea
-          aria-label="Doğru metin"
-          data-karar-girdi
-          rows={4}
-          value={metinDeger}
-          onChange={(e) => onMetinDeger(e.target.value)}
-          placeholder="Kâğıtta yazanı girin"
-          className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-        />
+        <div className="space-y-2">
+          {ilkOkuma && kart.supheliKelimeler.length > 0 && (
+            <IlkOkuma
+              metin={ilkOkuma}
+              supheli={kart.supheliKelimeler}
+              onSec={
+                metinDeger.replace(/\r\n?/g, "\n") === ilkOkuma && !kaydediliyor
+                  ? (bas, son) => {
+                      metinKutusu.current?.focus();
+                      metinKutusu.current?.setSelectionRange(bas, son);
+                    }
+                  : undefined
+              }
+            />
+          )}
+          <textarea
+            ref={metinKutusu}
+            aria-label="Doğru metin"
+            data-karar-girdi
+            rows={4}
+            value={metinDeger}
+            onChange={(e) => onMetinDeger(e.target.value)}
+            placeholder="Kâğıtta yazanı girin"
+            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          />
+        </div>
       ) : (
         <Input
           aria-label="Doğru değer"
@@ -153,6 +174,60 @@ export function KararKarti({
         </Button>
         <span className="ml-auto text-[11px] text-muted-foreground">↑ ↓ alan değiştir</span>
       </div>
+    </div>
+  );
+}
+
+function IlkOkuma({
+  metin,
+  supheli,
+  onSec,
+}: {
+  metin: string;
+  supheli: number[];
+  onSec?: (bas: number, son: number) => void;
+}) {
+  // Python'daki belirteç eşlemesiyle aynı boşluk karakterleri. JS aralıkları textarea'ya göredir.
+  const kelimeler = [...metin.matchAll(/[^\u0009-\u000d\u001c-\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+/gu)];
+  const araliklar = [...new Set(supheli)]
+    .filter((i) => Number.isInteger(i) && i >= 0 && i < kelimeler.length)
+    .sort((a, b) => a - b)
+    .map((i) => kelimeler[i]);
+  if (!araliklar.length) return null;
+
+  const vurgu = "rounded-sm bg-vurgu-zemin text-vurgu-yazi underline decoration-dotted underline-offset-4";
+  let oncekiSon = 0;
+  return (
+    <div aria-label="İlk okuma" className="space-y-1.5 rounded-lg border border-border bg-muted/40 px-3 py-2.5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs">
+        <span className="font-semibold text-foreground">İlk okuma</span>
+        <span className="font-medium text-vurgu-yazi">{araliklar.length} şüpheli kelime</span>
+      </div>
+      <p className="break-words whitespace-pre-wrap text-sm leading-relaxed text-foreground">
+        {araliklar.map(({ 0: kelime, index: bas }) => {
+          const ara = metin.slice(oncekiSon, bas);
+          const son = bas + kelime.length;
+          oncekiSon = son;
+          return (
+            <span key={bas}>
+              {ara}
+              {onSec ? (
+                <button
+                  type="button"
+                  aria-label={`${kelime}, şüpheli kelimeyi düzenle`}
+                  onClick={() => onSec(bas, son)}
+                  className={cn(vurgu, "cursor-pointer hover:ring-1 hover:ring-vurgu focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring")}
+                >
+                  {kelime}
+                </button>
+              ) : (
+                <mark className={vurgu}>{kelime}</mark>
+              )}
+            </span>
+          );
+        })}
+        {metin.slice(oncekiSon)}
+      </p>
     </div>
   );
 }
