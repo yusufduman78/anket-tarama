@@ -24,7 +24,7 @@ Bu klasör `{COMMIT}` commit'inden hazırlandı.
 İlk açılışta pencerede sırayla şunlar olur:
 
 1. Python paketleri kurulur (birkaç dakika).
-2. Ollama kapalıysa başlatılır; el yazısı modelleri eksikse indirilir (`qwen3.5:4b` ve `MoganOCR-TR`, toplam ~6,6 GB; bağlantıya göre uzun sürebilir).
+2. Ollama kapalıysa başlatılır; el yazısı modelleri eksikse indirilir (`qwen3.5:4b` ve `MoganOCR-TR`, toplam ~7,2 GB, diskte en az 10 GB boş yer bırakın; bağlantıya göre uzun sürebilir).
 3. Uygulama tarayıcıda açılır.
 
 Kapatmak için pencerede **Ctrl+C** yapın ya da pencereyi kapatın. Model indirmeyi atlamak isterseniz başlatıcıyı terminalden `--model-indirme` ile çalıştırın.
