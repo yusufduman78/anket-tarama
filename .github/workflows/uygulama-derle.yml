@@ -1,0 +1,107 @@
+name: Masaüstü uygulaması
+
+# Python gerektirmeyen .dmg ve Windows kurulum dosyasını derler, kurup dener; dosyalar koşunun
+# "Artifacts" bölümünden iner. Yayımlama elle yapılır (#163).
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "uygulama/paket/**"
+      - "uygulama/masaustu.py"
+      - "uygulama/uygulama_derle.py"
+      - "requirements*.txt"
+      - ".github/workflows/uygulama-derle.yml"
+  workflow_dispatch:
+    inputs:
+      surum:
+        description: "Sürüm etiketi (ör. v0.2)"
+        required: true
+        default: "v0.2"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uygulama-derle-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SURUM: ${{ inputs.surum || 'v0.2' }}
+
+jobs:
+  derle:
+    name: Derle ve dene (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-latest]
+
+    steps:
+      - name: Depoyu indir
+        uses: actions/checkout@v4
+
+      - name: Python kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: "requirements*.txt"
+
+      - name: Node.js kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Bagimliliklari yukle
+        run: python -m pip install -r requirements-derleme.txt
+
+      - name: Inno Setup (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --yes --no-progress
+          }
+
+      - name: Derle
+        run: python -m uygulama.uygulama_derle "${{ env.SURUM }}"
+        env:
+          PYTHONUTF8: "1"
+
+      - name: Kur ve dene (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p "$RUNNER_TEMP/bagla" "$RUNNER_TEMP/kurulu"
+          hdiutil attach -quiet -nobrowse -readonly -mountpoint "$RUNNER_TEMP/bagla" dist-surum/*.dmg
+          ditto "$RUNNER_TEMP/bagla/Anket Tarama.app" "$RUNNER_TEMP/kurulu/Anket Tarama.app"
+          hdiutil detach -quiet "$RUNNER_TEMP/bagla"
+          codesign --verify --deep --strict "$RUNNER_TEMP/kurulu/Anket Tarama.app"
+          python uygulama/paket/dene.py "$RUNNER_TEMP/kurulu/Anket Tarama.app/Contents/MacOS/Anket Tarama"
+          shasum -a 256 dist-surum/*.dmg
+
+      - name: Kur ve dene (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $kurulum = (Get-ChildItem dist-surum\*.exe).FullName
+          $hedef = "$env:RUNNER_TEMP\Kurulu Uygulama ğüş"
+          $p = Start-Process $kurulum -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=`"$hedef`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Kurulum $($p.ExitCode) koduyla bitti" }
+          python uygulama/paket/dene.py "$hedef\Anket Tarama.exe"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $p = Start-Process "$hedef\unins000.exe" -ArgumentList '/VERYSILENT','/NORESTART' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Kaldırma $($p.ExitCode) koduyla bitti" }
+          Get-FileHash $kurulum -Algorithm SHA256 | Format-List
+
+      - name: Paketi sakla
+        uses: actions/upload-artifact@v4
+        with:
+          name: Anket-Tarama-${{ env.SURUM }}-${{ runner.os }}
+          path: |
+            dist-surum/*.dmg
+            dist-surum/*.exe
+          if-no-files-found: error
+          compression-level: 0
