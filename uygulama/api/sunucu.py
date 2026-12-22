@@ -28,6 +28,7 @@ from prototip.elyazisi.motor import (
 
 from .ayarlar import AYAR_MOTORLARI, AyarDeposu, AyarHatasi
 from .baski import BaskiDefteri, BaskiHatasi
+from .model_hazirlik import OLLAMA_BASLATILIYOR, SURUYOR as HAZIRLIK_SURUYOR, ModelHazirlayici
 from .ollama_baslatici import OllamaBaslatici
 from .gorsel import gorsel_yonlendirici
 from .oturum import (
@@ -126,11 +127,14 @@ def uygulama_olustur(
     oturum_koku: str | Path | None = None,
     web_dist: str | Path | None = None,
     ollama_otomatik_baslat: bool = False,
+    model_hazirlayici: ModelHazirlayici | None = None,
 ) -> FastAPI:
     """FastAPI uygulama örneğini oluşturur.
 
     `ollama_otomatik_baslat`: el yazısı durumu sorulduğunda kapalı Ollama'yı başlat (başlatıcı açar;
     testlerde kapalı kalır ki gerçek Ollama süreci açılmasın).
+    `model_hazirlayici`: başlatıcının arka planda yürüttüğü Ollama kurulumu ve model indirmesi;
+    durumu `/api/elyazisi/durum` içinde `hazirlik` olarak döner (#163).
     """
     app = FastAPI(
         title="Anket Tarama Yerel Uygulaması",
@@ -154,6 +158,7 @@ def uygulama_olustur(
     app.state.ayar_deposu = ayar_deposu
     ollama_baslatici = OllamaBaslatici(etkin=ollama_otomatik_baslat)
     app.state.ollama_baslatici = ollama_baslatici
+    app.state.model_hazirlayici = model_hazirlayici
     dist_dizini = Path(web_dist) if web_dist is not None else VARSAYILAN_WEB_DIST
 
     @app.get("/api/saglik")
@@ -170,8 +175,15 @@ def uygulama_olustur(
     @app.get("/api/elyazisi/durum")
     def elyazisi_durum():
         ok, modeller = ollama_modellerini_listele()
+        hazirlik = model_hazirlayici.durum() if model_hazirlayici else None
         # Kapalıysa kullanıcı uğraşmasın: uygulama Ollama'yı kendisi açar, ekran birkaç saniye sonra yeniden sorar.
-        baslatiliyor = False if ok else ollama_baslatici.baslat()
+        # Arka plan hazırlığı sürüyorsa Ollama'yı o kurar/başlatır; burada ikinci `serve` açılmasın.
+        if ok:
+            baslatiliyor = False
+        elif hazirlik and hazirlik["asama"] in HAZIRLIK_SURUYOR:
+            baslatiliyor = hazirlik["asama"] == OLLAMA_BASLATILIYOR
+        else:
+            baslatiliyor = ollama_baslatici.baslat()
         return {
             "ollama_erisilebilir": ok,
             "ollama_kurulu": ok or ollama_baslatici.kurulu_mu(),
@@ -182,7 +194,16 @@ def uygulama_olustur(
             "motorlar": list(EL_YAZISI_MOTORLARI),
             "varsayilan_motor": VARSAYILAN_EL_YAZISI_MOTORU,
             "ayarlar": ayar_deposu.oku(),
+            "hazirlik": hazirlik,
         }
+
+    @app.post("/api/elyazisi/hazirla")
+    def elyazisi_hazirla():
+        """Yarım kalan Ollama kurulumunu ya da model indirmesini yeniden dene."""
+        if model_hazirlayici is None:
+            raise HTTPException(status_code=409, detail="Bu açılışta otomatik hazırlık kapalı.")
+        model_hazirlayici.baslat()
+        return {"hazirlik": model_hazirlayici.durum()}
 
     @app.get("/api/ayarlar")
     def ayarlar_getir():

@@ -108,6 +108,18 @@ export interface OkumaIlerlemesi {
   baslangic_utc: string;
 }
 
+/** Başlatıcının arka planda yürüttüğü Ollama kurulumu ve model indirmesi (#163). */
+export interface ElYazisiHazirlik {
+  asama: "bekliyor" | "ollama_kuruluyor" | "ollama_baslatiliyor" | "indiriliyor" | "hazir" | "ollama_yok" | "hata";
+  model: string | null;
+  /** İnen ve toplam bayt; toplam bilinmiyorsa 0. */
+  inen: number;
+  toplam: number;
+  sira: number;
+  model_sayisi: number;
+  mesaj: string | null;
+}
+
 export interface ElYazisiDurum {
   ollama_erisilebilir: boolean;
   /** Ollama bu bilgisayarda kurulu mu (kapalı olsa bile). */
@@ -120,6 +132,8 @@ export interface ElYazisiDurum {
   motorlar: string[];
   varsayilan_motor?: string;
   ayarlar?: Ayarlar;
+  /** Başlatıcıyla açılmadıysa null. */
+  hazirlik?: ElYazisiHazirlik | null;
 }
 
 export type AyarMotoru = "hibrit" | "ollama" | "kirpma";
@@ -245,6 +259,15 @@ export function saglikGetir(): Promise<SaglikYaniti> {
 
 export function elYazisiDurumuGetir(): Promise<ElYazisiDurum> {
   return jsonIstek<ElYazisiDurum>("/api/elyazisi/durum");
+}
+
+export function elYazisiHazirla(): Promise<{ hazirlik: ElYazisiHazirlik }> {
+  return jsonIstek<{ hazirlik: ElYazisiHazirlik }>("/api/elyazisi/hazirla", { method: "POST" });
+}
+
+/** Kurulum ya da indirme hâlâ sürüyor mu. */
+export function hazirlikSuruyor(h: ElYazisiHazirlik | null | undefined): boolean {
+  return !!h && ["bekliyor", "ollama_kuruluyor", "ollama_baslatiliyor", "indiriliyor"].includes(h.asama);
 }
 
 export function ayarlariGetir(): Promise<{ ayarlar: Ayarlar }> {

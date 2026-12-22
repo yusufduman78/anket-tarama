@@ -92,49 +92,6 @@ class KurulumVeOllamaTesti(unittest.TestCase):
         self.assertEqual(eksik_modeller(["a:4b", "b:latest"], ("a:4b", "b", "c:1")), ["c:1"])
         self.assertEqual(eksik_modeller([], ("a", "a")), ["a"])
 
-    def test_ollama_kapaliysa_baslatir_ve_eksik_modeli_indirir(self) -> None:
-        from unittest import mock
-
-        from uygulama import baslat
-
-        yanitlar = iter([(False, []), (True, ["qwen3.5:4b"]), (True, ["qwen3.5:4b", "mogan"])])
-        with mock.patch.object(baslat, "ollama_modellerini_listele", side_effect=lambda: next(yanitlar)), \
-                mock.patch.object(baslat, "ollama_komutu_bul", return_value="ollama"), \
-                mock.patch.object(baslat, "HIBRIT_MODELLERI", ("qwen3.5:4b", "mogan")), \
-                mock.patch.object(baslat.subprocess, "Popen") as popen, \
-                mock.patch.object(baslat.subprocess, "call", return_value=0) as call, \
-                mock.patch.object(baslat.time, "sleep"), \
-                mock.patch("builtins.print"):
-            ok, modeller = baslat.ollama_hazirla(model_indir=True)
-        self.assertTrue(ok)
-        self.assertEqual(popen.call_args.args[0], ["ollama", "serve"])
-        call.assert_called_once_with(["ollama", "pull", "mogan"])
-        self.assertIn("mogan", modeller)
-
-    def test_ollama_kurulu_degilse_uygulama_yine_acilir(self) -> None:
-        from unittest import mock
-
-        from uygulama import baslat
-
-        with mock.patch.object(baslat, "ollama_modellerini_listele", return_value=(False, [])), \
-                mock.patch.object(baslat, "ollama_komutu_bul", return_value=None), \
-                mock.patch.object(baslat.subprocess, "Popen") as popen, \
-                mock.patch.object(baslat.subprocess, "call") as call:
-            self.assertEqual(baslat.ollama_hazirla(), (False, []))
-        popen.assert_not_called()
-        call.assert_not_called()
-
-    def test_model_indirme_kapaliyken_indirmez(self) -> None:
-        from unittest import mock
-
-        from uygulama import baslat
-
-        with mock.patch.object(baslat, "ollama_modellerini_listele", return_value=(True, [])), \
-                mock.patch.object(baslat, "ollama_komutu_bul", return_value="ollama"), \
-                mock.patch.object(baslat.subprocess, "call") as call, \
-                mock.patch("builtins.print"):
-            baslat.ollama_hazirla(model_indir=False)
-        call.assert_not_called()
 
 if __name__ == "__main__":
     unittest.main()

@@ -21,7 +21,12 @@ def ollama_komutu_bul() -> str | None:
     bulunan = shutil.which("ollama")
     if bulunan:
         return bulunan
-    adaylar = [Path("/Applications/Ollama.app/Contents/Resources/ollama"), Path("/usr/local/bin/ollama")]
+    adaylar = [
+        Path("/Applications/Ollama.app/Contents/Resources/ollama"),
+        # Uygulamanın kendisi kurduğunda yönetici izni istemeyen kullanıcı klasörü (#163).
+        Path.home() / "Applications" / "Ollama.app" / "Contents" / "Resources" / "ollama",
+        Path("/usr/local/bin/ollama"),
+    ]
     yerel = os.environ.get("LOCALAPPDATA")
     if yerel:
         adaylar.append(Path(yerel) / "Programs" / "Ollama" / "ollama.exe")

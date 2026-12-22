@@ -6,7 +6,6 @@ Kullanım:
 from __future__ import annotations
 
 import argparse
-import os
 from pathlib import Path
 import shutil
 import socket
@@ -20,9 +19,9 @@ import webbrowser
 
 import uvicorn
 
-from prototip.elyazisi.motor import VARSAYILAN_ACIK_MODEL, VARSAYILAN_KISA_MODEL, ollama_modellerini_listele
+from prototip.elyazisi.motor import ollama_modellerini_listele
 
-from .api.ollama_baslatici import ollama_komutu_bul
+from .api.model_hazirlik import ModelHazirlayici, eksik_modeller
 from .api.oturum import DEPO_KOKU, varsayilan_oturum_koku
 from .api.sunucu import uygulama_olustur, yerel_host_dogrula
 
@@ -61,52 +60,6 @@ def web_arayuzunu_derle(web_dizini: Path, zorla: bool = False) -> bool:
         subprocess.run([npm_komutu, "install"], cwd=str(web_dizini), check=True)
     subprocess.run([npm_komutu, "run", "build"], cwd=str(web_dizini), check=True)
     return True
-
-
-HIBRIT_MODELLERI = (VARSAYILAN_KISA_MODEL, VARSAYILAN_ACIK_MODEL)
-
-
-def eksik_modeller(kurulu: list[str], gereken: tuple[str, ...] | None = None) -> list[str]:
-    """Kurulu listede olmayan modeller (etiketsiz ad `:latest` sayılır); varsayılan: hibrit modelleri."""
-    gereken = HIBRIT_MODELLERI if gereken is None else gereken
-    kume = set(kurulu)
-    return [m for m in dict.fromkeys(gereken) if m not in kume and not (":" not in m and f"{m}:latest" in kume)]
-
-
-def ollama_hazirla(model_indir: bool = True, bekleme_sn: float = 20.0) -> tuple[bool, list[str]]:
-    """Hibrit motor için Ollama'yı hazırla: kapalıysa başlat, eksik modelleri indir.
-
-    Ollama kurulu değilse ya da açılmazsa uygulama yine çalışır; el yazısı motorsuz okunur.
-    """
-    ok, modeller = ollama_modellerini_listele()
-    komut = ollama_komutu_bul()
-    if not ok and komut:
-        print("Ollama kapalı; başlatılıyor...", flush=True)
-        secenek: dict = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL, "stdin": subprocess.DEVNULL}
-        if os.name == "nt":
-            secenek["creationflags"] = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
-        else:
-            secenek["start_new_session"] = True
-        try:
-            subprocess.Popen([komut, "serve"], **secenek)
-        except OSError as exc:
-            print(f"Ollama başlatılamadı: {exc}", flush=True)
-        son = time.monotonic() + bekleme_sn
-        while not ok and time.monotonic() < son:
-            time.sleep(1.0)
-            ok, modeller = ollama_modellerini_listele()
-    if not ok:
-        return ok, modeller
-    eksik = eksik_modeller(modeller)
-    if eksik and model_indir and komut:
-        for model in eksik:
-            print(f"Hibrit el yazısı modeli indiriliyor: {model} (bir kez; birkaç GB, sürebilir)...", flush=True)
-            if subprocess.call([komut, "pull", model]) != 0:
-                print(f"  {model} indirilemedi; bu model gereken alanlar incelemeye düşer.", flush=True)
-        ok, modeller = ollama_modellerini_listele()
-    elif eksik:
-        print(f"Eksik hibrit model: {', '.join(eksik)} (indirmek için: ollama pull <model>)", flush=True)
-    return ok, modeller
 
 
 def bos_port_bul(host: str, baslangic_port: int = 8000, deneme_sayisi: int = 11) -> int:
@@ -157,6 +110,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--derleme-atla", action="store_true", help="web arayüzü derleme kontrolünü atla")
     ap.add_argument("--tarayici-acma", action="store_true", help="açılışta tarayıcıyı otomatik açma")
     ap.add_argument("--model-indirme", action="store_true", help="eksik Ollama modellerini indirme")
+    ap.add_argument("--ollama-kurma", action="store_true", help="Ollama kurulu değilse kendiliğinden kurma")
     ap.add_argument("--log-duzeyi", default="warning", help="Uvicorn günlük düzeyi (varsayılan: warning)")
     args = ap.parse_args(argv)
 
@@ -178,7 +132,13 @@ def main(argv: list[str] | None = None) -> int:
     host_metni = f"[{args.host}]" if ":" in args.host else args.host
     url = f"http://{host_metni}:{secilen_port}"
     oturum_koku = Path(args.oturum_klasoru) if args.oturum_klasoru else varsayilan_oturum_koku()
-    ollama_ok, modeller = ollama_hazirla(model_indir=not args.model_indirme)
+    # Ollama kurulumu ve model indirmesi uygulamayı bekletmez; arka planda sürer, arayüz ilerlemeyi gösterir.
+    ollama_ok, modeller = ollama_modellerini_listele()
+    hazirlayici = ModelHazirlayici(
+        ollama_kurulsun=not args.ollama_kurma,
+        model_indirilsin=not args.model_indirme,
+        kayit=lambda metin: print(metin, flush=True),
+    )
 
     print("", flush=True)
     print("============================================================", flush=True)
@@ -188,21 +148,23 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  Not       : {args.port} dolu olduğu için {secilen_port} seçildi.", flush=True)
     print(f"  Adres     : {url}", flush=True)
     print(f"  Oturumlar : {oturum_koku}", flush=True)
-    if ollama_ok:
-        eksik = eksik_modeller(modeller)
-        if eksik:
-            print(f"  Ollama    : Açık; eksik hibrit model: {', '.join(eksik)}", flush=True)
-        else:
-            print(f"  Ollama    : Hazır; hibrit modeller kurulu ({len(modeller)} model)", flush=True)
+    eksik = eksik_modeller(modeller) if ollama_ok else []
+    if ollama_ok and not eksik:
+        print(f"  Ollama    : Hazır; hibrit modeller kurulu ({len(modeller)} model)", flush=True)
+    elif ollama_ok:
+        print(f"  Ollama    : Açık; eksik model arka planda iner: {', '.join(eksik)}", flush=True)
     else:
-        print("  Ollama    : Kapalı veya kurulu değil; el yazısı motorsuz okunup incelemeye düşer", flush=True)
+        print("  Ollama    : Kapalı/kurulu değil; arka planda hazırlanıyor (ilerleme uygulamada görünür)", flush=True)
     print("  Durdurma  : Bu pencerede Ctrl+C tuşlayın veya pencereyi kapatın.", flush=True)
     print("============================================================", flush=True)
 
     if not args.tarayici_acma:
         _tarayiciyi_hazir_olunca_ac(url)
 
-    app = uygulama_olustur(oturum_koku=args.oturum_klasoru, ollama_otomatik_baslat=True)
+    hazirlayici.baslat()  # her şey kuruluysa hemen "hazır"a geçer; arayüz şeridi göstermez
+    app = uygulama_olustur(
+        oturum_koku=args.oturum_klasoru, ollama_otomatik_baslat=True, model_hazirlayici=hazirlayici
+    )
     uvicorn.run(app, host=args.host, port=secilen_port, log_level=args.log_duzeyi)
     return 0
 

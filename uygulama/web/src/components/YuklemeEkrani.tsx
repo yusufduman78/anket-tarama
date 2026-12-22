@@ -4,6 +4,7 @@ import {
   type ElYazisiDurum,
   type OturumMeta,
   elYazisiDurumuGetir,
+  hazirlikSuruyor,
   okumaBitmedi,
   oturumEtiketi,
   taramaOku,
@@ -95,7 +96,8 @@ export function YuklemeEkrani({ oturumlar, aktifOturumId, onOturumSec, onYeniOtu
         ? [ayar?.kisa_model ?? elDurum.varsayilan_kisa_model]
         : [];
   // El yazısı Ayarlar'da kapatıldıysa uyarı yok; bu kullanıcının seçimi.
-  const motorUyarisi = !elDurum || motor === "kirpma" || (!elDurum.ollama_erisilebilir && elDurum.ollama_baslatiliyor)
+  // Kurulum/indirme sürüyorsa üstteki hazırlık şeridi durumu zaten anlatır.
+  const motorUyarisi = !elDurum || motor === "kirpma" || hazirlikSuruyor(elDurum.hazirlik) || (!elDurum.ollama_erisilebilir && elDurum.ollama_baslatiliyor)
     ? null
     : !elDurum.ollama_erisilebilir
       ? "El yazısı okuyucu kapalı. El yazılı alanları incelemede siz gireceksiniz."
