@@ -14,6 +14,7 @@ SIMGE = str(KOK / "uygulama" / "paket" / "simge.png")
 
 # Form üreticisi `sys.path` üzerinden kaynak dosya olarak yüklenir; yolları depodakiyle aynı kalmalı.
 veri = [
+    (str(KOK / "LICENSE"), "."),
     (str(KOK / "uygulama" / "web" / "dist"), "uygulama/web/dist"),
     (str(KOK / "prototip" / "olcek" / "soru_metinleri.json"), "prototip/olcek"),
 ]
@@ -21,13 +22,18 @@ for desen in ("*.json", "*-bos.pdf", "aday_form_uret.py"):
     veri += [(str(d), FORM_KLASORU) for d in sorted((KOK / FORM_KLASORU).glob(desen))]
 veri += [(str(d), f"{FORM_KLASORU}/soru_turleri") for d in sorted((KOK / FORM_KLASORU / "soru_turleri").glob("*.py"))]
 
+# PyMuPDF'in kullanmadığımız sayfa düzeni eklentisi: lisansı paketinde yazmıyor, dağıtmıyoruz.
+EKLENTI = ["pymupdf.layout", "pymupdf4llm", "onnxruntime", "networkx"]
+
 a = Analysis(
     [str(KOK / "uygulama" / "masaustu.py")],
     pathex=[str(KOK)],
     datas=veri,
     hiddenimports=["prototip.olcek.okuyucu", *collect_submodules("uygulama.api")],
-    excludes=["PIL", "matplotlib", "pandas", "scipy", "IPython", "pytest"],
+    excludes=["PIL", "matplotlib", "pandas", "scipy", "IPython", "pytest", *EKLENTI],
 )
+for liste in (a.datas, a.binaries):
+    liste[:] = [k for k in liste if not k[0].replace("\\", "/").startswith("pymupdf/layout/")]
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name=AD, console=False, icon=SIMGE, upx=False)
 dizin = COLLECT(exe, a.binaries, a.datas, name=AD, upx=False)
