@@ -89,6 +89,29 @@ class SozlesmeOkuyucuTesti(unittest.TestCase):
         self.assertEqual((alanlar["OLCEK_05"]["durum"], alanlar["OLCEK_05"]["inceleme_karari"]), ("boş", o.KABUL))
         self.assertEqual((alanlar["OLCEK_06"]["deger"], alanlar["OLCEK_06"]["inceleme_karari"]), ("2", o.KABUL))
 
+    def test_gercek_taramadaki_silik_carpi_bos_sayilmaz(self):
+        # Nüsha 07, soru 17: 2. kutuda bastırmadan çizilmiş çarpı (doluluk 0,0128) "boş" kabul ediliyordu.
+        s = o.sozlesme_yukle(ADAY / "aday-form-v2-geometri.json", ADAY / "aday-form-v2-bos.pdf")
+        c = o.oku(KLASOR / "tarama-2026-12-09" / "nusha-07.pdf", s)
+        a = next(a for a in c["alanlar"] if a["alan_kodu"] == "OLCEK_17")
+        self.assertEqual((a["inceleme_karari"], a.get("inceleme_gerekcesi"), a["deger"]),
+                         (o.INCELEME, "belirsiz_isaret", None))
+
+    def test_silik_carpi_incelemeye_gider_bos_form_bos_kalir(self):
+        for renk in (None, 0.90, 0.86):
+            with pymupdf.open(ADAY / "aday-form-bos.pdf") as d:
+                if renk is not None:
+                    for satir in self.s.geometri["olcek_satirlari"]:
+                        olc._carpi(d[satir["sayfa"] - 1], satir["kutular"][1], renk=(renk,) * 3)
+                sayfalar = olc._sayfa_goruntuleri(d)
+            for profil in ("300 dpi", "200 dpi"):
+                c = o.oku(olc.tarama_taklidi(sayfalar, profil), self.s, "doğrulanmış")
+                satirlar = [a for a in c["alanlar"] if a["alan_kodu"].startswith("OLCEK_")]
+                self.assertEqual(len(satirlar), 26)
+                bos = [a["alan_kodu"] for a in satirlar if a["durum"] == "boş"]
+                with self.subTest(renk=renk, profil=profil):
+                    self.assertEqual(len(bos), 26 if renk is None else 0, bos)
+
     def test_kutu_ici_yazi_ve_koridor_tasmasi_incelemeye_gider_buyuk_carpi_kabul_edilir(self):
         sayfalar, _ = olc.emniyet_formu(ADAY / "aday-form-bos.pdf", self.s)
         c = o.oku(olc.tarama_taklidi(sayfalar, "300 dpi"), self.s, "doğrulanmış")

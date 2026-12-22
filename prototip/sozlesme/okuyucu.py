@@ -12,7 +12,8 @@ Okuyucu formu yalnızca sözleşmeden (`geometri.json`) ve o sözleşmeyle üret
    kutu kenarını ölçüme sızdırmaz. Çerçeve bulunamazsa satır incelemeye gider.
 3. İşaret: Kutunun iç kısmında şablon farkı ölçülür (doluluk oranı). Ayrıca kutuda küçük ama
    koyu bir iz (kalem noktası, kısa dokunuş), seçili kutu içinde dağınık/çoklu parça (ör. "evet"
-   gibi kısa kelime) ve kutular arası koridorda taşma olup olmadığı denetlenir; şüpheli satır
+   gibi kısa kelime) ve kutular arası koridorda taşma olup olmadığı denetlenir. Hiç işaret bulunmayan
+   satırda bastırmadan çizilmiş silik iz de aranır; şüpheli satır
    otomatik "boş" ya da "tek seçim" sayılmaz, incelemeye gider.
 
 Kodla ilgili olmayan her belirsizlik (hizalanamayan sayfa, okunamayan kod, eksik ya da tekrarlanan
@@ -57,6 +58,15 @@ BELIRSIZ_ESIK = 0.015        # bu oranla ISARET_ESIK arası belirsiz
 IZ_FARK = 25                 # iz bileşenini oluşturan en düşük şablon farkı
 IZ_KOYU = 150                # bileşenin en koyu pikselinde en az bu kadar fark
 IZ_EN_AZ_MM2 = 0.04          # bileşenin en az alanı (300 dpi'de ~6 piksel)
+
+# Silik iz denetimi: satır "boş" sayılmadan önce, bastırmadan çizilmiş işaret aranır (#50).
+# Yumuşatma kâğıt tozunu ve JPEG lekelerini dağıtır, soluk ama sürekli kalem çizgisini korur.
+# Gerçek taramada (1 ve 9 Aralık): başka şıkkı işaretli satırların 760 boş kutusunda en büyük
+# leke 0,36 mm² ve 0,85 mm; boş sanılan silik çarpı 1,15 mm² ve 2,29 mm.
+SILIK_YUMUSATMA_PX = 2.0     # Gauss yumuşatmasının standart sapması
+SILIK_FARK = 10              # yumuşatılmış şablon farkında silik iz pikseli
+SILIK_EN_AZ_MM2 = 0.6        # izin en az alanı
+SILIK_EN_AZ_MM = 1.4         # izin en az eni ya da boyu
 
 # Şablon baskı maskesi (çerçeve ve açık gri tablo çizgilerini koridor/çevre farkından gizlemek için)
 SABLON_MASKE_ESIK = 230             # aday-form-bos.pdf iç dikey çizgileri ~199 gri tonunda; < 230 maskelenmeli
@@ -438,14 +448,41 @@ def kutu_olc(duz: np.ndarray, sablon: np.ndarray, k: dict, s: Sozlesme) -> KutuO
     sonuc = np.nan_to_num(sonuc, nan=0.0, posinf=0.0, neginf=0.0)
     _, eslesme, _, yer = cv2.minMaxLoc(sonuc)
     dx, dy = yer[0] - r, yer[1] - r
-    x0, y0, x1, y1 = s.kutu_px(k, pay_mm=KUTU_IC_PAY_MM)
-    tarama = duz[y0 + dy:y1 + dy, x0 + dx:x1 + dx].astype(np.int16)
-    fark = np.clip(sablon[y0:y1, x0:x1].astype(np.int16) - tarama, 0, 255).astype(np.uint8)
+    fark = _kutu_farki(duz, sablon, k, (dx, dy), s)
     oran = float((fark > FARK_ESIK).mean())
     n, etiket, st, _ = cv2.connectedComponentsWithStats((fark > IZ_FARK).astype(np.uint8), connectivity=8)
     en_az = IZ_EN_AZ_MM2 * s.px_mm ** 2
     iz = any(st[i, cv2.CC_STAT_AREA] >= en_az and int(fark[etiket == i].max()) >= IZ_KOYU for i in range(1, n))
     return KutuOlcumu(round(oran, 4), iz, (dx, dy), round(float(eslesme), 3))
+
+
+def _kutu_farki(duz: np.ndarray, sablon: np.ndarray, k: dict, kayma_px: tuple[int, int], s: Sozlesme) -> np.ndarray:
+    """Yerel kaymaya göre eşlenmiş kutu içinin şablondan koyuluk farkı (0–255)."""
+    x0, y0, x1, y1 = s.kutu_px(k, pay_mm=KUTU_IC_PAY_MM)
+    dx, dy = kayma_px
+    tarama = duz[y0 + dy:y1 + dy, x0 + dx:x1 + dx].astype(np.int16)
+    return np.clip(sablon[y0:y1, x0:x1].astype(np.int16) - tarama, 0, 255).astype(np.uint8)
+
+
+def _silik_iz_var(duz: np.ndarray, sablon: np.ndarray, kutular: list[dict], olcumler: list[KutuOlcumu], s: Sozlesme) -> bool:
+    """İşaret eşiklerinin altında kalan ama kalem çizgisi kadar uzanan soluk iz taşıyan kutu var mı?"""
+    for k, o in zip(kutular, olcumler):
+        fark = _kutu_farki(duz, sablon, k, o.kayma_px, s).astype(np.float32)
+        maske = (cv2.GaussianBlur(fark, (0, 0), SILIK_YUMUSATMA_PX) > SILIK_FARK).astype(np.uint8)
+        n, _, st, _ = cv2.connectedComponentsWithStats(maske, connectivity=8)
+        for i in range(1, n):
+            uzanim = max(st[i, cv2.CC_STAT_WIDTH], st[i, cv2.CC_STAT_HEIGHT]) / s.px_mm
+            if st[i, cv2.CC_STAT_AREA] >= SILIK_EN_AZ_MM2 * s.px_mm ** 2 and uzanim >= SILIK_EN_AZ_MM:
+                return True
+    return False
+
+
+def _bos_kaydi(kod: str, duz: np.ndarray, sablon: np.ndarray, kutular: list[dict], olcumler: list[KutuOlcumu],
+               s: Sozlesme, ek: dict) -> dict:
+    """Hiç işaret bulunmayan alan: silik iz de yoksa boş kabul edilir, varsa incelemeye gider."""
+    if _silik_iz_var(duz, sablon, kutular, olcumler, s):
+        return kayit(kod, "belirsiz", None, INCELEME, "belirsiz_isaret", **ek)
+    return kayit(kod, "boş", None, KABUL, **ek)
 
 
 def _kutu_ici_tek_iz_degil(
@@ -843,7 +880,7 @@ def _tek_secim_oku_dahili(duz: np.ndarray, sablon: np.ndarray, satir: dict, s: S
         return kayit(kod, "belirsiz", None, INCELEME, "koridor_tasma", **ek)
     if len(isaretli) == 1:
         return kayit(kod, "tek seçim", str(isaretli[0]), KABUL, **ek)
-    return kayit(kod, "boş", None, KABUL, **ek)
+    return _bos_kaydi(kod, duz, sablon, satir["kutular"], olcumler, s, ek)
 
 
 def olcek_satiri_oku(duz: np.ndarray, sablon: np.ndarray, satir: dict, s: Sozlesme) -> dict:
@@ -878,7 +915,7 @@ def coklu_secim_oku(duz: np.ndarray, sablon: np.ndarray, satir: dict, s: Sozlesm
         return kayit(kod, "belirsiz", None, INCELEME, "koridor_tasma", **ek)
     secilen = [str(kutular[i]["secenek"]) for i in secili_indeksler]
     if not secilen:
-        return kayit(kod, "boş", None, KABUL, **ek)
+        return _bos_kaydi(kod, duz, sablon, kutular, olcumler, s, ek)
     if len(secilen) == 1:
         return kayit(kod, "tek seçim", secilen[0], KABUL, **ek)
     return kayit(kod, "çoklu", ";".join(secilen), KABUL, **ek)
@@ -920,7 +957,7 @@ def kutucuklu_sayi_oku(duz: np.ndarray, sablon: np.ndarray, satir: dict, s: Sozl
     if dolu_sayisi == 0:
         if ek["koridor_mm2"] >= KORIDOR_ALAN_ESIK_MM2:
             return kayit(kod, "belirsiz", None, INCELEME, "koridor_tasma", **ek)
-        return kayit(kod, "boş", None, KABUL, **ek)
+        return _bos_kaydi(kod, duz, sablon, kutular, olcumler, s, ek)
     if dolu_sayisi < len(hane_sirasi):
         return kayit(kod, "belirsiz", None, INCELEME, "eksik_hane", **ek)
 
