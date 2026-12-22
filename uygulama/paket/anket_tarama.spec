@@ -3,7 +3,8 @@ import os
 from pathlib import Path
 import sys
 
-from PyInstaller.utils.hooks import collect_submodules
+from packaging.requirements import Requirement
+from PyInstaller.utils.hooks import collect_submodules, copy_metadata
 
 KOK = Path(SPECPATH).resolve().parents[1]
 SURUM = os.environ.get("ANKET_SURUM", "0").lstrip("v")
@@ -21,6 +22,12 @@ veri = [
 for desen in ("*.json", "*-bos.pdf", "aday_form_uret.py"):
     veri += [(str(d), FORM_KLASORU) for d in sorted((KOK / FORM_KLASORU).glob(desen))]
 veri += [(str(d), f"{FORM_KLASORU}/soru_turleri") for d in sorted((KOK / FORM_KLASORU / "soru_turleri").glob("*.py"))]
+
+# Tekerleklerin lisans ve bildirim dosyaları dağıtım metadatasında gelir.
+for satir in (KOK / "requirements.txt").read_text(encoding="utf-8").splitlines():
+    gereksinim = satir.partition("#")[0].strip()
+    if gereksinim:
+        veri += copy_metadata(Requirement(gereksinim).name)
 
 # PyMuPDF'in kullanmadığımız sayfa düzeni eklentisi: lisansı paketinde yazmıyor, dağıtmıyoruz.
 EKLENTI = ["pymupdf.layout", "pymupdf4llm", "onnxruntime", "networkx"]
