@@ -22,3 +22,7 @@ Bu yapı paylaşılan boş örnekte gözlendi. Satır sırası ve seçenek başl
 | Önerilen ve alınan teknik kararlar | [Karar kayıtları](docs/kararlar/README.md) |
 
 Bir issue seç, kapsamı ve beklenen çıktıyı kontrol et, ardından değişikliği bir PR ile öner. Katkı akışı için [CONTRIBUTING.md](CONTRIBUTING.md), ajan yönergeleri için [AGENTS.md](AGENTS.md) ile başla.
+
+## Lisans
+
+Anket Tarama [GNU AGPL-3.0](LICENSE) ile lisanslıdır. Kullanabilir, değiştirebilir ve dağıtabilirsiniz; dağıttığınız ya da değiştirip ağ üzerinden sunduğunuz sürümün kaynak kodunu da aynı lisansla vermeniz gerekir. PDF işlemlerinde kullanılan [PyMuPDF](https://github.com/pymupdf/PyMuPDF) de AGPL-3.0 ile lisanslıdır. Diğer bağımlılıklar kendi lisanslarına tabidir.
