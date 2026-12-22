@@ -3,8 +3,6 @@ import path from "node:path";
 
 // JavaScript modül listesinde görünmeyenler: CSS ile gelenler ve Vite'ın pakete kattığı yardımcı kod.
 const EKLENENLER = ["tailwindcss", "@fontsource-variable/inter", "vite"];
-// Yayınında lisans metni olmayan paket -> aynı yazarın aynı lisanslı paketi.
-const METNI_OLMAYANLAR = { "react-remove-scroll-bar": "react-remove-scroll" };
 
 function lisansDosyasi(dizin) {
   const ad = fs.readdirSync(dizin).find((d) => /^(licen[cs]e|copying)/i.test(d));
@@ -31,11 +29,9 @@ export default function lisanslar() {
       }
       const bolumler = [...dizinler].map((dizin) => {
         const { name, version, license } = JSON.parse(fs.readFileSync(path.join(dizin, "package.json"), "utf-8"));
-        const vekil = METNI_OLMAYANLAR[name];
-        const dosya = lisansDosyasi(vekil ? path.join(paketler, vekil) : dizin);
+        const dosya = lisansDosyasi(dizin);
         if (!dosya) this.error(`${name} paketinde lisans metni yok; lisanslar.mjs içinde ele alın.`);
-        const not = vekil ? `\n(Paket metni içermiyor; aynı yazarın ${vekil} paketindeki metin kullanıldı.)` : "";
-        return { name, metin: `${name} ${version} (${license})${not}\n\n${fs.readFileSync(dosya, "utf-8").trim()}\n` };
+        return { name, metin: `${name} ${version} (${license})\n\n${fs.readFileSync(dosya, "utf-8").trim()}\n` };
       });
       bolumler.sort((a, b) => (a.name < b.name ? -1 : 1));
       const cizgi = `\n${"=".repeat(80)}\n`;
