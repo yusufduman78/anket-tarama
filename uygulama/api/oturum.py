@@ -8,7 +8,6 @@ import os
 from pathlib import Path
 import re
 import shutil
-import sys
 import threading
 import time
 import uuid
@@ -23,6 +22,7 @@ from prototip.sozlesme import okuyucu as sozlesme_okuyucu
 from prototip.sozlesme.nusha_kodu import nusha_kodu_sozlesmesini_dogrula
 
 from .disa_aktarim import kisisel_sutunsuz, soru_sozlugu, sonuc_excel, sonuc_tablosu
+from .yollar import varsayilan_oturum_koku
 
 # PyMuPDF aynı anda birden çok iş parçacığından kullanılamaz; yalnızca PDF açan/çizen adımlar bu kilidi alır
 # (el yazısı modeli beklenirken kilit serbest bırakılır).
@@ -52,16 +52,6 @@ INDIRILEBILIR_DOSYALAR = {
     "inceleme_kuyrugu.csv": "text/csv; charset=utf-8",
 }
 
-
-def varsayilan_oturum_koku() -> Path:
-    """Bulut eşitlemesi dışında işletim sistemine uygun yerel oturum klasörü (#19)."""
-    if sys.platform == "win32":
-        taban = Path(os.environ.get("LOCALAPPDATA") or (Path.home() / "AppData" / "Local"))
-    elif sys.platform == "darwin":
-        taban = Path.home() / "Library" / "Application Support"
-    else:
-        taban = Path(os.environ.get("XDG_DATA_HOME") or (Path.home() / ".local" / "share"))
-    return taban / "anket-tarama" / "oturumlar"
 
 YERLESIK_SABLON_TANIMLARI = (
     {

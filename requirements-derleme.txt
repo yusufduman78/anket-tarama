@@ -1,0 +1,4 @@
+# Masaüstü uygulamasını derlemek için (uygulama/uygulama_derle.py). Uygulamayı çalıştırmak için gerekmez.
+-r requirements.txt
+pyinstaller==6.22.3
+pillow>=11

@@ -1,0 +1,43 @@
+# PyInstaller tarifi. Doğrudan değil `python -m uygulama.uygulama_derle <sürüm>` ile çalıştırılır.
+import os
+from pathlib import Path
+import sys
+
+from PyInstaller.utils.hooks import collect_submodules
+
+KOK = Path(SPECPATH).resolve().parents[1]
+SURUM = os.environ.get("ANKET_SURUM", "0").lstrip("v")
+FORM_KLASORU = "docs/arastirma/pilot-ornekleri/aday-form"
+AD = "Anket Tarama"
+MAC = sys.platform == "darwin"
+SIMGE = str(KOK / "uygulama" / "paket" / "simge.png")
+
+# Form üreticisi `sys.path` üzerinden kaynak dosya olarak yüklenir; yolları depodakiyle aynı kalmalı.
+veri = [
+    (str(KOK / "uygulama" / "web" / "dist"), "uygulama/web/dist"),
+    (str(KOK / "prototip" / "olcek" / "soru_metinleri.json"), "prototip/olcek"),
+]
+for desen in ("*.json", "*-bos.pdf", "aday_form_uret.py"):
+    veri += [(str(d), FORM_KLASORU) for d in sorted((KOK / FORM_KLASORU).glob(desen))]
+veri += [(str(d), f"{FORM_KLASORU}/soru_turleri") for d in sorted((KOK / FORM_KLASORU / "soru_turleri").glob("*.py"))]
+
+a = Analysis(
+    [str(KOK / "uygulama" / "masaustu.py")],
+    pathex=[str(KOK)],
+    datas=veri,
+    hiddenimports=["prototip.olcek.okuyucu", *collect_submodules("uygulama.api")],
+    excludes=["PIL", "matplotlib", "pandas", "scipy", "IPython", "pytest"],
+)
+pyz = PYZ(a.pure)
+exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name=AD, console=False, icon=SIMGE, upx=False)
+dizin = COLLECT(exe, a.binaries, a.datas, name=AD, upx=False)
+if MAC:
+    # OpenCV paketinin kitaplıkları macOS 15 ister; daha eski sistemde macOS açıkça uyarsın.
+    app = BUNDLE(
+        dizin,
+        name=f"{AD}.app",
+        icon=SIMGE,
+        bundle_identifier="io.github.yusufduman78.anket-tarama",
+        version=SURUM,
+        info_plist={"NSHighResolutionCapable": True, "CFBundleDisplayName": AD, "LSMinimumSystemVersion": "15.0"},
+    )

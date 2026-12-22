@@ -4,6 +4,15 @@ Anket Tarama'nın ana ürünü: operatörün pilotta kullanacağı yerel web uyg
 
 **Ekranlar:** Tara (PDF yükleme ve okuma), İncele (bakılacak alanlar ve taranmış sayfa yan yana), Sonuçlar (tablo, özet grafikleri, Excel), Formlar (numaralı form basma ve form tasarımı), Ayarlar.
 
+## Kurulum Paketi (Python gerektirmez, `#163`)
+
+- **macOS** (Apple Silicon, macOS 15+): `.dmg`'yi açın, uygulamayı **Applications**'a sürükleyin ve oradan açın. "Apple doğrulayamadı" uyarısını **Bitti** ile kapatın; **Sistem Ayarları → Gizlilik ve Güvenlik → Yine de Aç** deyin.
+- **Windows** (64 bit): Kurulum `.exe`'sini çalıştırın; yönetici izni gerekmez. SmartScreen çıkarsa **Ek bilgi → Yine de çalıştır** deyin.
+
+Paketler imzasızdır; yalnız bu deponun Releases bölümünden indirin. Uygulama tarayıcıda açılır, küçük pencere kapatılınca kapanır. Sorun olursa oturum klasörünün yanındaki `gunluk.txt` dosyasına bakın.
+
+Derleme: `python -m pip install -r requirements-derleme.txt`, ardından `python -m uygulama.uygulama_derle v0.2` (Node.js, Windows'ta ayrıca Inno Setup 6 gerekir). Yayımlanacak dosyaları "Masaüstü uygulaması" CI işi derler ve dener; yerel macOS derlemesi yalnız kendi macOS sürümünüzde çalışabilir.
+
 ## Hızlı Başlatma (Tek Komut / Çift Tık, `#98`)
 
 Başlatıcı dosyaların adındaki "demo" tarihseldir; açılan uygulama ana uygulamanın kendisidir.
