@@ -104,9 +104,9 @@ def _nokta(sayfa: pymupdf.Page, k: dict, cap_mm: float, renk: float, dx_mm: floa
     sayfa.draw_circle(pymupdf.Point(cx * MM, cy * MM), cap_mm / 2 * MM, color=None, fill=(renk,) * 3, width=0)
 
 
-def _carpi(sayfa: pymupdf.Page, k: dict, yari_oran: float = 0.36) -> None:
+def _carpi(sayfa: pymupdf.Page, k: dict, yari_oran: float = 0.36, renk: tuple = (0.08, 0.24, 0.56)) -> None:
     cx, cy, h = k["x_mm"] + k["w_mm"] / 2, k["y_mm"] + k["h_mm"] / 2, k["w_mm"] * yari_oran
-    renk, w = (0.08, 0.24, 0.56), 0.65 * MM
+    w = 0.65 * MM
     sayfa.draw_line(pymupdf.Point((cx - h) * MM, (cy - h) * MM), pymupdf.Point((cx + h) * MM, (cy + h) * MM), color=renk, width=w)
     sayfa.draw_line(pymupdf.Point((cx + h) * MM, (cy - h) * MM), pymupdf.Point((cx - h) * MM, (cy + h) * MM), color=renk, width=w)
 
