@@ -42,6 +42,8 @@ def _web_derle() -> Path:
     if not (web / "node_modules").exists():
         subprocess.run([npm, "ci"], cwd=web, check=True)
     subprocess.run([npm, "run", "build"], cwd=web, check=True)
+    if not (web / "dist" / "lisanslar.txt").is_file():
+        raise SystemExit("Web arayüzü paketlerinin lisans dosyası (dist/lisanslar.txt) üretilmedi.")
     return web / "dist"
 
 

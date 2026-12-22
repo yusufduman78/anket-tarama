@@ -3,8 +3,7 @@ import os
 from pathlib import Path
 import sys
 
-from packaging.requirements import Requirement
-from PyInstaller.utils.hooks import collect_submodules, copy_metadata
+from PyInstaller.utils.hooks import collect_submodules
 
 KOK = Path(SPECPATH).resolve().parents[1]
 SURUM = os.environ.get("ANKET_SURUM", "0").lstrip("v")
@@ -12,6 +11,9 @@ FORM_KLASORU = "docs/arastirma/pilot-ornekleri/aday-form"
 AD = "Anket Tarama"
 MAC = sys.platform == "darwin"
 SIMGE = str(KOK / "uygulama" / "paket" / "simge.png")
+
+sys.path.insert(0, SPECPATH)
+import lisanslar
 
 # Form üreticisi `sys.path` üzerinden kaynak dosya olarak yüklenir; yolları depodakiyle aynı kalmalı.
 veri = [
@@ -22,12 +24,6 @@ veri = [
 for desen in ("*.json", "*-bos.pdf", "aday_form_uret.py"):
     veri += [(str(d), FORM_KLASORU) for d in sorted((KOK / FORM_KLASORU).glob(desen))]
 veri += [(str(d), f"{FORM_KLASORU}/soru_turleri") for d in sorted((KOK / FORM_KLASORU / "soru_turleri").glob("*.py"))]
-
-# Tekerleklerin lisans ve bildirim dosyaları dağıtım metadatasında gelir.
-for satir in (KOK / "requirements.txt").read_text(encoding="utf-8").splitlines():
-    gereksinim = satir.partition("#")[0].strip()
-    if gereksinim:
-        veri += copy_metadata(Requirement(gereksinim).name)
 
 # PyMuPDF'in kullanmadığımız sayfa düzeni eklentisi: lisansı paketinde yazmıyor, dağıtmıyoruz.
 EKLENTI = ["pymupdf.layout", "pymupdf4llm", "onnxruntime", "networkx"]
@@ -41,6 +37,10 @@ a = Analysis(
 )
 for liste in (a.datas, a.binaries):
     liste[:] = [k for k in liste if not k[0].replace("\\", "/").startswith("pymupdf/layout/")]
+# Pakete gerçekten giren her Python bileşeninin lisansı; lisanssız bileşen derlemeyi durdurur.
+moduller = {k[0].replace("\\", "/").split("/")[0].split(".")[0] for k in (*a.pure, *a.binaries)}
+var_olan = {k[0].replace("\\", "/") for k in a.datas}
+a.datas += [(hedef, kaynak, "DATA") for hedef, kaynak in lisanslar.topla(moduller, Path(workpath)) if hedef not in var_olan]
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name=AD, console=False, icon=SIMGE, upx=False)
 dizin = COLLECT(exe, a.binaries, a.datas, name=AD, upx=False)

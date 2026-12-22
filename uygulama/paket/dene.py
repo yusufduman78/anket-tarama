@@ -9,6 +9,7 @@ from __future__ import annotations
 import io
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -32,6 +33,22 @@ def ortam() -> dict:
     else:
         temiz["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin"
     return temiz
+
+
+def lisanslari_dene(kaynaklar: Path) -> None:
+    """Proje lisansı, Python bileşenlerinin envanteri ve web arayüzü bildirimleri pakette mi (#170, #173)?"""
+    envanter = (kaynaklar / "UCUNCU-TARAF.md").read_text(encoding="utf-8")
+    # Doğrudan (OpenCV, PyMuPDF) ve dolaylı (Starlette, h11) bağımlılıklar.
+    for ad in ("Python", "opencv-python-headless", "pymupdf", "starlette", "h11"):
+        assert f"**{ad} " in envanter, f"Envanterde yok: {ad}"
+    assert "LICENSE-3RD-PARTY.txt" in envanter, "OpenCV üçüncü taraf bildirimi eksik"
+    yollar = [yol for satir in envanter.splitlines() if satir.startswith("- ") for yol in re.findall(r"`([^`]+)`", satir)]
+    for yol in ("LICENSE", *yollar):
+        assert (kaynaklar / yol).is_file() and (kaynaklar / yol).stat().st_size > 0, f"Paket lisansı eksik: {yol}"
+    web = (kaynaklar / "uygulama" / "web" / "dist" / "lisanslar.txt").read_text(encoding="utf-8")
+    for ad in ("react", "@radix-ui/react-dialog", "@fontsource-variable/inter"):
+        assert f"\n{ad} " in web, f"Web lisans listesinde yok: {ad}"
+    print(f"lisans ve bildirimler: tamam ({len(yollar)} dosya)")
 
 
 def dene(c: httpx.Client) -> None:
@@ -72,14 +89,7 @@ def dene(c: httpx.Client) -> None:
 def main() -> int:
     program = Path(sys.argv[1]).resolve()
     kaynaklar = program.parent / "_internal" if os.name == "nt" else program.parent.parent / "Resources"
-    for desen in (
-        "LICENSE",
-        "opencv_python_headless-*.dist-info/**/LICENSE.txt",
-        "opencv_python_headless-*.dist-info/**/LICENSE-3RD-PARTY.txt",
-        "pymupdf-*.dist-info/**/COPYING",
-    ):
-        assert any(dosya.stat().st_size > 0 for dosya in kaynaklar.glob(desen)), f"Paket lisansı eksik: {desen}"
-    print("lisans ve bildirimler: tamam")
+    lisanslari_dene(kaynaklar)
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as gecici:
         surec = subprocess.Popen(
             [str(program), "--penceresiz", "--tarayici-acma", "--kurulum-yok", "--port", str(PORT),
