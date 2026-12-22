@@ -47,16 +47,28 @@ def anket_tarama_mi(url: str, zaman_asimi_sn: float = 2.0) -> bool:
 
 
 def port_sec(ilk_port: int = ILK_PORT, acik_olani_kullan: bool = True) -> tuple[int, bool]:
-    """(port, zaten_acik): ilk boş port ya da uygulamanın hâlihazırda çalıştığı port."""
+    """(port, zaten_acik): uygulamanın hâlihazırda çalıştığı port, yoksa ilk boş port.
+
+    Açık uygulama ilk boş porttan daha ileride olabilir (açılırken öndeki port doluydu, sonra boşaldı);
+    bu yüzden boş port bulununca da aralığın kalanına bakılır.
+    """
+    bos: int | None = None
     for port in range(ilk_port, ilk_port + PORT_DENEMESI):
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as soket:
             try:
                 soket.bind((ANA_MAKINE, port))
-                return port, False
+                dolu = False
             except OSError:
-                pass
+                dolu = True
+        if not dolu:
+            bos = port if bos is None else bos
+            if not acik_olani_kullan:
+                break
+            continue
         if acik_olani_kullan and anket_tarama_mi(f"http://{ANA_MAKINE}:{port}"):
             return port, True
+    if bos is not None:
+        return bos, False
     raise RuntimeError(f"{ilk_port}-{ilk_port + PORT_DENEMESI - 1} aralığında boş port bulunamadı.")
 
 
@@ -159,6 +171,11 @@ def pencereyi_ac(sunucu: Sunucu, gunluk: Path, tarayici_ac: bool = True) -> None
             ac.config(state="normal")
             if tarayici_ac:
                 webbrowser.open(sunucu.url)
+        elif sunucu.hata and anket_tarama_mi(sunucu.url):
+            # Art arda iki kez başlatıldı: aynı portu öteki kopya aldı, bu kopya sessizce çekilir.
+            if tarayici_ac:
+                webbrowser.open(sunucu.url)
+            kok.destroy()
         elif sunucu.hata or time.monotonic() > son:
             messagebox.showerror(AD, f"Uygulama açılamadı: {sunucu.hata or 'zaman aşımı'}\n\nGünlük: {gunluk}", parent=kok)
             kok.destroy()

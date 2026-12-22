@@ -45,6 +45,28 @@ class MasaustuTesti(unittest.TestCase):
         self.assertGreater(secilen, port)
         self.assertFalse(acik)
 
+    def test_one_gecen_port_bosalsa_da_acik_uygulama_bulunur(self):
+        # Uygulama açılırken öndeki port doluydu, sonra boşaldı; açık kopya daha ileride çalışıyor.
+        port = self._ac({"moduller": ["prototip.sozlesme"], "web_arayuz_hazir": True})
+        ilk = port - 3
+        with socket.socket() as s:
+            try:
+                s.bind((m.ANA_MAKINE, ilk))
+            except OSError:
+                self.skipTest("öndeki port başka süreçte")
+        self.assertEqual(m.port_sec(ilk), (port, True))
+        self.assertEqual(m.port_sec(ilk, acik_olani_kullan=False), (ilk, False))
+
+    def test_ayni_porttaki_ikinci_sunucu_hata_bildirir(self):
+        port = self._ac({"moduller": ["prototip.sozlesme"], "web_arayuz_hazir": True})
+        with tempfile.TemporaryDirectory() as gecici:
+            sunucu = m.Sunucu(port, str(Path(gecici) / "oturumlar"), otomatik_kurulum=False)
+            sunucu.baslat()
+            sunucu._is.join(30)
+            self.assertIsNotNone(sunucu.hata)
+            self.assertFalse(sunucu.hazir_mi())
+            self.assertTrue(m.anket_tarama_mi(sunucu.url))
+
     def test_baska_program_portu_kullaniyorsa_siradaki_secilir(self):
         port = self._ac({"baska": "program"})
         secilen, acik = m.port_sec(port)
