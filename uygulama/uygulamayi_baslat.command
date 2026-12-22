@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Anket Tarama demo başlatıcısı (macOS). Finder'da çift tıklayın.
+# Anket Tarama başlatıcısı (macOS). Finder'da çift tıklayın.
 # İlk açılışta Python paketlerini kurar; Ollama modelleri eksikse indirir.
 set -uo pipefail
 

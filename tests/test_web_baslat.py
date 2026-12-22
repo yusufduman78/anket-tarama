@@ -1,4 +1,4 @@
-"""Tek komut / çift tık demo başlatıcı (`uygulama/baslat.py`) testleri (#98)."""
+"""Tek komut / çift tık başlatıcı (`uygulama/baslat.py`) testleri (#98)."""
 from __future__ import annotations
 
 import os

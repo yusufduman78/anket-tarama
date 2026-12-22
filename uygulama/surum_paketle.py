@@ -25,9 +25,9 @@ CALISTIRILABILIR = 0o755
 NORMAL = 0o644
 
 MAC_BASLATICI = """#!/usr/bin/env bash
-exec "$(cd "$(dirname "$0")" && pwd)/uygulama/demoyu_baslat.command" "$@"
+exec "$(cd "$(dirname "$0")" && pwd)/uygulama/uygulamayi_baslat.command" "$@"
 """
-WINDOWS_BASLATICI = '@echo off\r\ncall "%~dp0uygulama\\demoyu_baslat.bat" %*\r\n'
+WINDOWS_BASLATICI = '@echo off\r\ncall "%~dp0uygulama\\uygulamayi_baslat.bat" %*\r\n'
 
 
 def _git(*args: str) -> bytes:
