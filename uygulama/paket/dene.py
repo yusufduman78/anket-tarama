@@ -71,6 +71,15 @@ def dene(c: httpx.Client) -> None:
 
 def main() -> int:
     program = Path(sys.argv[1]).resolve()
+    kaynaklar = program.parent / "_internal" if os.name == "nt" else program.parent.parent / "Resources"
+    for desen in (
+        "LICENSE",
+        "opencv_python_headless-*.dist-info/**/LICENSE.txt",
+        "opencv_python_headless-*.dist-info/**/LICENSE-3RD-PARTY.txt",
+        "pymupdf-*.dist-info/**/COPYING",
+    ):
+        assert any(dosya.stat().st_size > 0 for dosya in kaynaklar.glob(desen)), f"Paket lisansı eksik: {desen}"
+    print("lisans ve bildirimler: tamam")
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as gecici:
         surec = subprocess.Popen(
             [str(program), "--penceresiz", "--tarayici-acma", "--kurulum-yok", "--port", str(PORT),
