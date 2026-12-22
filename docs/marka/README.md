@@ -1,6 +1,6 @@
-# Logo önerisi (#120)
+# Logo (#120)
 
-> **Durum:** Öneri, ekip kararı bekleniyor. Bu PR logoyu uygulamaya da yerleştiriyor:
+> **Durum:** Kabul edildi, #121 ile uygulamada:
 > - Başlıkta ve sekme simgesinde hareketsiz A duruyor.
 > - Okuma sürerken dosya seçme alanının yanındaki logoda ortadaki çizgi tarama ışığı gibi aşağı yukarı geziyor (`uygulama/web/src/components/Logo.tsx`).
 
@@ -13,4 +13,4 @@
 
 **Renkler:** lacivert `#16307f`, optik turuncu `#ff6b1a`, ışık çekirdeği `#ffd2b8`, açık kontur `#e2e8f0`.
 
-Açık sorular (logo yönü, arayüz vurgu rengi, ürün adı) [#120](https://github.com/yusufduman78/anket-tarama/issues/120)'de.
+Arayüz paleti #134 ile bu renklere geçti. Açık kalan ürün adı [#120](https://github.com/yusufduman78/anket-tarama/issues/120)'de.

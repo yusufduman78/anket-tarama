@@ -15,12 +15,10 @@ Derleme: `python -m pip install -r requirements-derleme.txt`, ardından `python 
 
 ## Hızlı Başlatma (Tek Komut / Çift Tık, `#98`)
 
-Başlatıcı dosyaların adındaki "demo" tarihseldir; açılan uygulama ana uygulamanın kendisidir.
-
 Web arayüzü eksik veya eskiyse otomatik derler, yalnızca bu bilgisayardan erişilebilen boş yerel portu seçer ve sunucu hazır olunca tarayıcıyı açar:
 
-- **macOS (çift tık):** Finder'dan [demoyu_baslat.command](demoyu_baslat.command) dosyasına çift tıklayın (ilk seferde Gatekeeper uyarırsa sağ tık → *Aç*), veya terminalden `./.venv/bin/python -m uygulama.baslat` çalıştırın.
-- **Windows (çift tık):** [demoyu_baslat.bat](demoyu_baslat.bat) dosyasına çift tıklayın veya PowerShell'den `.\.venv\Scripts\python.exe -m uygulama.baslat` çalıştırın.
+- **macOS (çift tık):** Finder'dan [uygulamayi_baslat.command](uygulamayi_baslat.command) dosyasına çift tıklayın (ilk seferde Gatekeeper uyarırsa sağ tık → *Aç*), veya terminalden `./.venv/bin/python -m uygulama.baslat` çalıştırın.
+- **Windows (çift tık):** [uygulamayi_baslat.bat](uygulamayi_baslat.bat) dosyasına çift tıklayın veya PowerShell'den `.\.venv\Scripts\python.exe -m uygulama.baslat` çalıştırın.
 
 ---
 

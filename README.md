@@ -2,7 +2,11 @@
 
 Anket Tarama, kurumda kullanılan kâğıt anketleri sayısallaştırmayı amaçlayan projenin ana deposudur. Araştırma notları, teknik kararlar, prototipler ve uygulama kodu burada tutulur.
 
-Proje uygulama geliştirme ve pilot hazırlığı aşamasında. Ana ürün [yerel web uygulamasıdır](uygulama/README.md): taranmış formları bilgisayardan çıkarmadan okur, bakılması gereken alanları operatöre gösterir ve sonuçları Excel olarak verir. Okuma motoru [`prototip/`](prototip/README.md) klasöründedir; okuma yöntemi ve eşik ölçümleri issue'lar üzerinden sürüyor.
+İlk tam sürüm [v0.2](https://github.com/yusufduman78/anket-tarama/releases/tag/v0.2) yayında; proje pilot hazırlığı aşamasında. Ana ürün [yerel web uygulamasıdır](uygulama/README.md): taranmış formları bilgisayardan çıkarmadan okur, bakılması gereken alanları operatöre gösterir ve sonuçları Excel olarak verir. Okuma motoru [`prototip/`](prototip/README.md) klasöründedir; okuma yöntemi ve eşik ölçümleri issue'lar üzerinden sürüyor.
+
+## İndirme
+
+[Son sürümün sayfasından](https://github.com/yusufduman78/anket-tarama/releases/latest) bilgisayarınıza uygun dosyayı indirin. Windows ve Apple Silicon Mac paketleri Python istemez; ilk açılıştaki uyarılar aynı sayfada anlatılıyor. Kaynak koddan çalıştırmak için [uygulama belgesine](uygulama/README.md) bakın.
 
 ## Üzerinde çalıştığımız form
 
