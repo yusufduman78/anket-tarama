@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -156,7 +157,19 @@ class ModelHazirlayiciTesti(unittest.TestCase):
         with mock.patch.object(mh, "dosya_indir"), self.assertRaises(mh.ImzaHatasi):
             mh.ollama_kur(lambda *_: None, sistem="Windows", calistir=calistir)
         self.assertEqual(len(cagrilar), 1)  # yalnız imza sorgusu; kurulum dosyası çalışmadı
-        self.assertEqual(cagrilar[0][0], "powershell")
+        self.assertTrue(cagrilar[0][0].endswith(r"\System32\WindowsPowerShell\v1.0\powershell.exe"))
+
+    @unittest.skipUnless(os.name == "nt", "gerçek Authenticode sorgusu yalnız Windows'ta")
+    def test_gercek_powershell_baska_yayinciyi_reddeder(self) -> None:
+        with self.assertRaisesRegex(mh.ImzaHatasi, "beklenen yayıncının"):
+            mh.windows_imzasini_dogrula(Path(mh._powershell_yolu()))
+
+    def test_indirme_sistem_kok_sertifikasi_olmadan_da_dogrular(self) -> None:
+        with mock.patch.dict(os.environ, {"SSL_CERT_FILE": "/yok/cert.pem", "SSL_CERT_DIR": "/yok"}):
+            baglam = mh._tls_baglami()
+        self.assertGreater(baglam.cert_store_stats()["x509_ca"], 0)
+        self.assertEqual(baglam.verify_mode, mh.ssl.CERT_REQUIRED)
+        self.assertTrue(baglam.check_hostname)
 
     def test_linuxta_kurmaya_kalkmaz(self) -> None:
         self.assertIsNone(mh.ollama_kur(lambda *_: None, sistem="Linux"))

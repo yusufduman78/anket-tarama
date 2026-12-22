@@ -15,6 +15,7 @@ import json
 import os
 import platform
 import shutil
+import ssl
 import subprocess
 import tempfile
 import threading
@@ -23,6 +24,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Callable
+
+import certifi
 
 from prototip.elyazisi.motor import VARSAYILAN_ACIK_MODEL, VARSAYILAN_KISA_MODEL, ollama_modellerini_listele
 
@@ -81,8 +84,19 @@ def model_cek(model: str, ilerleme: Ilerleme, url: str = OLLAMA_URL) -> None:
     raise RuntimeError("indirme yarıda kesildi")
 
 
+def _tls_baglami() -> ssl.SSLContext:
+    """Sistemin kök sertifikalarına certifi'ninkileri ekle.
+
+    python.org'un macOS kurulumu "Install Certificates" çalıştırılana kadar kök sertifikasızdır;
+    yalnız varsayılan bağlamla indirme CERTIFICATE_VERIFY_FAILED verir.
+    """
+    baglam = ssl.create_default_context()
+    baglam.load_verify_locations(cafile=certifi.where())
+    return baglam
+
+
 def dosya_indir(url: str, hedef: Path, ilerleme: Ilerleme) -> None:
-    with urllib.request.urlopen(url, timeout=60) as yanit, open(hedef, "wb") as cikti:
+    with urllib.request.urlopen(url, timeout=60, context=_tls_baglami()) as yanit, open(hedef, "wb") as cikti:
         toplam = int(yanit.headers.get("Content-Length") or 0)
         inen = 0
         while blok := yanit.read(1 << 20):
@@ -108,6 +122,11 @@ def mac_imzasini_dogrula(uygulama: Path, calistir: Calistir = subprocess.run) ->
         raise ImzaHatasi("Ollama paketi beklenen geliştiricinin imzasını taşımıyor.")
 
 
+def _powershell_yolu() -> str:
+    """Tam yol: Windows, çıplak adı önce çalışma klasöründe arar."""
+    return os.environ.get("SystemRoot", r"C:\Windows") + r"\System32\WindowsPowerShell\v1.0\powershell.exe"
+
+
 def windows_imzasini_dogrula(kurulum: Path, calistir: Calistir = subprocess.run) -> None:
     """Authenticode imzası geçerli ve yayıncısı Ollama Inc. değilse ImzaHatasi."""
     betik = (
@@ -121,7 +140,7 @@ def windows_imzasini_dogrula(kurulum: Path, calistir: Calistir = subprocess.run)
     # Üst süreç pwsh ise Windows PowerShell kendi sistem modüllerini yüklesin.
     ortam.pop("PSModulePath", None)
     sonuc = calistir(
-        ["powershell", "-NoProfile", "-NonInteractive", "-Command", betik],
+        [_powershell_yolu(), "-NoProfile", "-NonInteractive", "-Command", betik],
         capture_output=True, text=True, errors="replace", env=ortam,
     )
     satirlar = (sonuc.stdout or "").strip().splitlines()
