@@ -559,6 +559,7 @@ class OturumYoneticisi:
                 model=temiz_model,
                 acik_model=temiz_acik_model,
                 son_duzeltme=son_duzeltme_bayrak,
+                kelime_vurgusu=os.environ.get("ANKET_DENEYSEL_KELIME_VURGUSU") == "1",
             )
             kayit_motoru = temiz_motor
 

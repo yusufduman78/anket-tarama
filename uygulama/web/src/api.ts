@@ -159,6 +159,7 @@ export interface KuyrukKarti {
   bolum: string;
   alan_kodu: string;
   ham_deger: string | null;
+  supheli_kelimeler?: number[];
   norm_deger: string | null;
   son_deger: string | null;
   durum: string;

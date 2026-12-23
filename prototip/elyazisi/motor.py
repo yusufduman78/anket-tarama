@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 import json
+import math
 import re
 import subprocess
 import time
@@ -212,6 +213,36 @@ def vlm_metin_temizle(metin: str) -> str:
     return temiz
 
 
+def supheli_kelime_indeksleri(ham: str, puanlar: list[dict]) -> list[int]:
+    """Seçilen model belirteci 0,70 altındaysa ilgili sözcüğü işaretle (#154)."""
+    baytlar = bytearray()
+    dusuk = []
+    for kayit in puanlar:
+        if not isinstance(kayit, dict):
+            return []
+        puan = kayit.get("logprob")
+        if not isinstance(puan, (int, float)) or not math.isfinite(puan) or puan > 0:
+            return []
+        parca = kayit.get("bytes")
+        if not isinstance(parca, list):
+            return []
+        try:
+            baytlar.extend(bytes(parca))
+        except (TypeError, ValueError):
+            return []
+        dusuk.extend([puan < math.log(0.70)] * len(parca))
+    if not ham or baytlar != ham.encode("utf-8"):
+        return []
+
+    sonuc = []
+    for i, kelime in enumerate(re.finditer(r"\S+", ham)):
+        bas = len(ham[:kelime.start()].encode("utf-8"))
+        son = bas + len(kelime.group().encode("utf-8"))
+        if any(dusuk[bas:son]):
+            sonuc.append(i)
+    return sonuc
+
+
 @dataclass
 class MotorSonucu:
     metin: str
@@ -220,6 +251,7 @@ class MotorSonucu:
     gerekce: str | None = None
     notlar: list[str] = field(default_factory=list)
     oneri: str | None = None
+    supheli_kelimeler: list[int] = field(default_factory=list)
 
 
 class MetinMotoru(Protocol):
@@ -269,6 +301,7 @@ class OllamaMotoru:
         alan_baglami: bool = True,
         son_duzeltme: bool = False,
         duzeltme_model: str | None = None,
+        kelime_vurgusu: bool = False,
     ) -> None:
         parsed = urllib.parse.urlparse(url)
         if parsed.hostname not in YEREL_SUNUCULAR:
@@ -276,6 +309,7 @@ class OllamaMotoru:
                 f"Güvenlik kuralı (#19): Ollama adresi yerel olmalı (localhost/127.0.0.1), verilen: {url}"
             )
         self.model = model
+        self.kelime_vurgusu = kelime_vurgusu and "moganocr-tr-1.5" in model.lower()
         self.url = url.rstrip("/")
         self.zaman_asimi = zaman_asimi
         self.think = think
@@ -297,6 +331,9 @@ class OllamaMotoru:
             with urllib.request.urlopen(req, timeout=self.zaman_asimi) as resp:
                 return json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as exc:
+            # Eski çalışma ortamı belirteç puanını kabul etmiyorsa aynı okumayı sürdür.
+            if exc.code == 400 and govde.get("logprobs"):
+                return self._istek_gonder({k: v for k, v in govde.items() if k != "logprobs"})
             # Eski Ollama sürümleri 'think' parametresini desteklemezse 400 dönebilir -> yeniden dene.
             if exc.code == 400 and "think" in govde:
                 sade_govde = {k: v for k, v in govde.items() if k != "think"}
@@ -361,6 +398,9 @@ class OllamaMotoru:
             "options": {"temperature": 0.0, "num_predict": 160},
         }
 
+        if self.kelime_vurgusu and bolum == "acik_uclu":
+            govde["logprobs"] = True
+
         try:
             veri = self._istek_gonder(govde)
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
@@ -371,7 +411,8 @@ class OllamaMotoru:
                 notlar=[f"{alan_kodu}: Ollama çağrısı başarısız ({exc})"],
             )
 
-        metin = vlm_metin_temizle(veri.get("response") or "")
+        ham = veri.get("response") or ""
+        metin = vlm_metin_temizle(ham)
         done_reason = veri.get("done_reason")
         if done_reason == "length":
             return MotorSonucu(
@@ -386,7 +427,19 @@ class OllamaMotoru:
         if self.son_duzeltme and bolum == "ust_bilgi" and metin:
             oneri = self._kisa_alan_duzelt(alan_kodu, metin, etiket)
 
-        return MotorSonucu(metin=metin, guven=None, sure_sn=time.perf_counter() - t0, oneri=oneri)
+        supheli = []
+        notlar = []
+        if govde.get("logprobs"):
+            puanlar = veri.get("logprobs")
+            if not isinstance(puanlar, list):
+                # Ollama puanları reddetti ya da göndermedi: "vurgu yok" ile "vurgu alınamadı" ayrılsın.
+                notlar.append(f"{alan_kodu}: belirteç puanı alınamadı; kelime vurgusu yok")
+            elif metin == ham.strip():
+                supheli = supheli_kelime_indeksleri(ham, puanlar)
+        return MotorSonucu(
+            metin=metin, guven=None, sure_sn=time.perf_counter() - t0, oneri=oneri,
+            supheli_kelimeler=supheli, notlar=notlar,
+        )
 
 
 class HibritMetinMotoru:
@@ -479,6 +532,7 @@ def motor_olustur(
     url: str = "http://127.0.0.1:11434",
     dil: str = "tur",
     son_duzeltme: bool = False,
+    kelime_vurgusu: bool = False,
 ) -> MetinMotoru:
     """Ad veya seçeneklerden yerel el yazısı motoru oluştur."""
     if motor_tipi == "kirpma":
@@ -490,6 +544,7 @@ def motor_olustur(
             model=model or VARSAYILAN_KISA_MODEL,
             url=url,
             son_duzeltme=son_duzeltme,
+            kelime_vurgusu=kelime_vurgusu,
         )
     if motor_tipi == "hibrit":
         return HibritMetinMotoru(
@@ -502,6 +557,7 @@ def motor_olustur(
                 model=acik_model or VARSAYILAN_ACIK_MODEL,
                 url=url,
                 son_duzeltme=False,
+                kelime_vurgusu=kelime_vurgusu,
             ),
         )
     raise ValueError(f"Desteklenmeyen motor: {motor_tipi}")

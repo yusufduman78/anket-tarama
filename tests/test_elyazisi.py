@@ -323,6 +323,57 @@ class ElYazisiTestleri(unittest.TestCase):
         self.assertNotIn("think", gonderilen[1])
         self.assertEqual(sonuc.metin, "Bilişim")
 
+    def test_mogan_kelime_vurgusu_ayni_okumadan_gelir(self):
+        kutu = np.full((40, 120), 255, dtype=np.uint8)
+        motor = OllamaMotoru(model="MoganOCR-TR-1.5", kelime_vurgusu=True)
+        ham = "  İlk\nışık güzel.  "
+        # Türkçe karakter birden fazla belirtece bölünse de konum korunur.
+        baytlar = ham.encode("utf-8")
+        isaret = baytlar.index("ışık".encode("utf-8")) + 1
+        puanlar = [
+            {"bytes": [bayt], "logprob": -1.2 if i == isaret else -0.02}
+            for i, bayt in enumerate(baytlar)
+        ]
+        with mock.patch.object(motor, "_istek_gonder", return_value={
+            "response": ham, "done_reason": "stop", "logprobs": puanlar,
+        }) as istek:
+            sonuc = motor.oku_kirpim(kutu, "ACIK_01", "acik_uclu")
+        istek.assert_called_once()
+        self.assertTrue(istek.call_args.args[0]["logprobs"])
+        self.assertEqual(sonuc.metin, "İlk\nışık güzel.")
+        self.assertEqual(sonuc.supheli_kelimeler, [1])
+        self.assertIsNone(sonuc.guven)
+
+        for degisen in (
+            {"logprobs": puanlar[:-1]}, {"done_reason": "length"}, {"response": "Yanıt: " + ham},
+        ):
+            with self.subTest(alanlar=list(degisen)), mock.patch.object(
+                motor, "_istek_gonder",
+                return_value={**{"response": ham, "done_reason": "stop", "logprobs": puanlar}, **degisen},
+            ):
+                self.assertEqual(motor.oku_kirpim(kutu, "ACIK_01", "acik_uclu").supheli_kelimeler, [])
+
+        # Puan gelmezse (eski Ollama 400 sonrası puansız yeniden deneme) vurgu yok, not düşülür.
+        with mock.patch.object(motor, "_istek_gonder", return_value={"response": ham, "done_reason": "stop"}):
+            puansiz = motor.oku_kirpim(kutu, "ACIK_01", "acik_uclu")
+        self.assertEqual(puansiz.supheli_kelimeler, [])
+        self.assertTrue(any("belirteç puanı alınamadı" in n for n in puansiz.notlar))
+        with mock.patch.object(motor, "_istek_gonder", return_value={
+            "response": ham, "done_reason": "stop", "logprobs": puanlar,
+        }):
+            self.assertEqual(motor.oku_kirpim(kutu, "ACIK_01", "acik_uclu").notlar, [])
+
+        for diger_motor, bolum in (
+            (motor, "ust_bilgi"),
+            (OllamaMotoru(model="MoganOCR-TR-1.5"), "acik_uclu"),
+            (OllamaMotoru(model="qwen3.5:2b", kelime_vurgusu=True), "acik_uclu"),
+        ):
+            with self.subTest(model=diger_motor.model, bolum=bolum), mock.patch.object(
+                diger_motor, "_istek_gonder", return_value={"response": "Okundu"},
+            ) as istek:
+                diger_motor.oku_kirpim(kutu, "ACIK_01", bolum)
+                self.assertNotIn("logprobs", istek.call_args.args[0])
+
     def test_turkce_sozluk_eslestirme_ve_kisaltmalar(self):
         adaylar = ["Bilişim", "Bilgisayar Mühendisliği", "Yüksek Lisans", "Türkiye"]
 

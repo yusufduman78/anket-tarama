@@ -416,6 +416,8 @@ def _alanlari_oku(
 
         karar = "insan incelemesi gerekli" if gerekce else "otomatik kabul"
         son_deger = (norm_deger if norm_deger is not None else ham) if karar == "otomatik kabul" else None
+        if bolum == "acik_uclu" and ms.supheli_kelimeler:
+            ek["supheli_kelimeler"] = ms.supheli_kelimeler
         alanlar[idx] = _kayit(
             kod, bolum, sayfa_no,
             durum="okunabilir",
