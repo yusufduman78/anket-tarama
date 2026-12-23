@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 import io
+import mimetypes
 import zipfile
 from pathlib import Path
 import tempfile
@@ -1008,6 +1009,28 @@ class WebUygulamaTestleri(unittest.TestCase):
                 mock.patch.object(ot.time, "sleep"):
             self.assertFalse(ot._ollama_erisilebilir())
         self.assertEqual(liste.call_count, 3)
+
+    def test_bozuk_windows_dosya_turu_kaydi_arayuzu_bozmaz(self):
+        """Kayıt defterinde .css/.js türü yanlışsa da arayüz dosyaları doğru türle sunulur."""
+        self.addCleanup(mimetypes.init)
+        for uzanti in (".css", ".js", ".svg"):
+            mimetypes.add_type("text/plain", uzanti)
+        with tempfile.TemporaryDirectory() as tmp:
+            dist = Path(tmp) / "dist"
+            (dist / "assets").mkdir(parents=True)
+            (dist / "index.html").write_text("<!doctype html>", encoding="utf-8")
+            (dist / "logo.svg").write_text("<svg/>", encoding="utf-8")
+            (dist / "assets" / "a.css").write_text("body{}", encoding="utf-8")
+            (dist / "assets" / "a.js").write_text("1", encoding="utf-8")
+            app = uygulama_olustur(oturum_koku=Path(tmp) / "oturumlar", web_dist=dist)
+            client = TestClient(app, base_url="http://127.0.0.1")
+            for yol, tur in (("/assets/a.css", "text/css"), ("/assets/a.js", "text/javascript"),
+                             ("/logo.svg", "image/svg+xml"), ("/", "text/html")):
+                with self.subTest(yol=yol):
+                    yanit = client.get(yol)
+                    self.assertEqual(yanit.status_code, 200)
+                    self.assertEqual(yanit.headers["content-type"].split(";")[0], tur)
+
 
 if __name__ == "__main__":
     unittest.main()
