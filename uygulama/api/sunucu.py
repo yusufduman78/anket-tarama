@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import getpass
+import mimetypes
 import os
 from pathlib import Path
 import sys
@@ -42,6 +43,17 @@ from .oturum import (
 
 YEREL_HOSTLAR = {"127.0.0.1", "localhost", "::1"}
 VARSAYILAN_WEB_DIST = DEPO_KOKU / "uygulama" / "web" / "dist"
+
+# Python dosya türünü Windows kayıt defterinden de okur; başka bir program `.css` kaydını bozmuşsa
+# tarayıcı tasarımı uygulamaz, `.js` kaydı bozuksa sayfa boş kalır. Arayüz türleri burada sabitlenir.
+WEB_DOSYA_TURLERI = {
+    ".css": "text/css",
+    ".html": "text/html",
+    ".js": "text/javascript",
+    ".png": "image/png",
+    ".svg": "image/svg+xml",
+    ".woff2": "font/woff2",
+}
 
 EKLENTI_SOZLESMESI = [
     {
@@ -136,6 +148,9 @@ def uygulama_olustur(
     `model_hazirlayici`: başlatıcının arka planda yürüttüğü Ollama kurulumu ve model indirmesi;
     durumu `/api/elyazisi/durum` içinde `hazirlik` olarak döner (#163).
     """
+    for uzanti, tur in WEB_DOSYA_TURLERI.items():
+        mimetypes.add_type(tur, uzanti)
+
     app = FastAPI(
         title="Anket Tarama Yerel Uygulaması",
         version="0.1.0",
