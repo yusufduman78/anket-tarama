@@ -28,6 +28,7 @@ from typing import Callable
 import certifi
 
 from prototip.elyazisi.motor import VARSAYILAN_ACIK_MODEL, VARSAYILAN_KISA_MODEL, ollama_modellerini_listele
+from prototip.yerel_ag import yerel_ac
 
 from .ollama_baslatici import ollama_komutu_bul, ollama_sunucusunu_baslat
 
@@ -68,7 +69,7 @@ def model_cek(model: str, ilerleme: Ilerleme, url: str = OLLAMA_URL) -> None:
         method="POST",
     )
     katmanlar: dict[str, tuple[int, int]] = {}
-    with urllib.request.urlopen(istek, timeout=60) as yanit:
+    with yerel_ac(istek, timeout=60) as yanit:
         for satir in yanit:
             if not satir.strip():
                 continue

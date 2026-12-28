@@ -15,9 +15,9 @@ import sys
 import threading
 import time
 import traceback
-import urllib.error
-import urllib.request
 import webbrowser
+
+from prototip.yerel_ag import yerel_ac
 
 ANA_MAKINE = "127.0.0.1"
 ILK_PORT = 8000
@@ -38,7 +38,7 @@ def gunluk_ac(klasor: Path) -> Path:
 def anket_tarama_mi(url: str, zaman_asimi_sn: float = 2.0) -> bool:
     """Bu adreste çalışan, arayüzü hazır bir Anket Tarama sunucusu var mı?"""
     try:
-        with urllib.request.urlopen(f"{url}/api/saglik", timeout=zaman_asimi_sn) as yanit:
+        with yerel_ac(f"{url}/api/saglik", timeout=zaman_asimi_sn) as yanit:
             bilgi = json.load(yanit)
     except (OSError, ValueError):
         return False

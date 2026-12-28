@@ -105,14 +105,14 @@ class ModelHazirlayiciTesti(unittest.TestCase):
         ]
         govde = io.BytesIO(b"".join(json.dumps(s).encode() + b"\n" for s in satirlar))
         olcumler = []
-        with mock.patch.object(mh.urllib.request, "urlopen", return_value=mock.MagicMock(__enter__=lambda s: govde)):
+        with mock.patch.object(mh, "yerel_ac", return_value=mock.MagicMock(__enter__=lambda s: govde)):
             mh.model_cek("m", lambda inen, toplam: olcumler.append((inen, toplam)))
         self.assertEqual(olcumler[-1], (150, 150))
         self.assertEqual(olcumler[0], (40, 100))
 
     def test_model_cek_hatayi_bildirir(self) -> None:
         govde = io.BytesIO(b'{"error": "model yok"}\n')
-        with mock.patch.object(mh.urllib.request, "urlopen", return_value=mock.MagicMock(__enter__=lambda s: govde)):
+        with mock.patch.object(mh, "yerel_ac", return_value=mock.MagicMock(__enter__=lambda s: govde)):
             with self.assertRaisesRegex(RuntimeError, "model yok"):
                 mh.model_cek("m", lambda *_: None)
 

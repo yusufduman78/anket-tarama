@@ -14,12 +14,12 @@ import sys
 import threading
 import time
 import urllib.error
-import urllib.request
 import webbrowser
 
 import uvicorn
 
 from prototip.elyazisi.motor import ollama_modellerini_listele
+from prototip.yerel_ag import yerel_ac
 
 from .api.model_hazirlik import ModelHazirlayici, eksik_modeller
 from .api.oturum import DEPO_KOKU, varsayilan_oturum_koku
@@ -86,7 +86,7 @@ def _tarayiciyi_hazir_olunca_ac(url: str, zaman_asimi_sn: float = 15.0) -> threa
         saglik_url = f"{url}/api/saglik"
         while time.monotonic() < bitis:
             try:
-                with urllib.request.urlopen(saglik_url, timeout=1.0) as yanit:
+                with yerel_ac(saglik_url, timeout=1.0) as yanit:
                     if yanit.status == 200:
                         webbrowser.open(url)
                         return

@@ -18,7 +18,6 @@ import platform
 import subprocess
 import sys
 import tempfile
-import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -27,6 +26,7 @@ import cv2
 from prototip.olcek import hizalama, sablon_hazirla
 from prototip.olcek import okuyucu as olcek_okuyucu
 from prototip.sozlesme import okuyucu as sozlesme_okuyucu
+from prototip.yerel_ag import yerel_ac
 
 from . import okuyucu
 from .kirpici import ACIK_ALAN_KODLARI, UST_ALAN_KODLARI
@@ -77,7 +77,7 @@ def klasor_hazirla(klasor: Path) -> dict:
 
 def _ollama_json(url: str, yol: str) -> dict | None:
     try:
-        with urllib.request.urlopen(url.rstrip("/") + yol, timeout=3) as yanit:
+        with yerel_ac(url.rstrip("/") + yol, timeout=3) as yanit:
             return json.loads(yanit.read().decode("utf-8"))
     except Exception:
         return None
