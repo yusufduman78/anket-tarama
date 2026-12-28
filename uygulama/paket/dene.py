@@ -1,5 +1,6 @@
-"""Derlenmiş uygulamayı uçtan uca dene: açılış, form basma, stüdyo, okuma, karar ve Excel (#163).
+"""Derlenmiş uygulamayı uçtan uca dene: açılış, tarayıcıda arayüz, form basma, stüdyo, okuma, karar ve Excel (#163).
 
+    python -m pip install -r requirements-deneme.txt
     python uygulama/paket/dene.py "<Anket Tarama çalıştırılabilir dosyası>"
 
 Uygulama Python'u göremeyen bir ortamla ve geçici oturum klasörüyle açılır; Ollama'ya dokunulmaz.
@@ -17,6 +18,8 @@ import time
 import zipfile
 
 import httpx
+
+from tarayici_dene import TARAYICILAR, arayuzu_dene
 
 KOK = Path(__file__).resolve().parents[2]
 TARAMALAR = KOK / "docs" / "arastirma" / "pilot-ornekleri" / "tarama-2026-12-09"
@@ -108,6 +111,8 @@ def main() -> int:
                         assert time.monotonic() - bas < 90, "uygulama açılmadı"
                         time.sleep(0.5)
                 print(f"açılış: {time.monotonic() - bas:.1f} sn")
+                for kanal in TARAYICILAR:
+                    arayuzu_dene(f"http://127.0.0.1:{PORT}", kanal)
                 dene(c)
         except BaseException:
             gunluk = Path(gecici) / "veri" / "gunluk.txt"

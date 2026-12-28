@@ -13,7 +13,7 @@ Paketler imzasızdır; yalnız bu deponun Releases bölümünden indirin. Uygula
 
 Dağıtılan bileşenlerin lisansları pakete derlemede girer: Python tarafı `UCUNCU-TARAF.md` envanterinde, web arayüzü `uygulama/web/dist/lisanslar.txt` dosyasında (ZIP'te de var). Lisans metni bulunamayan bileşen derlemeyi durdurur.
 
-Derleme: `python -m pip install -r requirements-derleme.txt`, ardından `python -m uygulama.uygulama_derle v0.2` (Node.js, Windows'ta ayrıca Inno Setup 6 gerekir). Yayımlanacak dosyaları "Masaüstü uygulaması" CI işi derler ve dener; yerel macOS derlemesi yalnız kendi macOS sürümünüzde çalışabilir.
+Derleme: `python -m pip install -r requirements-derleme.txt`, ardından `python -m uygulama.uygulama_derle v0.2` (Node.js, Windows'ta ayrıca Inno Setup 6 gerekir). Yayımlanacak dosyaları "Masaüstü uygulaması" CI işi derler, kurar ve gerçek tarayıcıda (Windows'ta Chrome ve Edge, macOS'ta Chrome) dener; yerel macOS derlemesi yalnız kendi macOS sürümünüzde çalışabilir.
 
 ## Hızlı Başlatma (Tek Komut / Çift Tık, `#98`)
 
