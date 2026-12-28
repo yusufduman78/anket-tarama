@@ -26,7 +26,7 @@ Web arayüzü eksik veya eskiyse otomatik derler, yalnızca bu bilgisayardan eri
 
 - **Backend (`uygulama/api/`):** Yalnızca `127.0.0.1` üzerinde çalışan `FastAPI + Uvicorn` sunucusu. Mevcut `prototip/sozlesme/`, `prototip/elyazisi/` (opsiyonel yerel Ollama / hibrit el yazısı), `prototip/birlesik/` (`sozlesme_form_oku`, `disa_aktar`) ve `prototip/inceleme/` (`IncelemeDeposu`) modüllerini doğrudan çağırır.
 - **Frontend (`uygulama/web/`):** Çevrimdışı çalışan (`http/https` haricî CDN yok) `React + TypeScript + Vite + Tailwind CSS` arayüzü.
-- **Gizlilik (#19):** Sunucu yalnızca loopback (`127.0.0.1`, `localhost`, `::1`) arayüzünü ve `TrustedHostMiddleware` üzerinden yalnızca bu `Host` başlıklarını kabul eder. Tarama oturumları bulut eşitlemesinden (OneDrive/iCloud) kaçınmak için depo dışında yerel uygulama verisi klasöründe (Windows: `%LOCALAPPDATA%\anket-tarama\oturumlar`, macOS: `~/Library/Application Support/anket-tarama/oturumlar`; `--oturum-klasoru` ile değiştirilebilir) tutulur ve kurum dışına gönderilmez.
+- **Gizlilik (#19):** Sunucu yalnızca loopback (`127.0.0.1`, `localhost`, `::1`) arayüzünü ve `TrustedHostMiddleware` üzerinden yalnızca bu `Host` başlıklarını kabul eder. Tarama oturumları bulut eşitlemesinden (OneDrive/iCloud) kaçınmak için depo dışında yerel uygulama verisi klasöründe (Windows: `%LOCALAPPDATA%\anket-tarama\oturumlar`, macOS: `~/Library/Application Support/anket-tarama/oturumlar`; `--oturum-klasoru` ile değiştirilebilir) tutulur ve kurum dışına gönderilmez. Ollama'ya ve uygulamanın kendi sunucusuna giden istekler sistemin vekil sunucu (proxy) ayarını kullanmaz.
 
 ## Gereksinimler
 

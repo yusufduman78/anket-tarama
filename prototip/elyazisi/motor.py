@@ -20,6 +20,7 @@ from typing import Protocol
 import cv2
 import numpy as np
 
+from ..yerel_ag import yerel_ac
 from .kirpici import on_isle_el_yazisi
 
 YEREL_SUNUCULAR = {"localhost", "127.0.0.1", "::1"}
@@ -294,7 +295,7 @@ class OllamaMotoru:
             method="POST",
         )
         try:
-            with urllib.request.urlopen(req, timeout=self.zaman_asimi) as resp:
+            with yerel_ac(req, timeout=self.zaman_asimi) as resp:
                 return json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as exc:
             # Eski Ollama sürümleri 'think' parametresini desteklemezse 400 dönebilir -> yeniden dene.
@@ -463,7 +464,7 @@ def ollama_modellerini_listele(
         )
     req = urllib.request.Request(f"{url.rstrip('/')}/api/tags", method="GET")
     try:
-        with urllib.request.urlopen(req, timeout=zaman_asimi) as resp:
+        with yerel_ac(req, timeout=zaman_asimi) as resp:
             veri = json.loads(resp.read().decode("utf-8"))
     except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError):
         return False, []

@@ -316,7 +316,7 @@ class ElYazisiTestleri(unittest.TestCase):
 
         motor = OllamaMotoru(model="qwen3.5:4b", think=False)
         kutu = np.full((40, 120), 255, dtype=np.uint8)
-        with mock.patch("prototip.elyazisi.motor.urllib.request.urlopen", side_effect=_sahte_urlopen):
+        with mock.patch("prototip.elyazisi.motor.yerel_ac", side_effect=_sahte_urlopen):
             sonuc = motor.oku_kirpim(kutu, "UST_BOLUM", "ust_bilgi")
 
         self.assertIs(gonderilen[0]["think"], False)
@@ -434,7 +434,7 @@ class ElYazisiTestleri(unittest.TestCase):
             "sayfalar": [{"indeks": 0, "tip": 2, "kirpimlar": [kirpim], "notlar": []}],
         }
         with mock.patch(
-            "prototip.elyazisi.motor.urllib.request.urlopen",
+            "prototip.elyazisi.motor.yerel_ac",
             return_value=_SahteYanit({"response": "Yarım kalan", "done_reason": "length"}),
         ):
             with mock.patch("prototip.elyazisi.okuyucu.kirp", return_value=sahte_kirpma):
@@ -459,7 +459,7 @@ class ElYazisiTestleri(unittest.TestCase):
             "girdi": "sentetik.pdf", "sayfa_sayisi": 1,
             "sayfalar": [{"indeks": 0, "tip": 1, "kirpimlar": [k_ust], "notlar": []}],
         }
-        with mock.patch("prototip.elyazisi.motor.urllib.request.urlopen", side_effect=lambda *a, **kw: next(yanitlar)):
+        with mock.patch("prototip.elyazisi.motor.yerel_ac", side_effect=lambda *a, **kw: next(yanitlar)):
             with mock.patch("prototip.elyazisi.okuyucu.kirp", return_value=sahte_ust):
                 s_duz = oku("sentetik.pdf", motor=motor_duz, sayfa_gruplamasi="doğrulanmış")
         k_kayit = {a["alan_kodu"]: a for a in s_duz["alanlar"]}["UST_UYRUK"]
@@ -561,13 +561,13 @@ class ElYazisiTestleri(unittest.TestCase):
             def __exit__(self, *args):
                 return False
 
-        with mock.patch("prototip.elyazisi.motor.urllib.request.urlopen", return_value=_SahteTags()):
+        with mock.patch("prototip.elyazisi.motor.yerel_ac", return_value=_SahteTags()):
             ok, modeller = ollama_modellerini_listele()
         self.assertTrue(ok)
         self.assertEqual(modeller, ["b:1", "qwen3.5:4b"])
 
         with mock.patch(
-            "prototip.elyazisi.motor.urllib.request.urlopen",
+            "prototip.elyazisi.motor.yerel_ac",
             side_effect=urllib.error.URLError("kapalı"),
         ):
             ok_hata, modeller_hata = ollama_modellerini_listele()
