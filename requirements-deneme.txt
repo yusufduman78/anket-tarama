@@ -1,0 +1,4 @@
+# Derlenmiş paketi denemek için (uygulama/paket/dene.py). Uygulamayı çalıştırmak veya derlemek için gerekmez;
+# pakete girmemesi için derlemeden sonra kurulur.
+httpx>=0.27
+playwright==1.66.1
