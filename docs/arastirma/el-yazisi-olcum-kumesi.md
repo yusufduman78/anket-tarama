@@ -75,7 +75,7 @@ Formlar tek PDF olarak, karışık sırada taranabilir:
 .\.venv\Scripts\python.exe -m prototip.elyazisi.doldurma_paketi bol --paket paket --tarama tarama.pdf
 ```
 
-Sayfalar nüsha koduna göre ayrılır, `gelistirme/` ve `kor/` klasörleri `beklenen.json` ile birlikte yazılır. Eksik, iki kez taranmış veya okunamayan sayfalar ekranda bildirilir ve kümeye alınmaz. Anahtar düzeltilince aynı komut yeniden çalıştırılır.
+Sayfalar nüsha koduna göre ayrılır. `gelistirme/` ve `kor/` klasörleri yalnız o koşuda tamamlanan formlarla yazılır. Eksik, hiç taranmamış, yinelenmiş veya okunamayan formlar raporlanır ve komut 2 koduyla çıkar. Tam formlar yine işlenir. Anahtar veya tarama düzeltilince önceki ölçümü korumak için `--hedef ikinci-olcum` gibi yeni bir çıktı klasörü kullanın.
 
 ### Tarama
 

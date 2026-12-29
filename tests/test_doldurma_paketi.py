@@ -133,6 +133,33 @@ class PaketTestleri(unittest.TestCase):
                 self.assertEqual(dp.main(["uret", "--hedef", hedef, "--yazan", "1", "--kor", "0"]), 0)
                 self.assertEqual(dp.main(["uret", "--hedef", hedef]), 1)
 
+    def test_ikinci_bolme_onceki_kor_kumeyi_kullanmaz(self):
+        with tempfile.TemporaryDirectory() as td:
+            kok = Path(td)
+            paket = kok / "paket"
+            dp.paket_uret(paket, yazan=2, kor=1)
+            taramalar = []
+            with pymupdf.open(paket / "formlar.pdf") as kaynak:
+                for i, sayfalar in enumerate(((0, 1, 8, 9), (0, 1))):
+                    tarama = kok / f"tarama-{i}.pdf"
+                    with pymupdf.open() as cikti:
+                        for s in sayfalar:
+                            cikti.insert_pdf(kaynak, from_page=s, to_page=s)
+                        cikti.save(tarama)
+                    taramalar.append(tarama)
+            ilk = dp.tarama_bol(paket, taramalar[:1])
+            self.assertEqual(ilk["yazilan"], ["F-01", "F-05"])
+            with self.assertRaises(FileExistsError):
+                dp.tarama_bol(paket, taramalar[1:])
+            hedef = kok / "yeni-olcum"
+            with contextlib.redirect_stdout(io.StringIO()):
+                kod = dp.main(["bol", "--paket", str(paket), "--tarama", str(taramalar[1]),
+                               "--hedef", str(hedef)])
+            self.assertEqual(kod, 2)
+            self.assertFalse((hedef / dp.KOR).exists())
+            self.assertEqual(len(kiyasla.klasor_hazirla(hedef / dp.GELISTIRME)["formlar"]), 1)
+            self.assertEqual(len(kiyasla.klasor_hazirla(paket / dp.KOR)["formlar"]), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

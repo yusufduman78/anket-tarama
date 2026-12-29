@@ -226,9 +226,12 @@ def paket_uret(hedef: Path, **ayar) -> dict:
 
 # --------------------------------------------------------------------------- taramayı ayırma
 
-def tarama_bol(paket: Path, taramalar: list[Path]) -> dict:
+def tarama_bol(paket: Path, taramalar: list[Path], hedef: Path | None = None) -> dict:
     """Sayfaları nüsha koduna göre formlara ayırır. Eksik ya da çift sayfalı form yazılmaz, raporda görünür."""
     plan = json.loads((paket / "anahtar.json").read_text(encoding="utf-8"))
+    hedef = paket if hedef is None else hedef
+    if any((hedef / kisim).exists() for kisim in (GELISTIRME, KOR)):
+        raise FileExistsError(f"{hedef} önceki bölme çıktısı içeriyor. Yeni bir --hedef seçin.")
     geometri_adi, bos_adi = SABLONLAR[plan["sablon_surumu"]]
     sozlesme = sozlesme_okuyucu.sozlesme_yukle(ADAY_FORM_KLASORU / geometri_adi, ADAY_FORM_KLASORU / bos_adi)
     toplam = sozlesme.geometri["toplam_sayfa"]
@@ -254,8 +257,8 @@ def tarama_bol(paket: Path, taramalar: list[Path]) -> dict:
         elif len(sayfalar) < toplam:
             rapor["eksik"].append(ad)
         else:
-            klasor = paket / kayit["kisim"]
-            klasor.mkdir(exist_ok=True)
+            klasor = hedef / kayit["kisim"]
+            klasor.mkdir(parents=True, exist_ok=True)
             dosya = f"form-{ad.removeprefix('F-')}.pdf"
             with pymupdf.open() as cikti:
                 for no in sorted(sayfalar):
@@ -268,7 +271,7 @@ def tarama_bol(paket: Path, taramalar: list[Path]) -> dict:
             k["yazanlar"][ad], k["dosyalar"][ad], k["referans_formlar"][ad] = kayit["yazan"], dosya, kayit["alanlar"]
             rapor["yazilan"].append(ad)
     for kisim, bek in kisimlar.items():
-        (paket / kisim / "beklenen.json").write_text(json.dumps(bek, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        (hedef / kisim / "beklenen.json").write_text(json.dumps(bek, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return rapor
 
 
@@ -287,19 +290,20 @@ def main(argv: list[str] | None = None) -> int:
     b = alt.add_parser("bol", help="taramayı formlara ayır ve ölçüm klasörlerini yaz")
     b.add_argument("--paket", type=Path, required=True)
     b.add_argument("--tarama", type=Path, action="append", required=True)
+    b.add_argument("--hedef", type=Path, help="bölme çıktısı için yeni klasör (varsayılan: paket klasörü)")
     a = ap.parse_args(argv)
     try:
         if a.komut == "uret":
             plan = paket_uret(a.hedef, yazan=a.yazan, kor=a.kor, tohum=a.tohum, ilk_no=a.ilk_no, isaret=a.isaret)
             print(f"{len(plan['formlar'])} form hazır: {a.hedef}")
             return 0
-        rapor = tarama_bol(a.paket, a.tarama)
+        rapor = tarama_bol(a.paket, a.tarama, a.hedef)
     except (ValueError, OSError, RuntimeError) as exc:
         print(f"Hata: {exc}", file=sys.stderr)
         return 1
     for ad, deger in rapor.items():
         print(f"{ad}: {len(deger)}" + (f" ({', '.join(map(str, deger))})" if deger and ad != "yazilan" else ""))
-    return 0 if not any(rapor[k] for k in ("eksik", "cift", "okunamayan", "listede_olmayan")) else 2
+    return 2 if any(rapor[k] for k in ("eksik", "cift", "taranmayan", "okunamayan", "listede_olmayan")) else 0
 
 
 if __name__ == "__main__":
