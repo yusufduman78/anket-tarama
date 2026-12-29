@@ -3,7 +3,10 @@ from __future__ import annotations
 
 import csv
 import json
+import shutil
+import tempfile
 import threading
+from collections.abc import Callable, Iterable
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -372,18 +375,19 @@ class IncelemeDeposu:
             b_satirlari.append(satir)
         return b_satirlari
 
-    def _disa_aktar_kilitli(self) -> None:
-        with open(self.cikti_klasoru / "katman_a.jsonl", "w", encoding="utf-8") as f:
+    def _disa_aktar_kilitli(self, klasor: Path | None = None) -> None:
+        hedef = self.cikti_klasoru if klasor is None else klasor
+        with open(hedef / "katman_a.jsonl", "w", encoding="utf-8") as f:
             for s in self.satirlar:
                 f.write(json.dumps(s, ensure_ascii=False) + "\n")
-        _csv_yaz(self.cikti_klasoru / "katman_a.csv", KATMAN_A_SUTUNLARI, self.satirlar)
+        _csv_yaz(hedef / "katman_a.csv", KATMAN_A_SUTUNLARI, self.satirlar)
         _csv_yaz(
-            self.cikti_klasoru / "inceleme_kuyrugu.csv",
+            hedef / "inceleme_kuyrugu.csv",
             INCELEME_KUYRUGU_SUTUNLARI,
             self._kuyruk_olustur(),
         )
         _csv_yaz(
-            self.cikti_klasoru / "katman_b.csv",
+            hedef / "katman_b.csv",
             self._katman_b_sutunlari(),
             self._katman_b_satirlari(),
         )
@@ -527,36 +531,124 @@ class IncelemeDeposu:
                     else "incelemede onaylandi"
                 )
 
-            onceki = {k: hedef.get(k) for k in KARAR_DURUM_ALANLARI}
-            kapanis = _utc_simdi()
-            sonraki = {
-                "inceleme_karari": yeni_karar,
-                "durum": yeni_durum,
-                "son_deger": yeni_deger,
-                "duzelten_kullanici": operator.strip(),
-                "duzeltme_zamani_utc": _utc_metin(kapanis),
-            }
             # Günlük yazılabilirse kararı belleğe ve Katman A/B çıktılarına uygula.
-            acilis, sure = _karar_suresi(acilis_utc, kapanis)
-            self._gunluge_yaz({
-                "tur": "karar",
-                "form_id": form_id,
-                "alan_kodu": alan_kodu,
-                "islem": islem,
-                "operator": operator.strip(),
-                "acilis_utc": acilis,
-                "kapanis_utc": _utc_metin(kapanis),
-                "sure_sn": sure,
-                "onceki": onceki,
-                "sonraki": sonraki,
-            })
-            hedef.update(sonraki)
+            kayit = self._karar_kaydi(
+                hedef, islem, operator, acilis_utc, yeni_karar, yeni_durum, yeni_deger,
+            )
+            self._gunluge_yaz(kayit)
+            hedef.update(kayit["sonraki"])
             self._disa_aktar_kilitli()
             return dict(hedef)
 
+    @staticmethod
+    def _karar_kaydi(
+        hedef: dict, islem: str, operator: str, acilis_utc: str | None,
+        karar: str, durum: str | None, deger: str | None,
+    ) -> dict:
+        kapanis = _utc_simdi()
+        kapanis_utc = _utc_metin(kapanis)
+        acilis, sure = _karar_suresi(acilis_utc, kapanis)
+        return {
+            "tur": "karar",
+            "form_id": hedef["form_id"],
+            "alan_kodu": hedef["alan_kodu"],
+            "islem": islem,
+            "operator": operator.strip(),
+            "acilis_utc": acilis,
+            "kapanis_utc": kapanis_utc,
+            "sure_sn": sure,
+            "onceki": {k: hedef.get(k) for k in KARAR_DURUM_ALANLARI},
+            "sonraki": {
+                "inceleme_karari": karar,
+                "durum": durum,
+                "son_deger": deger,
+                "duzelten_kullanici": operator.strip(),
+                "duzeltme_zamani_utc": kapanis_utc,
+            },
+        }
+
+    def el_yazisi_toplu_kaydet(
+        self, form_id: str, yanitlar: list[tuple[str, str, str]],
+        operator: str, kirpim_coz: Callable[[str], Path], acilis_utc: str | None = None,
+    ) -> int:
+        """Aynı nüshada görülmüş el yazısı önerilerini, her alanı ayrı günlükleyerek kaydet."""
+        if not operator.strip():
+            raise ValueError("Operatör kimliği boş olamaz")
+        kodlar = {kod for kod, _, _ in yanitlar}
+        if not yanitlar or len(kodlar) != len(yanitlar):
+            raise ValueError("En az bir farklı alan seçin.")
+        with self._kilit:
+            hedefler = {s["alan_kodu"]: s for s in self.satirlar
+                        if s["form_id"] == form_id and s["alan_kodu"] in kodlar}
+            kararlar = []
+            for kod, beklenen, deger in yanitlar:
+                hedef = hedefler.get(kod)
+                if hedef is None or hedef["inceleme_karari"] != BEKLEYEN_KARAR:
+                    raise ValueError(f"{kod} artık incelemede beklemiyor. Listeyi yenileyin.")
+                tur, _, _ = self._alan_meta(hedef)
+                oneri = str(hedef.get("norm_deger") or hedef.get("ham_deger") or "").strip()
+                temiz = deger.strip()
+                if tur not in {"kisa_yazi", "acik_uclu"} or hedef.get("durum") != "okunabilir" or not oneri or not temiz:
+                    raise ValueError(f"{kod} toplu onaya uygun değil. Alanı tek tek inceleyin.")
+                if oneri != beklenen.strip():
+                    raise ValueError(f"{kod} önerisi değişmiş. Listeyi yenileyin.")
+                try:
+                    kirpim_coz(hedef.get("kirpim_referansi") or "")
+                except (FileNotFoundError, PermissionError, ValueError) as exc:
+                    raise ValueError(f"{kod} için inceleme görüntüsü bulunamadı.") from exc
+                degisti = temiz != oneri
+                kararlar.append(self._karar_kaydi(
+                    hedef, "duzelt" if degisti else "onayla", operator, acilis_utc,
+                    "incelemede duzeltildi" if degisti else "incelemede onaylandi", "okunabilir", temiz,
+                ))
+            for kayit in kararlar:
+                hedefler[kayit["alan_kodu"]].update(kayit["sonraki"])
+            try:
+                self._toplu_ciktilari_yaz(kararlar)
+            except OSError:
+                for kayit in kararlar:
+                    hedefler[kayit["alan_kodu"]].update(kayit["onceki"])
+                raise
+        return len(kararlar)
+
+    def _toplu_ciktilari_yaz(self, kararlar: list[dict]) -> None:
+        """Bir çıktı yazılamazsa önceki dosyaları geri koy."""
+        with tempfile.TemporaryDirectory(dir=self.cikti_klasoru) as gecici:
+            klasor = Path(gecici)
+            yedek = klasor / "onceki"
+            yedek.mkdir()
+            self._disa_aktar_kilitli(klasor)
+            gunluk = self.cikti_klasoru / INCELEME_GUNLUGU
+            if gunluk.is_file():
+                shutil.copyfile(gunluk, klasor / INCELEME_GUNLUGU)
+            self._gunluge_ekle(kararlar, klasor)
+            dosyalar = [p for p in klasor.iterdir() if p.is_file()]
+            for dosya in dosyalar:
+                mevcut = self.cikti_klasoru / dosya.name
+                if mevcut.exists():
+                    shutil.copyfile(mevcut, yedek / dosya.name)
+            degisenler = []
+            try:
+                for dosya in dosyalar:
+                    dosya.replace(self.cikti_klasoru / dosya.name)
+                    degisenler.append(dosya.name)
+            except OSError:
+                for ad in reversed(degisenler):
+                    mevcut = self.cikti_klasoru / ad
+                    eski = yedek / ad
+                    if eski.exists():
+                        eski.replace(mevcut)
+                    else:
+                        mevcut.unlink()
+                raise
+
     def _gunluge_yaz(self, kayit: dict) -> None:
-        with open(self.cikti_klasoru / INCELEME_GUNLUGU, "a", encoding="utf-8") as f:
-            f.write(json.dumps(kayit, ensure_ascii=False) + "\n")
+        self._gunluge_ekle((kayit,))
+
+    def _gunluge_ekle(self, kayitlar: Iterable[dict], klasor: Path | None = None) -> None:
+        hedef = self.cikti_klasoru if klasor is None else klasor
+        with open(hedef / INCELEME_GUNLUGU, "a", encoding="utf-8") as f:
+            f.write("".join(json.dumps(kayit, ensure_ascii=False) + "\n" for kayit in kayitlar))
 
     def gunluk(self) -> list[dict]:
         """İnceleme günlüğünü (karar süreleri ve geri almalar) sırayla döndür."""
