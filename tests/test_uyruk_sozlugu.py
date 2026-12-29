@@ -130,5 +130,16 @@ class UyrukSozluguTestleri(unittest.TestCase):
         self.assertEqual(oturum.SOZLUKLER["UST_UYRUK"], list(ULKELER))
 
 
+class UyrukBasligiTestleri(unittest.TestCase):
+    def test_basligi_degistirilen_alana_ulke_listesi_uygulanmaz(self):
+        from prototip.elyazisi.okuyucu import alan_sozlugu
+        from prototip.elyazisi.sozluk import varsayilan_sozlukler
+
+        sozlukler = varsayilan_sozlukler()
+        for etiket in (None, "Uyruk", "UYRUĞU:"):
+            self.assertEqual(alan_sozlugu(sozlukler, "UST_UYRUK", etiket), sozlukler["UST_UYRUK"], etiket)
+        self.assertIsNone(alan_sozlugu(sozlukler, "UST_UYRUK", "Doğduğunuz şehir"))
+
+
 if __name__ == "__main__":
     unittest.main()

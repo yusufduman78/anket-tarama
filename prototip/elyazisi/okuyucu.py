@@ -238,8 +238,8 @@ def sozluk_eslestir(
 
 
 def alan_sozlugu(sozlukler: dict[str, list[str]], kod: str, etiket: str | None) -> list[str] | None:
-    """Kurum listesini seçerken kâğıttaki bölüm/program başlığını dikkate al."""
-    if kod in {"UST_BOLUM", "UST_PROGRAM"}:
+    """Hazır listeyi seçerken kâğıttaki alan başlığını dikkate al (başlığı değiştirilen alana liste uygulanmaz)."""
+    if kod in {"UST_BOLUM", "UST_PROGRAM", "UST_UYRUK"}:
         bilinen = bilinen_alan(kod, etiket)
         return sozlukler.get(bilinen) if bilinen is not None else None
     return sozlukler.get(kod)
