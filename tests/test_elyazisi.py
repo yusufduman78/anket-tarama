@@ -37,6 +37,7 @@ from prototip.elyazisi import (
     wer,
 )
 from prototip.elyazisi.kirpici import ACIK_ALAN_KODLARI, UST_ALAN_KODLARI, AlanKirpimi, _bos_kontrol
+from prototip.elyazisi.motor import kisa_alan_komutu
 from prototip.elyazisi.olc import senaryo_degerlendir
 from prototip.olcek import hizalama, sablon_hazirla
 from prototip.olcek import okuyucu as olcek_okuyucu
@@ -398,6 +399,11 @@ class ElYazisiTestleri(unittest.TestCase):
 
     def test_vlm_metin_temizle_figure_ve_yanki_korur(self):
         self.assertEqual(vlm_metin_temizle("<figure/>"), "")
+        self.assertEqual(vlm_metin_temizle("<header></header>"), "")
+        self.assertEqual(vlm_metin_temizle("<header>Adli Bilişim</header>"), "Adli Bilişim")
+        for kod in ("UST_BOLUM", "UST_PROGRAM", "UST_UYRUK"):
+            self.assertEqual(vlm_metin_temizle(kisa_alan_komutu(kod)), "")
+        self.assertEqual(vlm_metin_temizle(kisa_alan_komutu("UST_KURUM", "Çalıştığınız kurum")), "")
         self.assertEqual(
             vlm_metin_temizle(
                 "Bu görselde bir anket formunun açık uçlu yanıt kutusuna yazılmış Türkçe el yazısı var. "
