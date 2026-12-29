@@ -7,6 +7,7 @@ import {
   type FormTanimi,
   type KayitliSablon,
   sablonDosyaUrl,
+  type Secenek,
   type Soru,
   type Sorun,
   type SoruTuru,
@@ -16,7 +17,7 @@ import {
   studyoKaydet,
   studyoOnizle,
 } from "../api";
-import { SORU_GRUPLARI, type SoruGrubu, soruEkle, taslakAc, taslakGecerli } from "../tanim";
+import { secenekAdi, secenekAdiYaz, secenekEkle, SORU_GRUPLARI, type SoruGrubu, soruEkle, taslakAc, taslakGecerli, UST_BILGI_EN_COK_SECENEK } from "../tanim";
 
 interface Props {
   onSablonKaydedildi: () => void;
@@ -348,7 +349,10 @@ export function SablonStudyosu({ onSablonKaydedildi, onBas }: Props) {
 
         <Bolum baslik={GRUP_BASLIKLARI.ust_alanlar.ad} sayi={tanim.ust_alanlar.length}>
           {soruListesi("ust_alanlar")}
-          {ekleDugmesi("ust_alanlar", "kisa_yazi", GRUP_BASLIKLARI.ust_alanlar.ekle)}
+          <div className="flex flex-wrap gap-2">
+            {ekleDugmesi("ust_alanlar", "kisa_yazi", GRUP_BASLIKLARI.ust_alanlar.ekle)}
+            {ekleDugmesi("ust_alanlar", "tek_secim", "Kutucuklu alan ekle")}
+          </div>
         </Bolum>
 
         <Bolum baslik={GRUP_BASLIKLARI.olcek_sorulari.ad} sayi={tanim.olcek_sorulari.length}>
@@ -447,16 +451,17 @@ function MetinKutusu({ yol, etiket, ipucu, deger, sorun, cokSatir, onDegis }: Me
   );
 }
 
-interface SecenekProps {
+interface SecenekProps<S extends Secenek> {
   yol: string;
   ad: string;
-  secenekler: string[];
+  secenekler: S[];
+  enCok?: number;
   sabit?: boolean;
   sorunlar: Sorun[];
-  onDegis: (v: string[]) => void;
+  onDegis: (v: S[]) => void;
 }
 
-function SecenekListesi({ yol, ad, secenekler, sabit, sorunlar, onDegis }: SecenekProps) {
+function SecenekListesi<S extends Secenek>({ yol, ad, secenekler, enCok = 12, sabit, sorunlar, onDegis }: SecenekProps<S>) {
   return (
     <fieldset>
       <legend className="mb-1 text-xs font-medium text-slate-700">{ad}</legend>
@@ -467,7 +472,7 @@ function SecenekListesi({ yol, ad, secenekler, sabit, sorunlar, onDegis }: Secen
             <li key={i}>
               <div className="flex items-center gap-2">
                 <span className="w-5 text-right text-xs tabular-nums text-slate-500">{i + 1}</span>
-                <input type="text" value={s} aria-label={`${ad}, ${i + 1}. seçenek`} aria-invalid={Boolean(sorun)} onChange={(e) => onDegis(secenekler.map((x, j) => (j === i ? e.target.value : x)))} className={`${GIRDI} ${sorun ? "border-amber-600" : "border-slate-300"}`} />
+                <input type="text" value={secenekAdi(s)} aria-label={`${ad}, ${i + 1}. seçenek`} aria-invalid={Boolean(sorun)} onChange={(e) => onDegis(secenekler.map((x, j) => (j === i ? secenekAdiYaz(x, e.target.value) : x)))} className={`${GIRDI} ${sorun ? "border-amber-600" : "border-slate-300"}`} />
                 {!sabit && (
                   <button type="button" disabled={secenekler.length <= 2} onClick={() => onDegis(secenekler.filter((_, j) => j !== i))} aria-label={`${i + 1}. seçeneği sil`} className="rounded p-1 text-slate-500 hover:bg-slate-100 disabled:opacity-30"><X className="h-4 w-4" aria-hidden="true" /></button>
                 )}
@@ -477,8 +482,8 @@ function SecenekListesi({ yol, ad, secenekler, sabit, sorunlar, onDegis }: Secen
           );
         })}
       </ol>
-      {!sabit && secenekler.length < 12 && (
-        <button type="button" onClick={() => onDegis([...secenekler, ""])} className="ml-7 mt-1.5 text-xs font-semibold text-marka-800 hover:underline">Seçenek ekle</button>
+      {!sabit && secenekler.length < enCok && (
+        <button type="button" onClick={() => onDegis(secenekEkle(secenekler))} className="ml-7 mt-1.5 text-xs font-semibold text-marka-800 hover:underline">Seçenek ekle</button>
       )}
     </fieldset>
   );
@@ -537,7 +542,7 @@ function SoruSatiri({ soru, yol, sira, tur, metinAnahtari, yanitYerlesimi, secil
             </div>
           )}
           {soru.secenekler && (
-            <SecenekListesi yol={`${yol}/secenekler`} ad="Seçenekler" secenekler={soru.secenekler} sabit={soru.soru_turu === "evet_hayir"} sorunlar={sorunlar} onDegis={(v) => onDegis({ secenekler: v })} />
+            <SecenekListesi yol={`${yol}/secenekler`} ad="Seçenekler" secenekler={soru.secenekler} enCok={yol.startsWith("ust_alanlar/") ? UST_BILGI_EN_COK_SECENEK : undefined} sabit={soru.soru_turu === "evet_hayir"} sorunlar={sorunlar} onDegis={(v) => onDegis({ secenekler: v })} />
           )}
           {soru.soru_turu === "kutucuklu_sayi" && (
             <label className="flex items-center gap-2 text-xs text-slate-700">

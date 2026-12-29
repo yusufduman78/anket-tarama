@@ -482,12 +482,15 @@ export function onizlemeGetir(oturumId: string, signal?: AbortSignal, formId?: s
   return jsonIstek<OnizlemeVerisi>(`/api/oturumlar/${encodeURIComponent(oturumId)}/onizleme${q}`, { signal });
 }
 
+/** Hazır formlarda seçeneğin kodu da yazılıdır; kod kayda geçen değerdir, ad değişince değişmez. */
+export type Secenek = string | { kod: string; etiket: string };
+
 export interface Soru {
   alan_kodu: string;
   soru_turu?: string;
   metin?: string;
   etiket?: string;
-  secenekler?: string[];
+  secenekler?: Secenek[];
   hane_sayisi?: number;
   hane_etiketleri?: string[];
   yanit_satir_sayisi?: 2 | 3 | 5 | 8;

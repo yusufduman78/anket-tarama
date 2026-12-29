@@ -38,6 +38,7 @@ if str(URETICI_KLASORU) not in sys.path:
 import aday_form_uret as uretici  # noqa: E402
 from soru_turleri import EK_SORU_DOGRULAYICILAR  # noqa: E402
 from soru_turleri.acik_uclu import BASLIK_PUNTO, GIZLILIK_NOTU_X_MM, yerlesim_sorunlari  # noqa: E402
+from soru_turleri.kisa_yazi import UST_SECIM_EN_COK, ust_secim_mi, ust_secim_sigar_mi  # noqa: E402
 from soru_turleri.ortak import ICERIK_X0_MM, ICERIK_X1_MM, MM  # noqa: E402
 
 ONIZLEME_DPI = 110
@@ -221,6 +222,8 @@ def _soru_sorunlari(soru: dict, sabit_tur: str | None, anahtar: str, yol: str, a
     metin_var = isinstance(metin, str) and bool(metin.strip())
     if not metin_var:
         sorunlar.append(_sorun(f"{yol}/{anahtar}", "Soru metni boş olamaz.", alan))
+    if sabit_tur == "kisa_yazi":
+        return sorunlar + _ust_bilgi_sorunlari(soru, yol, alan)
     if tur == "acik_uclu":
         sorunlar.extend(_sorun(f"{yol}/{alan_adi}", mesaj, alan)
                         for alan_adi, mesaj in yerlesim_sorunlari(soru))
@@ -238,6 +241,22 @@ def _soru_sorunlari(soru: dict, sabit_tur: str | None, anahtar: str, yol: str, a
             dogrulayici(soru)
         except (TypeError, ValueError) as exc:
             sorunlar.append(_sorun(yol, str(exc), alan))
+    return sorunlar
+
+
+def _ust_bilgi_sorunlari(soru: dict, yol: str, alan: str | None) -> list[dict]:
+    """Üst bilgide el yazısı kutusu ya da yan yana kutucuklu tek seçim olabilir (#176)."""
+    tur = soru.get("soru_turu")
+    if tur in (None, "kisa_yazi"):
+        return []
+    if not isinstance(tur, str) or not ust_secim_mi(soru):
+        return [_sorun(f"{yol}/soru_turu", f"Üst bilgide kullanılamayan soru türü: {tur!r}", alan)]
+    secenekler = soru.get("secenekler")
+    if not isinstance(secenekler, list) or not 2 <= len(secenekler) <= UST_SECIM_EN_COK:
+        return [_sorun(yol, f"Üst bilgide 2–{UST_SECIM_EN_COK} seçenek olmalı.", alan)]
+    sorunlar = _secenek_sorunlari(secenekler, f"{yol}/secenekler", alan)
+    if not sorunlar and not ust_secim_sigar_mi(pymupdf.Font(fontfile=uretici._yazi_tipi_bul()[0]), secenekler):
+        sorunlar.append(_sorun(yol, "Seçenekler yan yana sığmıyor. Kısaltın ya da soruyu Diğer sorular'a ekleyin.", alan))
     return sorunlar
 
 
@@ -473,6 +492,10 @@ def _taslak_cizim_tanimi(tanim: dict) -> dict | None:
             if grup == "ust_alanlar":
                 if not isinstance(oge.get("etiket"), str) or not oge["etiket"].strip():
                     oge["etiket"] = "(Alan adı)"
+                if ust_secim_mi(oge):
+                    oge["secenekler"] = _taslak_secenekleri_duzelt(oge.get("secenekler"), 2, UST_SECIM_EN_COK)
+                else:
+                    oge.pop("soru_turu", None)
             else:
                 mevcut_metin = oge.get(anahtar)
                 if not isinstance(mevcut_metin, str) or not mevcut_metin.strip():

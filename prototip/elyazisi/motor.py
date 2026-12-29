@@ -138,6 +138,10 @@ _YANKI_PARCALARI = (
     "kutuda hiç yazı yoksa tamamen boş döndür",
     "yalnızca el yazısı veya basılı yanıt metnini",
     "yalnızca kutunun içindeki metni",
+    # Kısa alan komutları (`ALAN_BAGLAMI`, `kisa_alan_komutu`)
+    "bu kutu anketin '",
+    "yalnızca yazılan metni türkçe harflere",
+    "kutuda yazı yoksa boş döndür",
 )
 
 _META_BOS_IFADELER = {
@@ -171,7 +175,8 @@ _META_BOS_IFADELER = {
     "<figure>",
     "</figure>",
 }
-_FIGURE_DESEN = re.compile(r"</?figure\s*/?>", re.IGNORECASE)
+# MoganOCR boş kutuda sayfa düzeni etiketi döndürebiliyor (ör. `<header></header>`).
+_DUZEN_ETIKETI_DESEN = re.compile(r"</?(?:figure|header|footer)\s*/?>", re.IGNORECASE)
 _ONEK_DESEN = re.compile(
     r"^\s*(?:metin|yanıt|yanit|yazı|yazi|çıktı|cikti|transkript|cevap|text)\s*[:：\-]\s*",
     re.IGNORECASE,
@@ -184,7 +189,7 @@ def vlm_metin_temizle(metin: str) -> str:
     if not temiz:
         return ""
 
-    temiz = _FIGURE_DESEN.sub("", temiz).strip()
+    temiz = _DUZEN_ETIKETI_DESEN.sub("", temiz).strip()
     if not temiz:
         return ""
 
