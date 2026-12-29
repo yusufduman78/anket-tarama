@@ -16,6 +16,8 @@ export interface KartGorunumu {
   okunan: string | null;
   bekliyor: boolean;
   secenekler: SecenekTanimi[];
+  /** Kısa yazıda birbiriyle karışabilecek liste adları; yoksa boş. */
+  yakinAdaylar: string[];
   /** Sayfada işaretli görünen şıklar. */
   isaretliler: string[];
   kirpim: { goruntuUrl: string; konum: Konum; genislik: number; yukseklik: number } | { url: string } | null;
@@ -125,13 +127,44 @@ export function KararKarti({
           className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
         />
       ) : (
-        <Input
-          aria-label="Doğru değer"
-          data-karar-girdi
-          value={metinDeger}
-          onChange={(e) => onMetinDeger(e.target.value)}
-          placeholder="Kâğıtta yazanı girin"
-        />
+        <>
+          {kart.yakinAdaylar.length > 1 && (
+            <div role="group" aria-label="Benzer adlar" className="space-y-1.5">
+              <p className="text-sm text-muted-foreground">Listede benzer adlar var. Kâğıtta yazanı seçin:</p>
+              <div className="flex flex-col gap-1.5">
+                {kart.yakinAdaylar.map((ad) => {
+                  const secili = metinDeger.trim() === ad;
+                  return (
+                    <button
+                      key={ad}
+                      type="button"
+                      aria-pressed={secili}
+                      disabled={kaydediliyor}
+                      // Yalnız kutuyu doldurur; odak kutuya döner ve kayıt Enter ile yapılır.
+                      onClick={() => {
+                        onMetinDeger(ad);
+                        kap.current?.querySelector<HTMLElement>("[data-karar-girdi]")?.focus();
+                      }}
+                      className={cn(
+                        "min-h-10 rounded-lg border px-3 py-1.5 text-left text-sm transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50",
+                        secili ? "border-vurgu bg-vurgu-zemin font-medium" : "border-border hover:border-primary/50 hover:bg-muted",
+                      )}
+                    >
+                      {ad}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          <Input
+            aria-label="Doğru değer"
+            data-karar-girdi
+            value={metinDeger}
+            onChange={(e) => onMetinDeger(e.target.value)}
+            placeholder="Kâğıtta yazanı girin"
+          />
+        </>
       )}
 
       <div className="flex flex-wrap items-center gap-2">

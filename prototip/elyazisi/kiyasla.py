@@ -530,7 +530,7 @@ def main(argv=None) -> int:
     ap.add_argument("--ham-kirpim", action="store_true", help="E1 sıkı kırpma/büyütme ve kısa alan bağlamını kapat (taban kıyas)")
     ap.add_argument("--son-duzeltme", action="store_true", help="Kısa alanlara 2. katman muhafazakâr Türkçe öneri katmanı ekle")
     ap.add_argument("--duzeltme-model", default=None, help="2. katman öneri için ayrı Ollama modeli")
-    ap.add_argument("--uygulama-sozlugu", action="store_true", help="uygulamadaki kısa alan sözlüğüyle ülke önerisini ölç")
+    ap.add_argument("--uygulama-sozlugu", action="store_true", help="uygulamadaki uyruk, bölüm ve program listeleriyle öneriyi ölç")
     ap.add_argument("--kirpim-klasoru", type=Path, default=None)
     ap.add_argument("--json", type=Path, default=None, help="ayrıntılı JSON çıktı yolu")
     ap.add_argument(

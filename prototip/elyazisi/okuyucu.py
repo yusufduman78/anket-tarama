@@ -29,7 +29,7 @@ from .kirpici import (
     kirp_sozlesme,
 )
 from .motor import MetinMotoru, SadeceKirpmaMotoru, toplu_kirpim_oku
-from .sozluk import UYRUK_KISALTMALARI
+from .sozluk import BOLUM_KISALTMALARI, PROGRAM_KISALTMALARI, UYRUK_KISALTMALARI
 
 TUM_METIN_KODLARI = UST_ALAN_KODLARI + ACIK_ALAN_KODLARI
 SOZLUK_OTOMATIK_ESIK = 0.90
@@ -52,7 +52,8 @@ VARSAYILAN_KISALTMALAR = {
     "müh": "Mühendislik",
     "müh fak": "Mühendislik Fakültesi",
 }
-VARSAYILAN_KISALTMALAR.update(UYRUK_KISALTMALARI)
+# Kısaltma yalnız hedefi alanın kendi listesindeyse kullanılır.
+VARSAYILAN_KISALTMALAR.update({**UYRUK_KISALTMALARI, **BOLUM_KISALTMALARI, **PROGRAM_KISALTMALARI})
 
 
 # --------------------------------------------------------------------------- #4 metin ölçütleri
@@ -204,6 +205,42 @@ def sozluk_eslestir(
     if en_iyi is not None and en_yuksek >= SOZLUK_ONERI_ESIK:
         return en_iyi, round(en_yuksek, 4), "kisaltma_eslestirme"
     return None, round(en_yuksek, 4), "sozluk_eslesmedi"
+
+
+def yakin_adaylar(ham: str | None, adaylar: list[str] | None, en_cok: int = 4) -> list[str]:
+    """Operatöre birlikte gösterilecek, birbiriyle karışabilecek liste adları (#184).
+
+    Öneri varsa ilk sırada o, ardından ona benzeyen ya da kelimeleri onu içeren adlar gelir
+    ("Bilişim Sistemleri" / "Yönetim Bilişim Sistemleri"). Öneri yoksa yalnız okuma birkaç adın
+    içinde geçiyorsa o adlar döner. Karışacak ad yoksa liste boştur. Kayda yazılmaz.
+    """
+    if not ham or not adaylar:
+        return []
+    norm, _, gerekce = sozluk_eslestir(ham, adaylar, ocr_harflerini_esle=True)
+
+    def sade(metin: str) -> str:
+        return _anahtar_sadelestir(metin).translate(OCR_TURKCE_HARFLER)
+
+    def oran(a: str, b: str) -> float:
+        return difflib.SequenceMatcher(None, a, b).ratio()
+
+    okunan = sade(ham)
+    if norm is not None:
+        hedef = sade(norm)
+        benzer = [
+            a for a in adaylar
+            if a != norm and (
+                f" {hedef} " in f" {sade(a)} " or f" {sade(a)} " in f" {hedef} "
+                or oran(hedef, sade(a)) >= SOZLUK_ONERI_ESIK
+            )
+        ]
+        benzer.sort(key=lambda a: -oran(okunan, sade(a)))
+        return [norm, *benzer][:en_cok] if benzer else []
+    if gerekce == "sozluk_belirsiz":
+        kok = re.sub(r"(li|lu)$", "", okunan)
+        gecen = [a for a in adaylar if sade(a) == okunan or kok in sade(a).split()]
+        return gecen if 2 <= len(gecen) <= en_cok else []
+    return []
 
 
 # --------------------------------------------------------------------------- kayıt ve png yardımcısı
@@ -400,9 +437,7 @@ def _alanlari_oku(
         norm_deger = None
         gerekce = None
         if bolum == "ust_bilgi" and sozlukler and kod in sozlukler:
-            norm_deger, _, gerekce = sozluk_eslestir(
-                ham, sozlukler[kod], ocr_harflerini_esle=(kod == "UST_UYRUK")
-            )
+            norm_deger, _, gerekce = sozluk_eslestir(ham, sozlukler[kod], ocr_harflerini_esle=True)
             if norm_deger is None and ms.oneri:
                 # Listede karşılığı yoksa Türkçe düzeltme önerisi kaybolmasın.
                 norm_deger = unicodedata.normalize("NFC", ms.oneri)

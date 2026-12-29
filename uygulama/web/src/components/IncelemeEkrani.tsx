@@ -389,6 +389,7 @@ export function IncelemeEkrani({ oturumId, onOzetGuncellendi, onSonuclaraGit, on
           : secili.deger,
       bekliyor: secili.bekliyor,
       secenekler: secili.secenekler,
+      yakinAdaylar: secili.kart?.yakin_adaylar ?? [],
       // Bekleyen alanda kâğıtta işaretli görünenler, kesinleşmiş alanda son değer vurgulanır.
       isaretliler: secili.bekliyor && secili.alan ? isaretliler : (secili.deger ?? "").split(";").filter(Boolean),
       kirpim:

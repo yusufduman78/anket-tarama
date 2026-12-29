@@ -26,6 +26,7 @@ from prototip.elyazisi.motor import (
     VARSAYILAN_KISA_MODEL,
     ollama_modellerini_listele,
 )
+from prototip.elyazisi.okuyucu import yakin_adaylar
 
 from .ayarlar import AYAR_MOTORLARI, AyarDeposu, AyarHatasi
 from .baski import BaskiDefteri, BaskiHatasi
@@ -36,6 +37,7 @@ from .oturum import (
     DEPO_KOKU,
     EL_YAZISI_MOTORLARI,
     PDF_KILIDI,
+    SOZLUKLER,
     VARSAYILAN_EL_YAZISI_MOTORU,
     OkumaHazirDegil,
     OturumYoneticisi,
@@ -132,6 +134,8 @@ def _kart_zenginlestir(oturum_id: str, kart: dict) -> dict:
         if ref
         else None
     )
+    # Kayda yazılmaz; liste değişince açık oturumlarda da güncel kalır (#184).
+    zengin["yakin_adaylar"] = yakin_adaylar(kart.get("ham_deger"), SOZLUKLER.get(kart.get("alan_kodu", "")))
     return zengin
 
 
