@@ -13,6 +13,8 @@ import pymupdf
 from prototip.elyazisi import doldurma_paketi as dp
 from prototip.elyazisi import kiyasla
 from prototip.elyazisi.sozluk import varsayilan_sozlukler
+from prototip.sozlesme import isaret_ornekleri as io_
+from prototip.sozlesme import olc
 
 
 class PlanTestleri(unittest.TestCase):
@@ -88,6 +90,41 @@ class PaketTestleri(unittest.TestCase):
             hazir = kiyasla.klasor_hazirla(paket / dp.KOR)
             self.assertEqual([ad for _, _, ad in hazir["formlar"]], ["F-05"])
             self.assertEqual(set(hazir["kisa"] + hazir["acik"]), set(bek["referans_formlar"]["F-01"]))
+
+    def test_isaret_plani_istenince_eklenir_ve_ture_gore_olculur(self):
+        self.assertFalse(any("isaret" in a for f in dp.plan_uret()["formlar"].values() for a in f["alanlar"].values()))
+        geometri = json.loads((dp.ADAY_FORM_KLASORU / dp.SABLONLAR[dp.SURUM][0]).read_text(encoding="utf-8"))
+        kutular = {s["alan_kodu"]: (s["sayfa"], s["kutular"]) for s in geometri["olcek_satirlari"]}
+        self.assertEqual(len(kutular), io_.SATIR_SAYISI)
+        with tempfile.TemporaryDirectory() as td:
+            paket = Path(td) / "p"
+            plan = dp.paket_uret(paket, yazan=1, kor=0, isaret=True)
+            with pymupdf.open(paket / "yazma-listesi.pdf") as doc:
+                self.assertEqual(len(doc), 2)
+            alanlar = plan["formlar"]["F-01"]["alanlar"]
+            self.assertEqual({k for k, a in alanlar.items() if "isaret" in a}, set(kutular))
+            self.assertFalse(any("isaret" in a for a in plan["formlar"]["F-02"]["alanlar"].values()))
+            # Net satırlara doğru kutuya, çift işarete iki kutuya çarpı koy; bir net satırı bilerek yanlış işaretle.
+            tikler = [k for k, a in alanlar.items() if a.get("isaret") == "tik"]
+            with pymupdf.open(paket / "formlar.pdf") as doc:
+                for kod, a in alanlar.items():
+                    if "isaret" not in a:
+                        continue
+                    sayfa, kutu = kutular[kod]
+                    secilen = [int(a["deger"])] if a["deger"] else [1, 4] if a["isaret"] == "çift işaret" else []
+                    if kod == tikler[0]:
+                        secilen = [secilen[0] % 5 + 1]
+                    for s in secilen:
+                        olc._carpi(doc[sayfa - 1], kutu[s - 1])
+                doc.save(paket / "tarama.pdf")
+            dp.tarama_bol(paket, [paket / "tarama.pdf"])
+            sonuc = io_.olc(paket / dp.GELISTIRME)
+            self.assertEqual((sonuc["tik"]["dogru"], len(sonuc["tik"]["yanlis"])), (2, 1))
+            self.assertEqual((sonuc["X"]["dogru"], sonuc["daire"]["dogru"], sonuc["boş"]["dogru"]), (3, 3, 2))
+            self.assertEqual((sonuc["çift işaret"]["inceleme"], sonuc["çift işaret"]["yanlis"]), (2, []))
+            # Ölçek satırları el yazısı ölçümünü etkilemez.
+            self.assertFalse(any(k.startswith("OLCEK") for k in (lambda h: h["kisa"] + h["acik"])(
+                kiyasla.klasor_hazirla(paket / dp.GELISTIRME))))
 
     def test_komut_satiri(self):
         with tempfile.TemporaryDirectory() as td:

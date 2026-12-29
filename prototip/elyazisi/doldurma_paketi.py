@@ -26,6 +26,7 @@ import pymupdf
 
 from prototip.sablon.studyo import uretici
 from prototip.sozlesme import okuyucu as sozlesme_okuyucu
+from prototip.sozlesme.isaret_ornekleri import isaret_plani
 
 from .kiyasla import ADAY_FORM_KLASORU, SABLONLAR
 from .okuyucu import turkce_kucult
@@ -106,8 +107,12 @@ class _Sirayla:
         return self.kalan.pop()
 
 
-def plan_uret(yazan: int = 10, kor: int = 4, tohum: int = 184, ilk_no: int = 5001) -> dict:
-    """Kim hangi nüshaya ne yazacak. Aynı girdiler her bilgisayarda aynı planı verir."""
+def plan_uret(yazan: int = 10, kor: int = 4, tohum: int = 184, ilk_no: int = 5001,
+               isaret: bool = False) -> dict:
+    """Kim hangi nüshaya ne yazacak. Aynı girdiler her bilgisayarda aynı planı verir.
+
+    `isaret`: her kişinin ilk nüshasındaki ölçek satırlarına işaret çeşitleri de verilir (#50).
+    """
     if not 0 <= kor < yazan:
         raise ValueError("Kör kısımdaki kişi sayısı 0 ile toplam kişi sayısı arasında olmalı.")
     if not 1 <= ilk_no <= uretici.MAX_NUSHA_NO - yazan * FORM_SAYISI + 1:
@@ -140,6 +145,8 @@ def plan_uret(yazan: int = 10, kor: int = 4, tohum: int = 184, ilk_no: int = 500
                 bos = set(rng.sample(sorted(YANITLAR)[1 if sira == 0 else 0:], rng.choice((1, 2))))
                 for kod in YANITLAR:
                     alanlar[kod] = _alan(None if kod in bos else yanit[kod].al(), None, buyuk=sira == 2)
+                if isaret and sira == 0:
+                    alanlar.update(isaret_plani(random.Random(f"{tohum}-isaret-{kisi}")))
                 formlar[f"F-{len(formlar) + 1:02d}"] = {
                     "yazan": f"Y{kisi}", "kisim": kisim, "nusha_no": no, "bicim": BICIMLER[sira], "alanlar": alanlar}
     return {"sablon_surumu": SURUM, "tohum": tohum, "formlar": formlar}
@@ -157,31 +164,48 @@ def _alan(deger: str | None, norm: str | None, buyuk: bool) -> dict:
 
 # --------------------------------------------------------------------------- PDF'ler
 
+def _html_sayfasi(doc: pymupdf.Document, icerik: str) -> None:
+    bosluk, _ = doc.new_page(width=595, height=842).insert_htmlbox(
+        pymupdf.Rect(36, 30, 559, 815), icerik,
+        css="*{font-family:sans-serif;font-size:10px} h2{font-size:15px} h3{font-size:10.5px;margin:7px 0 2px} "
+            "p{margin:3px 0} td{border:0.5px solid #999;padding:1px 5px} .e{color:#555;width:110px}",
+    )
+    if bosluk < 0:
+        raise RuntimeError("Yazma listesi sayfaya sığmadı.")
+
+
 def _yazma_listesi(plan: dict, hedef: Path) -> None:
     kisiler = defaultdict(list)
     for kayit in plan["formlar"].values():
         kisiler[kayit["yazan"]].append(kayit)
     with pymupdf.open() as doc:
         for yazan, kayitlar in kisiler.items():
+            isaretli = any("talimat" in a for k in kayitlar for a in k["alanlar"].values())
+            olcek_notu = "için sonraki sayfaya bakın, orada geçmeyenler isteğe bağlıdır" if isaretli else "isteğe bağlıdır"
             parca = [f"<h2>{yazan} · Yazma listesi</h2><p>Kâğıdın altındaki numarayı bulun ve o forma aşağıdakileri "
                      "<b>aynen</b> yazın. Satırları burada göründüğü gibi bölün. Gerçek adınızı ya da numaranızı yazmayın. "
-                     "Farklı yazdığınız yer olursa buraya not edin. Ölçek ve Cinsiyet kutuları isteğe bağlıdır.</p>"
+                     f"Farklı yazdığınız yer olursa buraya not edin. Ölçek ve Cinsiyet kutuları {olcek_notu}.</p>"
                      "<p><b>Taramalar herkese açık depoda yayımlanabilir.</b> El yazınızın yayımlanmasını istemiyorsanız "
                      "doldurmayın.</p>"]
             for k in kayitlar:
                 parca.append(f"<h3>{uretici.nusha_kodu_etiketi(k['nusha_no'])} · {html.escape(k['bicim'])}</h3><table>")
                 for kod, a in k["alanlar"].items():
+                    if kod not in ETIKETLER:
+                        continue
                     metin = html.escape(a["deger"]).replace("\n", "<br>") if a["deger"] else "<i>boş bırakın</i>"
                     parca.append(f"<tr><td class='e'>{ETIKETLER[kod]}</td><td>{metin}</td></tr>")
                 parca.append("</table>")
-            sayfa = doc.new_page(width=595, height=842)
-            bosluk, _ = sayfa.insert_htmlbox(
-                pymupdf.Rect(36, 30, 559, 815), "".join(parca),
-                css="*{font-family:sans-serif;font-size:10px} h2{font-size:15px} h3{font-size:10.5px;margin:7px 0 2px} "
-                    "p{margin:3px 0} td{border:0.5px solid #999;padding:1px 5px} .e{color:#555;width:110px}",
-            )
-            if bosluk < 0:
-                raise RuntimeError(f"{yazan} yazma listesi sayfaya sığmadı.")
+            _html_sayfasi(doc, "".join(parca))
+            for k in kayitlar:
+                olcek = {kod: a for kod, a in k["alanlar"].items() if "talimat" in a}
+                if olcek:
+                    satirlar = "".join(f"<tr><td class='e'>{int(kod[-2:])}. soru</td><td>{html.escape(a['talimat'])}</td></tr>"
+                                       for kod, a in olcek.items())
+                    _html_sayfasi(doc, (
+                        f"<h2>{yazan} · Ölçek işaretleri</h2><p><b>Yalnız {uretici.nusha_kodu_etiketi(k['nusha_no'])} "
+                        "numaralı formda</b> ölçek sorularını aşağıdaki gibi işaretleyin. Kutular soldan sağa 1–5. "
+                        "Kalem belirtilmeyen satırlarda tükenmez kalem kullanın. Satır karışırsa buraya not edin.</p>"
+                        f"<table>{satirlar}</table>"))
         doc.save(hedef, garbage=4, deflate=True)
 
 
@@ -259,13 +283,14 @@ def main(argv: list[str] | None = None) -> int:
     u.add_argument("--kor", type=int, default=4, help="kör kısımdaki kişi")
     u.add_argument("--ilk-no", type=int, default=5001, help="uygulamadan basılan numaralarla çakışmayan ilk nüsha numarası")
     u.add_argument("--tohum", type=int, default=184)
+    u.add_argument("--isaret", action="store_true", help="her kişinin ilk nüshasına ölçek işareti çeşitleri de ekle (#50)")
     b = alt.add_parser("bol", help="taramayı formlara ayır ve ölçüm klasörlerini yaz")
     b.add_argument("--paket", type=Path, required=True)
     b.add_argument("--tarama", type=Path, action="append", required=True)
     a = ap.parse_args(argv)
     try:
         if a.komut == "uret":
-            plan = paket_uret(a.hedef, yazan=a.yazan, kor=a.kor, tohum=a.tohum, ilk_no=a.ilk_no)
+            plan = paket_uret(a.hedef, yazan=a.yazan, kor=a.kor, tohum=a.tohum, ilk_no=a.ilk_no, isaret=a.isaret)
             print(f"{len(plan['formlar'])} form hazır: {a.hedef}")
             return 0
         rapor = tarama_bol(a.paket, a.tarama)

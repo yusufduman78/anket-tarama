@@ -59,6 +59,14 @@ Komut klasöre üç dosya yazar:
 
 Kişi sayısı `--yazan` ve `--kor` ile değişir (ör. 5 kişi için `--yazan 5 --kor 2`). Nüsha numaraları 5001'den başlar. Uygulamadan bu numaralar basıldıysa `--ilk-no` ile başka bir başlangıç verilir.
 
+`--isaret` eklenirse her kişinin ilk nüshası için bir sayfa daha çıkar ve 26 ölçek satırına hangi işaretin (tik, X, daire, hafif kurşun, çift işaret, iptal, kutuya yazı …) konacağını söyler. Böylece aynı kâğıtlar [#50](https://github.com/yusufduman78/anket-tarama/issues/50) için de örnek olur. Sonuç, işaret türüne göre şöyle sayılır:
+
+```powershell
+.\.venv\Scripts\python.exe -m prototip.sozlesme.isaret_ornekleri paket\gelistirme
+```
+
+Dairenin geçerli seçim sayılıp sayılmayacağı kurumla netleşmedi ([#14](https://github.com/yusufduman78/anket-tarama/issues/14)). Anahtarda şimdilik geçerli seçimdir.
+
 Bölüm ve program adları Bilişim ve Sağlık Bilimleri enstitülerinin listesinden gelir. Kişi başına bir nüshada listede olmayan bir bölüm vardır. Okuyucunun buna öneri vermemesi beklenir. Kör kısımdaki açık uçlu yanıtlar geliştirme kısmında geçmez.
 
 Formlar tek PDF olarak, karışık sırada taranabilir:
