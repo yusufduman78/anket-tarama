@@ -74,6 +74,27 @@ class BolumSozluguTestleri(unittest.TestCase):
                 self.assertIsNone(_oneri(ham, list(ULKELER)))
 
 
+class NoktaliKisaltmaTestleri(unittest.TestCase):
+    def test_kisaltilan_ad_tek_ada_uyarsa_onerilir(self):
+        for ham, ad in {
+            "Bilişim Sis.": "Bilişim Sistemleri", "Halk Sağ. Hem.": "Halk Sağlığı Hemşireliği",
+            "Yön.Bil.Sis.": "Yönetim Bilişim Sistemleri", "FİZ. VE REH.": "Fizyoterapi ve Rehabilitasyon",
+            "İş Sag. ve Güv.": "İş Sağlığı ve Güvenliği", "Ağız Diş Çene Cer.": "Ağız Diş ve Çene Cerrahisi",
+        }.items():
+            self.assertEqual(_oneri(ham, BOLUM), ad, ham)
+        self.assertEqual(_oneri("Uzaktan Öğr. Tezsiz Y.L.", PROGRAM), UZAKTAN)
+        self.assertEqual(_oneri("Bir. Arap Em.", list(ULKELER)), "Birleşik Arap Emirlikleri")
+        self.assertEqual(_oneri("A.B.D.", list(ULKELER)), "Amerika Birleşik Devletleri")
+
+    def test_belirsiz_ya_da_listede_olmayan_kisaltma_onerilmez(self):
+        for ham in ("Farm. T.", "Fiz.", "B. S.", "Bilg. Müh.", "Makine Müh.", "Bilişim Sis"):
+            self.assertIsNone(_oneri(ham, BOLUM), ham)
+
+    def test_uyabilecek_adlar_birlikte_gosterilir(self):
+        self.assertEqual(yakin_adaylar("Farm. T.", BOLUM), ["Farmasötik Teknoloji", "Farmasötik Toksikoloji"])
+        self.assertEqual(yakin_adaylar("Tıbbi Biy.", BOLUM), ["Tıbbi Biyokimya", "Tıbbi Biyoloji ve Genetik"])
+
+
 class YakinAdayTestleri(unittest.TestCase):
     def test_karisabilecek_adlar_birlikte_gelir_oneri_ilk_sirada(self):
         for ham, ilk, digeri in (

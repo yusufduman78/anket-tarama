@@ -60,6 +60,7 @@ ULKELER: tuple[str, ...] = (
 # Uyruk alanında sık görülen, benzerlikle bulunamayacak kadar farklı kısaltma ve adlar.
 UYRUK_KISALTMALARI: dict[str, str] = {
     "abd": "Amerika Birleşik Devletleri",
+    "a b d": "Amerika Birleşik Devletleri",
     "usa": "Amerika Birleşik Devletleri",
     "amerika": "Amerika Birleşik Devletleri",
     "amerikalı": "Amerika Birleşik Devletleri",
