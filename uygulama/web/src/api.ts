@@ -502,6 +502,7 @@ export interface FormTanimi {
   olcek_basligi: string;
   olcek_secenekleri: string[];
   olcek_sorulari: Soru[];
+  acik_uclu_basligi?: string;
   acik_uclu_gizlilik_notu: string;
   acik_uclu_sorular: Soru[];
   ek_sorular_basligi: string;
