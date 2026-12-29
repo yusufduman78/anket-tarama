@@ -1,6 +1,7 @@
 """El yazısı okuyucu (kırpıcı, motor arayüzü, #4 metin ölçütleri ve #15/#17/#19 kuralları) testleri."""
 from __future__ import annotations
 
+import base64
 import io
 import json
 import os
@@ -396,6 +397,22 @@ class ElYazisiTestleri(unittest.TestCase):
         hazir = on_isle_el_yazisi(serit, ust_bilgi=True)
         self.assertGreaterEqual(hazir.shape[0], 112)
         self.assertLess(hazir.shape[1], 720)
+
+    def test_kiyas_kisa_kenari_yalniz_kisa_goruntuye_uygular(self):
+        from prototip.elyazisi.kiyasla import motor_olustur as kiyas_motoru
+
+        motor = kiyas_motoru("ollama:deneme", on_isle=False, kisa_kenar_px=20)
+        goruntu = np.zeros((40, 80), dtype=np.uint8)
+        with mock.patch.object(motor, "_istek_gonder", return_value={"response": "Deneme"}) as gonder:
+            motor.oku_kirpim(goruntu, "UST_BOLUM", "ust_bilgi")
+            motor.oku_kirpim(goruntu, "ACIK_01", "acik_uclu")
+        kodlu = [c.args[0]["images"][0] for c in gonder.call_args_list]
+        kisa, acik = [cv2.imdecode(np.frombuffer(base64.b64decode(s), np.uint8), cv2.IMREAD_GRAYSCALE)
+                      for s in kodlu]
+        self.assertEqual(kisa.shape, (80, 120))
+        self.assertTrue(np.all(kisa[:20] == 255))
+        np.testing.assert_array_equal(kisa[20:-20, 20:-20], goruntu)
+        np.testing.assert_array_equal(acik, goruntu)
 
     def test_vlm_metin_temizle_figure_ve_yanki_korur(self):
         self.assertEqual(vlm_metin_temizle("<figure/>"), "")
