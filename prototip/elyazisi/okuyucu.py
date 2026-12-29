@@ -28,7 +28,7 @@ from .kirpici import (
     kirp_hizali,
     kirp_sozlesme,
 )
-from .motor import MetinMotoru, SadeceKirpmaMotoru, toplu_kirpim_oku
+from .motor import MetinMotoru, SadeceKirpmaMotoru, bilinen_alan, toplu_kirpim_oku
 from .sozluk import BOLUM_KISALTMALARI, PROGRAM_KISALTMALARI, UYRUK_KISALTMALARI
 
 TUM_METIN_KODLARI = UST_ALAN_KODLARI + ACIK_ALAN_KODLARI
@@ -205,6 +205,14 @@ def sozluk_eslestir(
     if en_iyi is not None and en_yuksek >= SOZLUK_ONERI_ESIK:
         return en_iyi, round(en_yuksek, 4), "kisaltma_eslestirme"
     return None, round(en_yuksek, 4), "sozluk_eslesmedi"
+
+
+def alan_sozlugu(sozlukler: dict[str, list[str]], kod: str, etiket: str | None) -> list[str] | None:
+    """Kurum listesini seçerken kâğıttaki bölüm/program başlığını dikkate al."""
+    if kod in {"UST_BOLUM", "UST_PROGRAM"}:
+        bilinen = bilinen_alan(kod, etiket)
+        return sozlukler.get(bilinen) if bilinen is not None else None
+    return sozlukler.get(kod)
 
 
 def yakin_adaylar(ham: str | None, adaylar: list[str] | None, en_cok: int = 4) -> list[str]:
@@ -436,13 +444,13 @@ def _alanlari_oku(
 
         norm_deger = None
         gerekce = None
-        if bolum == "ust_bilgi" and sozlukler and kod in sozlukler:
-            norm_deger, _, gerekce = sozluk_eslestir(ham, sozlukler[kod], ocr_harflerini_esle=True)
+        if bolum == "ust_bilgi":
+            adaylar = alan_sozlugu(sozlukler, kod, (etiketler or {}).get(kod)) if sozlukler else None
+            if adaylar:
+                norm_deger, _, gerekce = sozluk_eslestir(ham, adaylar, ocr_harflerini_esle=True)
             if norm_deger is None and ms.oneri:
                 # Listede karşılığı yoksa Türkçe düzeltme önerisi kaybolmasın.
                 norm_deger = unicodedata.normalize("NFC", ms.oneri)
-        elif bolum == "ust_bilgi" and ms.oneri:
-            norm_deger = unicodedata.normalize("NFC", ms.oneri)
 
         if ms.guven is None:
             gerekce = gerekce or "guven_puani_yok"

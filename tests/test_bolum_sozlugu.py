@@ -2,8 +2,13 @@
 from __future__ import annotations
 
 import unittest
+from unittest.mock import patch
 
-from prototip.elyazisi.okuyucu import sozluk_eslestir, yakin_adaylar
+import numpy as np
+
+from prototip.elyazisi.kirpici import AlanKirpimi
+from prototip.elyazisi.motor import MotorSonucu, SadeceKirpmaMotoru
+from prototip.elyazisi.okuyucu import _alanlari_oku, sozluk_eslestir, yakin_adaylar
 from prototip.elyazisi.sozluk import (
     BOLUM_KISALTMALARI,
     BOLUMLER,
@@ -108,6 +113,28 @@ class YakinAdayTestleri(unittest.TestCase):
         self.assertNotIn("yakin_adaylar", kart)
         # Açık uçlu cevap listeyle karşılaştırılmaz.
         self.assertEqual(_kart_zenginlestir("o1", {**kart, "alan_kodu": "ACIK_01"})["yakin_adaylar"], [])
+
+    def test_ozel_baslikta_kurum_listesi_okumaya_ve_karta_uygulanmaz(self):
+        from uygulama.api.sunucu import _kart_zenginlestir
+
+        kod = "UST_BOLUM"
+        ham = "Bilisim Sistemleri"
+        kirpim = AlanKirpimi(kod, "ust_bilgi", 1, 0, (0, 0, 20, 20),
+                            np.zeros((20, 20), dtype=np.uint8), 400, 1, False, "kisa_yazi")
+        sayfalar = [{"tip": 1, "kirpimlar": [kirpim]}]
+        for etiket, beklenen in (("Çalıştığınız kurum", None), ("Bölümü", "Bilişim Sistemleri"),
+                                (None, "Bilişim Sistemleri")):
+            with self.subTest(etiket=etiket):
+                with patch("prototip.elyazisi.okuyucu.toplu_kirpim_oku", return_value=[MotorSonucu(metin=ham)]):
+                    alanlar, _ = _alanlari_oku(
+                        [(kod, "ust_bilgi", 1)], sayfalar, [], SadeceKirpmaMotoru(), "kurgu", None,
+                        varsayilan_sozlukler(), etiketler={kod: etiket} if etiket else None,
+                    )
+                self.assertEqual(alanlar[0]["ham_deger"], ham)
+                self.assertEqual(alanlar[0]["norm_deger"], beklenen)
+                kart = _kart_zenginlestir("o1", {**alanlar[0], "soru_metni": etiket})
+                self.assertEqual(kart["yakin_adaylar"],
+                                 [beklenen, "Yönetim Bilişim Sistemleri"] if beklenen else [])
 
 
 if __name__ == "__main__":
