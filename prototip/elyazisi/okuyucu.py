@@ -136,11 +136,14 @@ def _noktali_kisaltma_adaylari(metin: str, adaylar: list[str], devami_olan: bool
     aranan = kelimeler(metin)
     if len(aranan) < 2 or not any(n for _, n in aranan) or max(len(k) for k, _ in aranan) < 3:
         return set()
-    return {
-        aday for aday in adaylar
-        if (len(hedef := kelimeler(aday)) == len(aranan) or devami_olan and len(hedef) > len(aranan))
-        and all(h.startswith(k) if nokta else h == k for (k, nokta), (h, _) in zip(aranan, hedef))
-    }
+
+    def uyar(hedef: list[tuple[str, str]]) -> bool:
+        if len(hedef) != len(aranan) and not (devami_olan and len(hedef) > len(aranan)):
+            return False
+        return all(h.startswith(k) if nokta else h == k for (k, nokta), (h, _) in zip(aranan, hedef))
+
+    # Tireli ad iki kelime de tek kelime de sayılır: "Doğ. Kad. Sağ. …" ve "Doğ. Sağ. …".
+    return {aday for aday in adaylar if uyar(kelimeler(aday)) or uyar(kelimeler(aday.replace("-", "")))}
 
 
 def sozluk_eslestir(

@@ -80,6 +80,8 @@ class NoktaliKisaltmaTestleri(unittest.TestCase):
             "Bilişim Sis.": "Bilişim Sistemleri", "Halk Sağ. Hem.": "Halk Sağlığı Hemşireliği",
             "Yön.Bil.Sis.": "Yönetim Bilişim Sistemleri", "FİZ. VE REH.": "Fizyoterapi ve Rehabilitasyon",
             "İş Sag. ve Güv.": "İş Sağlığı ve Güvenliği", "Ağız Diş Çene Cer.": "Ağız Diş ve Çene Cerrahisi",
+            "Doğ. Sağ. ve Hast. Hem.": "Doğum-Kadın Sağlığı ve Hastalıkları Hemşireliği",
+            "Doğ.-Kad. Sağ. ve Hast. Hem.": "Doğum-Kadın Sağlığı ve Hastalıkları Hemşireliği",
         }.items():
             self.assertEqual(_oneri(ham, BOLUM), ad, ham)
         self.assertEqual(_oneri("Uzaktan Öğr. Tezsiz Y.L.", PROGRAM), UZAKTAN)
