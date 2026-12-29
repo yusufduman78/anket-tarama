@@ -490,6 +490,8 @@ export interface Soru {
   secenekler?: string[];
   hane_sayisi?: number;
   hane_etiketleri?: string[];
+  yanit_satir_sayisi?: 2 | 3 | 5 | 8;
+  yanit_tam_genislik?: boolean;
 }
 
 export interface FormTanimi {
