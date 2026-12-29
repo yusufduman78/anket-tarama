@@ -52,6 +52,45 @@ class StudyoTesti(unittest.TestCase):
         self.assertFalse(sonuc["uretildi"])
         self.assertEqual(list(klasor.iterdir()), [])
 
+    def test_acik_uclu_baslik_ve_devam_sayfasi(self):
+        tanim = self.yeni(self.aday)
+        tanim["acik_uclu_sorular"] = [
+            {"alan_kodu": f"ACIK_{i:02d}", "metin": f"Deneme sorusu {i}?"}
+            for i in range(1, 22)
+        ]
+        eski_geometri = None
+        for ad, baslik in (("eski", None), ("ozel", "Görüşleriniz"), ("bos", "")):
+            with self.subTest(ad=ad):
+                aday = tanim if baslik is None else {**tanim, "acik_uclu_basligi": baslik}
+                pdf = self.tmp / f"{ad}.pdf"
+                geometri = st.uretici.sablon_uret(aday, pdf, self.tmp / f"{ad}.json")
+                sayfalar = sorted({alan["sayfa"] for alan in geometri["acik_uclu_alanlar"]})
+                self.assertGreater(len(sayfalar), 1)
+                with pymupdf.open(pdf) as doc:
+                    metinler = [" ".join(doc[sayfa - 1].get_text().split()) for sayfa in sayfalar]
+                if baslik is None:
+                    self.assertIn("Açık Uçlu Sorular", metinler[0])
+                    self.assertIn("Açık Uçlu Sorular (devam)", metinler[-1])
+                    eski_geometri = geometri
+                else:
+                    self.assertEqual(eski_geometri["acik_uclu_alanlar"], geometri["acik_uclu_alanlar"])
+                    self.assertNotEqual(eski_geometri["tanim_ozeti"], geometri["tanim_ozeti"])
+                    self.assertNotIn("Açık Uçlu Sorular", "\n".join(metinler))
+                    if baslik:
+                        self.assertIn(baslik, metinler[0])
+                        self.assertIn(f"{baslik} (devam)", metinler[-1])
+                    else:
+                        self.assertNotIn("(devam)", "\n".join(metinler))
+                self.assertIn(tanim["acik_uclu_gizlilik_notu"], metinler[-1])
+
+    def test_acik_uclu_baslik_tasmasi_kaydetmeyi_engeller(self):
+        tanim = self.yeni(self.aday, acik_uclu_basligi="Görüş ve öneriler " * 7)
+        sonuc = st.onizle(tanim, self.tmp / "o")
+        self.assertFalse(sonuc["kaydedilebilir"])
+        self.assertIn("acik_uclu_basligi", {s["yol"] for s in sonuc["sorunlar"]})
+        with self.assertRaises(st.SablonHatasi):
+            st.kaydet(tanim, self.kok)
+
     def test_tanimdaki_butun_hatalar_birlikte_listelenir(self):
         tanim = self.yeni(self.turler, surum="../kacis")
         del tanim["sablon_kodu"]

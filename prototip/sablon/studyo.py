@@ -37,7 +37,8 @@ if str(URETICI_KLASORU) not in sys.path:
 
 import aday_form_uret as uretici  # noqa: E402
 from soru_turleri import EK_SORU_DOGRULAYICILAR  # noqa: E402
-from soru_turleri.ortak import ICERIK_X1_MM, MM  # noqa: E402
+from soru_turleri.acik_uclu import BASLIK_PUNTO, GIZLILIK_NOTU_X_MM  # noqa: E402
+from soru_turleri.ortak import ICERIK_X0_MM, ICERIK_X1_MM, MM  # noqa: E402
 
 ONIZLEME_DPI = 110
 TASMA_PAYI_MM = 2.0          # içerik sınırının bu kadar dışına çıkan kelime taşmış sayılır
@@ -138,6 +139,7 @@ def _metinler(tanim: dict) -> list[tuple[str, str | None, str]]:
         sonuc.append(("olcek_basligi", None, tanim.get("olcek_basligi")))
         sonuc += [(f"olcek_secenekleri/{i}", None, m) for i, m in enumerate(tanim.get("olcek_secenekleri") or [])]
     if tanim.get("acik_uclu_sorular"):
+        sonuc.append(("acik_uclu_basligi", None, tanim.get("acik_uclu_basligi")))
         sonuc.append(("acik_uclu_gizlilik_notu", None, tanim.get("acik_uclu_gizlilik_notu")))
     if tanim.get("ek_sorular"):
         sonuc.append(("ek_sorular_basligi", None, tanim.get("ek_sorular_basligi")))
@@ -168,7 +170,7 @@ def tanimi_denetle(tanim: dict) -> list[dict]:
     for anahtar, ad in (("baslik", "Form başlığı"), ("yonerge", "Yönerge")):
         if not isinstance(tanim.get(anahtar), str) or not tanim[anahtar].strip():
             sorunlar.append(_sorun(anahtar, f"{ad} boş olamaz."))
-    for anahtar in ("olcek_basligi", "acik_uclu_gizlilik_notu", "ek_sorular_basligi"):
+    for anahtar in ("olcek_basligi", "acik_uclu_basligi", "acik_uclu_gizlilik_notu", "ek_sorular_basligi"):
         if anahtar in tanim and not isinstance(tanim[anahtar], str):
             sorunlar.append(_sorun(anahtar, "Metin olmalı."))
 
@@ -282,7 +284,20 @@ def _baski_sorunlari(tanim: dict, pdf: Path, geometri: dict) -> list[dict]:
     olcek_sayfalari = {s["sayfa"] for s in geometri["olcek_satirlari"]}
     for yol, alan, metin in beklenen:
         aranan = _sade(metin)
-        if yol.startswith("olcek_secenekleri/"):  # tablo başlığı ölçek olan her sayfada yinelenir
+        if yol == "acik_uclu_basligi":
+            bolum_sayfalari = sorted({s["sayfa"] for s in geometri["acik_uclu_alanlar"]})
+            devam = " (devam)" if len(bolum_sayfalari) > 1 else ""
+            sag = GIZLILIK_NOTU_X_MM - 2 if tanim.get("acik_uclu_gizlilik_notu") else ICERIK_X1_MM
+            font = pymupdf.Font(fontfile=uretici._yazi_tipi_bul()[1])
+            genislik = font.text_length(metin + devam, fontsize=BASLIK_PUNTO)
+            if len(metin.splitlines()) != 1 or genislik > (sag - ICERIK_X0_MM) * MM:
+                sorunlar.append(_sorun(yol, "Bölüm başlığı ayrılan yere sığmıyor, kısaltın."))
+                continue
+            basildi = all(
+                aranan + ("(devam)" if i else "") in metinler[s - 1]
+                for i, s in enumerate(bolum_sayfalari)
+            )
+        elif yol.startswith("olcek_secenekleri/"):  # tablo başlığı ölçek olan her sayfada yinelenir
             aranan = f"({int(yol.split('/')[1]) + 1}){aranan}"
             basildi = all(aranan in metinler[s - 1] for s in olcek_sayfalari)
         elif yol == "olcek_basligi":
@@ -420,7 +435,7 @@ def _taslak_cizim_tanimi(tanim: dict) -> dict | None:
         t["baslik"] = "(Form başlığı)"
     if not isinstance(t.get("yonerge"), str) or not t["yonerge"].strip():
         t["yonerge"] = "(Yönerge)"
-    for anahtar in ("olcek_basligi", "acik_uclu_gizlilik_notu", "ek_sorular_basligi"):
+    for anahtar in ("olcek_basligi", "acik_uclu_basligi", "acik_uclu_gizlilik_notu", "ek_sorular_basligi"):
         if anahtar in t and not isinstance(t[anahtar], str):
             t.pop(anahtar, None)
 

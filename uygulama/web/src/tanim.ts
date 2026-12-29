@@ -48,6 +48,7 @@ export function taslakGecerli(t: unknown): t is FormTanimi {
   const metinler = ["sablon_surumu", "baslik", "yonerge", "olcek_basligi", "acik_uclu_gizlilik_notu", "ek_sorular_basligi"];
   return (
     metinler.every((k) => typeof f[k] === "string") &&
+    (f.acik_uclu_basligi === undefined || typeof f.acik_uclu_basligi === "string") &&
     Array.isArray(f.olcek_secenekleri) &&
     f.olcek_secenekleri.every((s) => typeof s === "string") &&
     SORU_GRUPLARI.every(

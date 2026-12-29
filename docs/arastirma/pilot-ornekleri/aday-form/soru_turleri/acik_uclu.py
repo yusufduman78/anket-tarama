@@ -23,6 +23,9 @@ ACIK_KUTU_X0_MM = 83.0
 ACIK_KUTU_GEN_MM = ICERIK_X1_MM - ACIK_KUTU_X0_MM  # 111.0 mm
 MIN_ACIK_KUTU_YUK_MM = 17.2
 ACIK_KUTU_BOSLUK_MM = 2.6
+VARSAYILAN_BASLIK = "Açık Uçlu Sorular"
+BASLIK_PUNTO = 9.5
+GIZLILIK_NOTU_X_MM = 108.0
 
 
 def dogrula(soru: dict) -> None:
@@ -36,6 +39,7 @@ def acik_uclu_bolumu_ciz(
     baglam: SayfaBaglami,
     acik_uclu_sorular: list[dict],
     gizlilik_notu: str = "",
+    bolum_basligi: str = VARSAYILAN_BASLIK,
 ) -> list[dict]:
     """Açık uçlu soruları bölüm başlığıyla çizer ve v2 geometri kayıtlarını döndürür."""
     acik_kutular: list[dict] = []
@@ -62,17 +66,18 @@ def acik_uclu_bolumu_ciz(
         y_acik_baslik = GUVENLI_Y_UST_MM
 
     def _ciz_acik_baslik(p: pymupdf.Page, yb: float, devam: bool = False) -> float:
-        bas = "Açık Uçlu Sorular (devam)" if devam else "Açık Uçlu Sorular"
-        p.insert_text(
-            pymupdf.Point(ICERIK_X0_MM * MM, (yb + 4.0) * MM),
-            bas,
-            fontname="FBold",
-            fontsize=9.5,
-            color=(0.08, 0.08, 0.08),
-        )
+        if bolum_basligi:
+            bas = f"{bolum_basligi} (devam)" if devam else bolum_basligi
+            p.insert_text(
+                pymupdf.Point(ICERIK_X0_MM * MM, (yb + 4.0) * MM),
+                bas,
+                fontname="FBold",
+                fontsize=BASLIK_PUNTO,
+                color=(0.08, 0.08, 0.08),
+            )
         if gizlilik_notu:
             p.insert_text(
-                pymupdf.Point(108.0 * MM, (yb + 4.0) * MM),
+                pymupdf.Point(GIZLILIK_NOTU_X_MM * MM, (yb + 4.0) * MM),
                 gizlilik_notu,
                 fontname="FReg",
                 fontsize=7.3,

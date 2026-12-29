@@ -213,8 +213,8 @@ export function SablonStudyosu({ onSablonKaydedildi, onBas }: Props) {
     }
   };
 
-  const metin = (anahtar: "sablon_surumu" | "baslik" | "olcek_basligi" | "acik_uclu_gizlilik_notu" | "ek_sorular_basligi", etiket: string, ipucu?: string) => (
-    <MetinKutusu yol={anahtar} etiket={etiket} ipucu={ipucu} deger={tanim[anahtar]} sorun={sorunBul(anahtar)} onDegis={(v) => degistir((t) => ({ ...t, [anahtar]: v }))} />
+  const metin = (anahtar: "sablon_surumu" | "baslik" | "olcek_basligi" | "acik_uclu_basligi" | "acik_uclu_gizlilik_notu" | "ek_sorular_basligi", etiket: string, ipucu?: string) => (
+    <MetinKutusu yol={anahtar} etiket={etiket} ipucu={ipucu} deger={tanim[anahtar] ?? "Açık Uçlu Sorular"} sorun={sorunBul(anahtar)} onDegis={(v) => degistir((t) => ({ ...t, [anahtar]: v }))} />
   );
 
   const soruListesi = (grup: SoruGrubu) => (
@@ -345,7 +345,7 @@ export function SablonStudyosu({ onSablonKaydedildi, onBas }: Props) {
         <Bolum baslik={GRUP_BASLIKLARI.olcek_sorulari.ad} sayi={tanim.olcek_sorulari.length}>
           {tanim.olcek_sorulari.length > 0 && (
             <>
-              {metin("olcek_basligi", "Ölçeğin başlığı")}
+              {metin("olcek_basligi", "Bölüm başlığı")}
               <SecenekListesi yol="olcek_secenekleri" ad="Ölçek seçenekleri" secenekler={tanim.olcek_secenekleri} sorunlar={sorunlar} onDegis={(v) => degistir((t) => ({ ...t, olcek_secenekleri: v }))} />
             </>
           )}
@@ -354,16 +354,21 @@ export function SablonStudyosu({ onSablonKaydedildi, onBas }: Props) {
         </Bolum>
 
         <Bolum baslik={GRUP_BASLIKLARI.acik_uclu_sorular.ad} sayi={tanim.acik_uclu_sorular.length}>
-          {tanim.acik_uclu_sorular.length > 0 && metin("acik_uclu_gizlilik_notu", "Gizlilik notu")}
+          {tanim.acik_uclu_sorular.length > 0 && (
+            <>
+              {metin("acik_uclu_basligi", "Bölüm başlığı", "Boş bırakırsanız bu başlık basılmaz.")}
+              {metin("acik_uclu_gizlilik_notu", "Gizlilik notu")}
+            </>
+          )}
           {soruListesi("acik_uclu_sorular")}
           {ekleDugmesi("acik_uclu_sorular", "acik_uclu", GRUP_BASLIKLARI.acik_uclu_sorular.ekle)}
         </Bolum>
 
         <Bolum baslik={GRUP_BASLIKLARI.ek_sorular.ad} sayi={tanim.ek_sorular.length}>
+          {tanim.ek_sorular.length > 0 && metin("ek_sorular_basligi", "Bölüm başlığı")}
           {baslangic.soru_turleri.some((t) => t.grup === "ek_sorular" && !t.otomatik_okunur) && (
             <p className="text-xs text-slate-500">Otomatik okuyucusu olmayan türlerin yanıtları taramadan sonra insan incelemesine gider.</p>
           )}
-          {tanim.ek_sorular.length > 0 && metin("ek_sorular_basligi", "Bölüm başlığı")}
           {soruListesi("ek_sorular")}
           <div className="flex flex-wrap gap-2">
             {baslangic.soru_turleri.filter((t) => t.grup === "ek_sorular").map((t) => ekleDugmesi("ek_sorular", t.tur, t.ad))}
