@@ -1,6 +1,7 @@
 """El yazısı okuyucu (kırpıcı, motor arayüzü, #4 metin ölçütleri ve #15/#17/#19 kuralları) testleri."""
 from __future__ import annotations
 
+import base64
 import io
 import json
 import os
@@ -37,6 +38,7 @@ from prototip.elyazisi import (
     wer,
 )
 from prototip.elyazisi.kirpici import ACIK_ALAN_KODLARI, UST_ALAN_KODLARI, AlanKirpimi, _bos_kontrol
+from prototip.elyazisi.motor import kisa_alan_komutu
 from prototip.elyazisi.olc import senaryo_degerlendir
 from prototip.olcek import hizalama, sablon_hazirla
 from prototip.olcek import okuyucu as olcek_okuyucu
@@ -316,7 +318,7 @@ class ElYazisiTestleri(unittest.TestCase):
 
         motor = OllamaMotoru(model="qwen3.5:4b", think=False)
         kutu = np.full((40, 120), 255, dtype=np.uint8)
-        with mock.patch("prototip.elyazisi.motor.urllib.request.urlopen", side_effect=_sahte_urlopen):
+        with mock.patch("prototip.elyazisi.motor.yerel_ac", side_effect=_sahte_urlopen):
             sonuc = motor.oku_kirpim(kutu, "UST_BOLUM", "ust_bilgi")
 
         self.assertIs(gonderilen[0]["think"], False)
@@ -447,8 +449,29 @@ class ElYazisiTestleri(unittest.TestCase):
         self.assertGreaterEqual(hazir.shape[0], 112)
         self.assertLess(hazir.shape[1], 720)
 
+    def test_kiyas_kisa_kenari_yalniz_kisa_goruntuye_uygular(self):
+        from prototip.elyazisi.kiyasla import motor_olustur as kiyas_motoru
+
+        motor = kiyas_motoru("ollama:deneme", on_isle=False, kisa_kenar_px=20)
+        goruntu = np.zeros((40, 80), dtype=np.uint8)
+        with mock.patch.object(motor, "_istek_gonder", return_value={"response": "Deneme"}) as gonder:
+            motor.oku_kirpim(goruntu, "UST_BOLUM", "ust_bilgi")
+            motor.oku_kirpim(goruntu, "ACIK_01", "acik_uclu")
+        kodlu = [c.args[0]["images"][0] for c in gonder.call_args_list]
+        kisa, acik = [cv2.imdecode(np.frombuffer(base64.b64decode(s), np.uint8), cv2.IMREAD_GRAYSCALE)
+                      for s in kodlu]
+        self.assertEqual(kisa.shape, (80, 120))
+        self.assertTrue(np.all(kisa[:20] == 255))
+        np.testing.assert_array_equal(kisa[20:-20, 20:-20], goruntu)
+        np.testing.assert_array_equal(acik, goruntu)
+
     def test_vlm_metin_temizle_figure_ve_yanki_korur(self):
         self.assertEqual(vlm_metin_temizle("<figure/>"), "")
+        self.assertEqual(vlm_metin_temizle("<header></header>"), "")
+        self.assertEqual(vlm_metin_temizle("<header>Adli Bilişim</header>"), "Adli Bilişim")
+        for kod in ("UST_BOLUM", "UST_PROGRAM", "UST_UYRUK"):
+            self.assertEqual(vlm_metin_temizle(kisa_alan_komutu(kod)), "")
+        self.assertEqual(vlm_metin_temizle(kisa_alan_komutu("UST_KURUM", "Çalıştığınız kurum")), "")
         self.assertEqual(
             vlm_metin_temizle(
                 "Bu görselde bir anket formunun açık uçlu yanıt kutusuna yazılmış Türkçe el yazısı var. "
@@ -485,7 +508,7 @@ class ElYazisiTestleri(unittest.TestCase):
             "sayfalar": [{"indeks": 0, "tip": 2, "kirpimlar": [kirpim], "notlar": []}],
         }
         with mock.patch(
-            "prototip.elyazisi.motor.urllib.request.urlopen",
+            "prototip.elyazisi.motor.yerel_ac",
             return_value=_SahteYanit({"response": "Yarım kalan", "done_reason": "length"}),
         ):
             with mock.patch("prototip.elyazisi.okuyucu.kirp", return_value=sahte_kirpma):
@@ -510,7 +533,7 @@ class ElYazisiTestleri(unittest.TestCase):
             "girdi": "sentetik.pdf", "sayfa_sayisi": 1,
             "sayfalar": [{"indeks": 0, "tip": 1, "kirpimlar": [k_ust], "notlar": []}],
         }
-        with mock.patch("prototip.elyazisi.motor.urllib.request.urlopen", side_effect=lambda *a, **kw: next(yanitlar)):
+        with mock.patch("prototip.elyazisi.motor.yerel_ac", side_effect=lambda *a, **kw: next(yanitlar)):
             with mock.patch("prototip.elyazisi.okuyucu.kirp", return_value=sahte_ust):
                 s_duz = oku("sentetik.pdf", motor=motor_duz, sayfa_gruplamasi="doğrulanmış")
         k_kayit = {a["alan_kodu"]: a for a in s_duz["alanlar"]}["UST_UYRUK"]
@@ -612,13 +635,13 @@ class ElYazisiTestleri(unittest.TestCase):
             def __exit__(self, *args):
                 return False
 
-        with mock.patch("prototip.elyazisi.motor.urllib.request.urlopen", return_value=_SahteTags()):
+        with mock.patch("prototip.elyazisi.motor.yerel_ac", return_value=_SahteTags()):
             ok, modeller = ollama_modellerini_listele()
         self.assertTrue(ok)
         self.assertEqual(modeller, ["b:1", "qwen3.5:4b"])
 
         with mock.patch(
-            "prototip.elyazisi.motor.urllib.request.urlopen",
+            "prototip.elyazisi.motor.yerel_ac",
             side_effect=urllib.error.URLError("kapalı"),
         ):
             ok_hata, modeller_hata = ollama_modellerini_listele()

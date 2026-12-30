@@ -108,6 +108,18 @@ export interface OkumaIlerlemesi {
   baslangic_utc: string;
 }
 
+/** Başlatıcının arka planda yürüttüğü Ollama kurulumu ve model indirmesi (#163). */
+export interface ElYazisiHazirlik {
+  asama: "bekliyor" | "ollama_kuruluyor" | "ollama_baslatiliyor" | "indiriliyor" | "hazir" | "ollama_yok" | "hata";
+  model: string | null;
+  /** İnen ve toplam bayt; toplam bilinmiyorsa 0. */
+  inen: number;
+  toplam: number;
+  sira: number;
+  model_sayisi: number;
+  mesaj: string | null;
+}
+
 export interface ElYazisiDurum {
   ollama_erisilebilir: boolean;
   /** Ollama bu bilgisayarda kurulu mu (kapalı olsa bile). */
@@ -120,6 +132,8 @@ export interface ElYazisiDurum {
   motorlar: string[];
   varsayilan_motor?: string;
   ayarlar?: Ayarlar;
+  /** Başlatıcıyla açılmadıysa null. */
+  hazirlik?: ElYazisiHazirlik | null;
 }
 
 export type AyarMotoru = "hibrit" | "ollama" | "kirpma";
@@ -158,6 +172,8 @@ export interface KuyrukKarti {
   soru_turu: string;
   soru_metni: string;
   secenekler: SecenekTanimi[];
+  /** Kısa yazıda karışabilecek liste adları; ilki öneri. Eski sunucularda yok (#184). */
+  yakin_adaylar?: string[];
 }
 
 export interface TabloSutunu {
@@ -246,6 +262,15 @@ export function saglikGetir(): Promise<SaglikYaniti> {
 
 export function elYazisiDurumuGetir(): Promise<ElYazisiDurum> {
   return jsonIstek<ElYazisiDurum>("/api/elyazisi/durum");
+}
+
+export function elYazisiHazirla(): Promise<{ hazirlik: ElYazisiHazirlik }> {
+  return jsonIstek<{ hazirlik: ElYazisiHazirlik }>("/api/elyazisi/hazirla", { method: "POST" });
+}
+
+/** Kurulum ya da indirme hâlâ sürüyor mu. */
+export function hazirlikSuruyor(h: ElYazisiHazirlik | null | undefined): boolean {
+  return !!h && ["bekliyor", "ollama_kuruluyor", "ollama_baslatiliyor", "indiriliyor"].includes(h.asama);
 }
 
 export function ayarlariGetir(): Promise<{ ayarlar: Ayarlar }> {
@@ -366,6 +391,28 @@ export function kararGeriAl(
   );
 }
 
+export interface TopluElYazisiYaniti {
+  alan_kodu: string;
+  beklenen_oneri: string;
+  son_deger: string;
+}
+
+export function elYazisiTopluKaydet(
+  oturumId: string,
+  formId: string,
+  yanitlar: TopluElYazisiYaniti[],
+  acilisUtc: string,
+): Promise<{ adet: number; ozet: IncelemeOzeti }> {
+  return jsonIstek<{ adet: number; ozet: IncelemeOzeti }>(
+    `/api/oturumlar/${encodeURIComponent(oturumId)}/karar/toplu-el-yazisi`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ form_id: formId, yanitlar, acilis_utc: acilisUtc }),
+    },
+  );
+}
+
 export function sonuclariGetir(oturumId: string): Promise<SonuclarYaniti> {
   return jsonIstek<SonuclarYaniti>(
     `/api/oturumlar/${encodeURIComponent(oturumId)}/sonuclar`,
@@ -460,14 +507,19 @@ export function onizlemeGetir(oturumId: string, signal?: AbortSignal, formId?: s
   return jsonIstek<OnizlemeVerisi>(`/api/oturumlar/${encodeURIComponent(oturumId)}/onizleme${q}`, { signal });
 }
 
+/** Hazır formlarda seçeneğin kodu da yazılıdır; kod kayda geçen değerdir, ad değişince değişmez. */
+export type Secenek = string | { kod: string; etiket: string };
+
 export interface Soru {
   alan_kodu: string;
   soru_turu?: string;
   metin?: string;
   etiket?: string;
-  secenekler?: string[];
+  secenekler?: Secenek[];
   hane_sayisi?: number;
   hane_etiketleri?: string[];
+  yanit_satir_sayisi?: 2 | 3 | 5 | 8;
+  yanit_tam_genislik?: boolean;
 }
 
 export interface FormTanimi {
@@ -480,6 +532,7 @@ export interface FormTanimi {
   olcek_basligi: string;
   olcek_secenekleri: string[];
   olcek_sorulari: Soru[];
+  acik_uclu_basligi?: string;
   acik_uclu_gizlilik_notu: string;
   acik_uclu_sorular: Soru[];
   ek_sorular_basligi: string;

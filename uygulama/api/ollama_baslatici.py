@@ -14,6 +14,8 @@ import threading
 import time
 
 YENIDEN_DENEME_SN = 30.0
+# Windows'ta alt süreç penceresiz konsolla açılır; diğer sistemlerde bayrak yoktur.
+PENCERESIZ = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 def ollama_komutu_bul() -> str | None:
@@ -21,7 +23,12 @@ def ollama_komutu_bul() -> str | None:
     bulunan = shutil.which("ollama")
     if bulunan:
         return bulunan
-    adaylar = [Path("/Applications/Ollama.app/Contents/Resources/ollama"), Path("/usr/local/bin/ollama")]
+    adaylar = [
+        Path("/Applications/Ollama.app/Contents/Resources/ollama"),
+        # Uygulamanın kendisi kurduğunda yönetici izni istemeyen kullanıcı klasörü (#163).
+        Path.home() / "Applications" / "Ollama.app" / "Contents" / "Resources" / "ollama",
+        Path("/usr/local/bin/ollama"),
+    ]
     yerel = os.environ.get("LOCALAPPDATA")
     if yerel:
         adaylar.append(Path(yerel) / "Programs" / "Ollama" / "ollama.exe")
@@ -32,7 +39,9 @@ def ollama_sunucusunu_baslat(komut: str) -> bool:
     """`ollama serve`'ü uygulamadan bağımsız (kapanınca ölmeyecek) bir süreç olarak başlat."""
     secenek: dict = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL, "stdin": subprocess.DEVNULL}
     if os.name == "nt":
-        secenek["creationflags"] = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+        # DETACHED_PROCESS kullanılmaz: konsolsuz kalan Ollama'nın her model süreci kendine görünür bir
+        # terminal penceresi açar. Penceresiz konsol alt süreçlere de geçer.
+        secenek["creationflags"] = PENCERESIZ | subprocess.CREATE_NEW_PROCESS_GROUP
     else:
         secenek["start_new_session"] = True
     try:

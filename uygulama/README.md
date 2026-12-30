@@ -4,20 +4,29 @@ Anket Tarama'nın ana ürünü: operatörün pilotta kullanacağı yerel web uyg
 
 **Ekranlar:** Tara (PDF yükleme ve okuma), İncele (bakılacak alanlar ve taranmış sayfa yan yana), Sonuçlar (tablo, özet grafikleri, Excel), Formlar (numaralı form basma ve form tasarımı), Ayarlar.
 
-## Hızlı Başlatma (Tek Komut / Çift Tık, `#98`)
+## Kurulum Paketi (Python gerektirmez, `#163`)
 
-Başlatıcı dosyaların adındaki "demo" tarihseldir; açılan uygulama ana uygulamanın kendisidir.
+- **macOS** (Apple Silicon, macOS 15+): `.dmg`'yi açın, uygulamayı **Applications**'a sürükleyin ve oradan açın. "Apple doğrulayamadı" uyarısını **Bitti** ile kapatın; **Sistem Ayarları → Gizlilik ve Güvenlik → Yine de Aç** deyin.
+- **Windows** (64 bit): Kurulum `.exe`'sini çalıştırın; yönetici izni gerekmez. SmartScreen çıkarsa **Ek bilgi → Yine de çalıştır** deyin.
+
+Paketler imzasızdır; yalnız bu deponun Releases bölümünden indirin. Uygulama tarayıcıda açılır, küçük pencere kapatılınca kapanır. Sorun olursa oturum klasörünün yanındaki `gunluk.txt` dosyasına bakın.
+
+Dağıtılan bileşenlerin lisansları pakete derlemede girer: Python tarafı `UCUNCU-TARAF.md` envanterinde, web arayüzü `uygulama/web/dist/lisanslar.txt` dosyasında (ZIP'te de var). Lisans metni bulunamayan bileşen derlemeyi durdurur.
+
+Derleme: `python -m pip install -r requirements-derleme.txt`, ardından `python -m uygulama.uygulama_derle v0.2` (Node.js, Windows'ta ayrıca Inno Setup 6 gerekir). Yayımlanacak dosyaları "Masaüstü uygulaması" CI işi derler, kurar ve gerçek tarayıcıda (Windows'ta Chrome ve Edge, macOS'ta Chrome) dener; yerel macOS derlemesi yalnız kendi macOS sürümünüzde çalışabilir.
+
+## Hızlı Başlatma (Tek Komut / Çift Tık, `#98`)
 
 Web arayüzü eksik veya eskiyse otomatik derler, yalnızca bu bilgisayardan erişilebilen boş yerel portu seçer ve sunucu hazır olunca tarayıcıyı açar:
 
-- **macOS (çift tık):** Finder'dan [demoyu_baslat.command](demoyu_baslat.command) dosyasına çift tıklayın (ilk seferde Gatekeeper uyarırsa sağ tık → *Aç*), veya terminalden `./.venv/bin/python -m uygulama.baslat` çalıştırın.
-- **Windows (çift tık):** [demoyu_baslat.bat](demoyu_baslat.bat) dosyasına çift tıklayın veya PowerShell'den `.\.venv\Scripts\python.exe -m uygulama.baslat` çalıştırın.
+- **macOS (çift tık):** Finder'dan [uygulamayi_baslat.command](uygulamayi_baslat.command) dosyasına çift tıklayın (ilk seferde Gatekeeper uyarırsa sağ tık → *Aç*), veya terminalden `./.venv/bin/python -m uygulama.baslat` çalıştırın.
+- **Windows (çift tık):** [uygulamayi_baslat.bat](uygulamayi_baslat.bat) dosyasına çift tıklayın veya PowerShell'den `.\.venv\Scripts\python.exe -m uygulama.baslat` çalıştırın.
 
 ---
 
 - **Backend (`uygulama/api/`):** Yalnızca `127.0.0.1` üzerinde çalışan `FastAPI + Uvicorn` sunucusu. Mevcut `prototip/sozlesme/`, `prototip/elyazisi/` (opsiyonel yerel Ollama / hibrit el yazısı), `prototip/birlesik/` (`sozlesme_form_oku`, `disa_aktar`) ve `prototip/inceleme/` (`IncelemeDeposu`) modüllerini doğrudan çağırır.
 - **Frontend (`uygulama/web/`):** Çevrimdışı çalışan (`http/https` haricî CDN yok) `React + TypeScript + Vite + Tailwind CSS` arayüzü.
-- **Gizlilik (#19):** Sunucu yalnızca loopback (`127.0.0.1`, `localhost`, `::1`) arayüzünü ve `TrustedHostMiddleware` üzerinden yalnızca bu `Host` başlıklarını kabul eder. Tarama oturumları bulut eşitlemesinden (OneDrive/iCloud) kaçınmak için depo dışında yerel uygulama verisi klasöründe (Windows: `%LOCALAPPDATA%\anket-tarama\oturumlar`, macOS: `~/Library/Application Support/anket-tarama/oturumlar`; `--oturum-klasoru` ile değiştirilebilir) tutulur ve kurum dışına gönderilmez.
+- **Gizlilik (#19):** Sunucu yalnızca loopback (`127.0.0.1`, `localhost`, `::1`) arayüzünü ve `TrustedHostMiddleware` üzerinden yalnızca bu `Host` başlıklarını kabul eder. Tarama oturumları bulut eşitlemesinden (OneDrive/iCloud) kaçınmak için depo dışında yerel uygulama verisi klasöründe (Windows: `%LOCALAPPDATA%\anket-tarama\oturumlar`, macOS: `~/Library/Application Support/anket-tarama/oturumlar`; `--oturum-klasoru` ile değiştirilebilir) tutulur ve kurum dışına gönderilmez. Ollama'ya ve uygulamanın kendi sunucusuna giden istekler sistemin vekil sunucu (proxy) ayarını kullanmaz.
 
 ## Gereksinimler
 
@@ -97,6 +106,7 @@ cd uygulama/web && npm run dev
 - **İnceleme ekranı ve el yazısı önerisi:** `kisa_yazi` / `acik_uclu` alanlarında `ham_deger` korunur; varsa 2. katman önerisi (`norm_deger`) tek tıkla **"Öneriyi Onayla"** düğmesiyle onaylanabilir.
 - **`POST /api/oturumlar/{id}/tek-kisi-olarak-oku`:** Yalnız sayfa onayı eksik olduğu için okunmamış oturumu, kullanıcının onayıyla yeniden okur; yeni oturum eskisinin yerini alır.
 - **`GET /api/oturumlar/{id}/kuyruk` & `POST /api/oturumlar/{id}/karar`:** İnceleme kuyruğu ve `IncelemeDeposu.karar_kaydet`.
+- **`POST /api/oturumlar/{id}/karar/toplu-el-yazisi`:** Aynı nüshada topluca kaydedilen alanların günlük satırları `toplu_islem_id` değerini paylaşır. Pencerenin toplam `sure_sn` değeri yalnız ilk satırda bulunur. Diğer satırlarda `sure_sn` boştur. Her karar ayrı ayrı geri alınabilir (#183).
 - **`POST /api/oturumlar/{id}/karar/geri-al`:** Alanın son kararını geri alır (`IncelemeDeposu.karar_geri_al`). Her karar, kartın açılış ve kapanış zamanı ve karar süresiyle (`sure_sn`) birlikte oturumun `cikti/inceleme_gunlugu.jsonl` dosyasına yazılır; Katman A/B sütunları değişmez (#103, #50).
 - **`GET /api/oturumlar/{id}/sonuclar` & `GET /api/oturumlar/{id}/indir/{dosya}`:** `Katman B` tablosu ve `katman_a.csv`, `katman_b.csv`, `katman_a.jsonl`, `inceleme_kuyrugu.csv` indirme; arayüzde Sonuçlar ekranındaki **Diğer biçimler** altındadır.
 - **`GET /api/oturumlar/{id}/excel`:** Sonuçlar ekranındaki ana indirme düğmesi; soru adlı sütunlarla Excel dosyası.

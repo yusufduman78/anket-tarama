@@ -15,6 +15,8 @@ const GEREKCELER: Record<string, string> = {
   motor_hatasi: "Yerel okuma motorundan yanıt alınamadı.",
   sozluk_disi: "Okunan değer kurum sözlüğünde bulunamadı.",
   sozluk_belirsiz: "Okunan değer birden fazla sözlük kaydına yakın.",
+  sozluk_eslesmedi: "Okunan yazı listedeki hiçbir değere benzemiyor.",
+  kisaltma_eslestirme: "Okunan yazı listedeki en yakın değere çevrildi; öneriyi görüntüyle karşılaştırın.",
   alan_siniri_dogrulanamadi: "Form alanının sayfadaki sınırı doğrulanamadı.",
   eksik_hane: "Sayının bazı haneleri işaretlenmemiş.",
   eksik_sayfa: "Bu sayfa taramada yok.",
@@ -82,6 +84,8 @@ const KISA_GEREKCELER: Record<string, string> = {
   motor_hatasi: "Okuyucu yanıt vermedi",
   sozluk_disi: "Listede yok",
   sozluk_belirsiz: "Birden çok eşleşme",
+  sozluk_eslesmedi: "Listede yok",
+  kisaltma_eslestirme: "Listeden yakın eşleşme",
   alan_siniri_dogrulanamadi: "Alan sınırı bulunamadı",
   eksik_hane: "Eksik hane",
 };

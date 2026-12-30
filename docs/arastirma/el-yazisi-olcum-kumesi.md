@@ -43,6 +43,40 @@ Bilgiler kurgu olmalı; gerçek ad, numara veya kişisel bilgi yazılmaz. Her ya
 
 Ölçek soruları bu ölçümde kullanılmaz; doldurmak isteğe bağlıdır.
 
+### Hazır doldurma paketi
+
+Yukarıdaki dağılımı elle kurmak yerine paket üretilebilir. [#184](https://github.com/yusufduman78/anket-tarama/issues/184)
+
+```powershell
+.\.venv\Scripts\python.exe -m prototip.elyazisi.doldurma_paketi uret --hedef paket
+```
+
+Komut klasöre üç dosya yazar:
+
+- `yazma-listesi.pdf`: Kişi başına bir sayfa. Hangi numaralı forma ne yazılacağını gösterir.
+- `formlar.pdf`: Aynı sırada numaralanmış 40 nüsha (80 sayfa).
+- `anahtar.json`: Cevap anahtarı. Listeden farklı yazılan yer taramadan önce ya da sonra burada düzeltilir.
+
+Kişi sayısı `--yazan` ve `--kor` ile değişir (ör. 5 kişi için `--yazan 5 --kor 2`). Nüsha numaraları 5001'den başlar. Uygulamadan bu numaralar basıldıysa `--ilk-no` ile başka bir başlangıç verilir.
+
+`--isaret` eklenirse her kişinin ilk nüshası için bir sayfa daha çıkar ve 26 ölçek satırına hangi işaretin (tik, X, daire, hafif kurşun, çift işaret, iptal, kutuya yazı …) konacağını söyler. Böylece aynı kâğıtlar [#50](https://github.com/yusufduman78/anket-tarama/issues/50) için de örnek olur. Sonuç, işaret türüne göre şöyle sayılır:
+
+```powershell
+.\.venv\Scripts\python.exe -m prototip.sozlesme.isaret_ornekleri paket\gelistirme
+```
+
+Dairenin geçerli seçim sayılıp sayılmayacağı kurumla netleşmedi ([#14](https://github.com/yusufduman78/anket-tarama/issues/14)). Anahtarda şimdilik geçerli seçimdir.
+
+Bölüm ve program adları Bilişim ve Sağlık Bilimleri enstitülerinin listesinden gelir. Kişi başına bir nüshada listede olmayan bir bölüm vardır. Okuyucunun buna öneri vermemesi beklenir. Kör kısımdaki açık uçlu yanıtlar geliştirme kısmında geçmez.
+
+Formlar tek PDF olarak, karışık sırada taranabilir:
+
+```powershell
+.\.venv\Scripts\python.exe -m prototip.elyazisi.doldurma_paketi bol --paket paket --tarama tarama.pdf
+```
+
+Sayfalar nüsha koduna göre ayrılır. `gelistirme/` ve `kor/` klasörleri yalnız o koşuda tamamlanan formlarla yazılır. Eksik, hiç taranmamış, yinelenmiş veya okunamayan formlar raporlanır ve komut 2 koduyla çıkar. Tam formlar yine işlenir. Anahtar veya tarama düzeltilince önceki ölçümü korumak için `--hedef ikinci-olcum` gibi yeni bir çıktı klasörü kullanın.
+
 ### Tarama
 
 `tarama-2026-12-01` ile aynı koşul: 300 dpi, gri ton, otomatik belge besleyici. Her nüsha 2 sayfalık ayrı bir PDF olarak kaydedilir (`form-01.pdf`, `form-02.pdf` …). Tek seferde taranan çok nüshalı PDF'ler nüsha sınırından bölünür.
@@ -90,7 +124,11 @@ docs/arastirma/pilot-ornekleri/tarama-<tarih>-elyazisi/
 
 `--klasor` birden çok kez verilebilir. `--kaydet` Ollama sürümünü, model SHA-256 özetlerini ve commit'i her alanın çıktısıyla birlikte `docs/arastirma/olcum-ciktilari/` altına yazar.
 
+Uygulamanın uyruk sözlüğüyle de ölçmek için aynı komutu `--uygulama-sozlugu` ile çalıştır. Sözlük varsayılan olarak kapalıdır. JSON'daki `uygulama_sozlugu` alanı kullanılan modu gösterir. Öneri doğruluğunu ölçerken `beklenen.json`'da uyruk önerisinin kanonik karşılığını `norm` olarak ver. Ham metin `deger` üzerinden puanlanır. [#160](https://github.com/yusufduman78/anket-tarama/issues/160)
+
 **İki ölçüm yalnız aynı Ollama sürümü ve aynı model özetleriyle karşılaştırılır.** Sürüm değişirse önce eski ayar yeni sürümde yeniden ölçülür.
+
+[#175](https://github.com/yusufduman78/anket-tarama/issues/175) için beyaz kenar deneyi aynı kısa alanları iki kez ölçer. İlk koşuda `--kisa-kenar-px 0`, ikinci koşuda `--kisa-kenar-px 120` kullanın. Açık uçlu görüntüler değişmez. Her koşuda aynı model, sözlük ve cevap anahtarı kullanılmalı. Çıktıda kenar payı, kısa alan CER’i, dolu kutuya boş OCR yanıtı ve motor hatası ayrı görünür. Ayarı geliştirme kümesinde seçin ve seçilen ayarı kör kümede bir kez doğrulayın.
 
 ## Belirsizlikler ve açık sorular
 

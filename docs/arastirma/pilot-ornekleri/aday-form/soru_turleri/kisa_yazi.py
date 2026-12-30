@@ -29,6 +29,7 @@ UST_SECIM_IC_PAY_MM = 3.0
 UST_SECIM_ETIKET_PAY_MM = 1.6
 UST_SECIM_ARALIK_MM = 5.0
 UST_SECIM_TURLERI = ("tek_secim",)
+UST_SECIM_EN_COK = 4
 
 
 def ust_secim_mi(ua: dict) -> bool:
@@ -49,8 +50,17 @@ def ust_secim_dogrula(ua: dict) -> None:
     if not etiket:
         raise ValueError(f"Üst bilgi seçiminde etiket boş olamaz: {ua.get('alan_kodu')}")
     ham = ua.get("secenekler")
-    if not isinstance(ham, list) or not (2 <= len(ham) <= 4):
-        raise ValueError(f"Üst bilgi seçiminde 2..4 seçenek olmalı: {ua.get('alan_kodu')}")
+    if not isinstance(ham, list) or not (2 <= len(ham) <= UST_SECIM_EN_COK):
+        raise ValueError(f"Üst bilgi seçiminde 2..{UST_SECIM_EN_COK} seçenek olmalı: {ua.get('alan_kodu')}")
+
+
+def ust_secim_sigar_mi(font: pymupdf.Font, secenekler: list) -> bool:
+    """Seçenekler tek satırda hücreye sığıyor mu? `_ust_secim_ciz` ile aynı ölçü."""
+    etiketler = [s["etiket"] for s in secenek_listesi_normla(secenekler)]
+    genislik = UST_SECIM_IC_PAY_MM + UST_SECIM_ARALIK_MM * (len(etiketler) - 1) + sum(
+        KUTU_BOYUT_MM + UST_SECIM_ETIKET_PAY_MM + font.text_length(e, fontsize=8.0) / MM for e in etiketler
+    )
+    return genislik <= UST_KUTU_GEN_MM - 1.0
 
 
 def _ust_secim_ciz(baglam: SayfaBaglami, ua: dict, kx: float, ky: float, etiket: str) -> dict:

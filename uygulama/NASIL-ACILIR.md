@@ -8,21 +8,24 @@ Bu klasör `{COMMIT}` commit'inden hazırlandı.
 | | |
 | --- | --- |
 | **Python 3.10+** (önerilen 3.12) | Şart. https://www.python.org/downloads/ — Windows'ta kurulumda **"Add python.exe to PATH"** kutusunu işaretleyin. |
-| **Ollama** | El yazısını okumak için. https://ollama.com/download — Kurulu değilse uygulama yine çalışır; el yazısı alanları onay ekranına boş düşer. |
-| İnternet | Yalnız ilk açılışta: Python paketleri ve el yazısı modelleri indirilir. Sonra çevrimdışı çalışır. |
+| **Ollama** | El yazısını okumak için. Kurulu değilse uygulama macOS'ta ve Windows'ta ilk açılışta **kendisi indirip kurar** (macOS ~240 MB, Windows ~2,1 GB); yalnız Ollama imzalı resmi paket kurulur, imza tutmazsa kurulmaz. Linux'ta https://ollama.com/download adresinden elle kurun. |
+| İnternet | Yalnız ilk açılışta: Python paketleri, Ollama ve el yazısı modelleri indirilir. Sonra çevrimdışı çalışır. |
 
 ## Açma
 
-- **Windows:** `Demoyu Baslat (Windows).bat` dosyasına çift tıklayın.
-- **macOS:** `Demoyu Baslat (Mac).command` dosyasına **sağ tıklayıp "Aç"** deyin (ilk seferde Mac, internetten inen dosyayı böyle açtırır). Sonraki açılışlarda çift tık yeter.
+- **Windows:** `Anket Taramayi Baslat (Windows).bat` dosyasına çift tıklayın.
+- **macOS:** `Anket Taramayi Baslat (Mac).command` dosyasına çift tıklayın. macOS geliştiriciyi doğrulayamadığını bildirirse yalnız proje deposunun Releases bölümünden indirdiğiniz pakette [Apple'ın uygulamaya özel açma adımlarını](https://support.apple.com/en-us/102445) izleyin:
+  1. Uyarıyı **Bitti** ile kapatın.
+  2. **Sistem Ayarları → Gizlilik ve Güvenlik**'e gidin, aşağıdaki "… engellendi" satırında **Yine de Aç**'a basın ve parolanızla onaylayın.
+  3. Yeniden çıkan uyarıda **Aç**'ı seçin. Sonraki açılışlarda çift tık yeter.
 
 İlk açılışta pencerede sırayla şunlar olur:
 
 1. Python paketleri kurulur (birkaç dakika).
-2. Ollama kapalıysa başlatılır; el yazısı modelleri eksikse indirilir (`qwen3.5:4b` ve `MoganOCR-TR`, toplam ~6,6 GB; bağlantıya göre uzun sürebilir).
-3. Uygulama tarayıcıda açılır.
+2. Uygulama tarayıcıda açılır; **hemen kullanabilirsiniz**.
+3. Arka planda Ollama yoksa kurulur, kapalıysa açılır, el yazısı modelleri eksikse indirilir (`qwen3.5:4b` ve `MoganOCR-TR`, toplam ~7,2 GB; diskte en az 10 GB boş yer bırakın). İlerleme uygulamanın üstündeki şeritte görünür. Bitene kadar tarama yapabilirsiniz; el yazılı alanlar incelemede size sorulur. İnternet koparsa şeritteki **Tekrar dene**'ye basın.
 
-Kapatmak için pencerede **Ctrl+C** yapın ya da pencereyi kapatın. Model indirmeyi atlamak isterseniz başlatıcıyı terminalden `--model-indirme` ile çalıştırın.
+Kapatmak için pencerede **Ctrl+C** yapın ya da pencereyi kapatın. Terminalden açarken `--ollama-kurma` Ollama'yı kurmaz, `--model-indirme` model indirmez.
 
 ## Kullanım
 
@@ -36,6 +39,7 @@ Denemek için örnek taramalar: `docs/arastirma/pilot-ornekleri/tarama-2026-12-0
 
 ## Sorun çıkarsa
 
+- **Mac "açılamadı" / "Apple doğrulayamadı" diyor:** Yukarıdaki "Açma" bölümündeki Gizlilik ve Güvenlik adımını yapın.
 - **"Python bulunamadı":** Python'u kurup başlatıcıyı yeniden açın (Windows'ta PATH kutusu işaretli olmalı).
 - **Paketler kurulamadı:** İnternet bağlantısını kontrol edip yeniden açın. Bozulduysa klasördeki `.venv` klasörünü silip tekrar deneyin.
-- **El yazısı alanları boş geliyor:** Ollama kurulu ve açık mı bakın; uygulama açılırken pencerede "Ollama : Hazır" yazmalı.
+- **El yazısı alanları boş geliyor:** Uygulamanın üstünde "El yazısı okuyucu" şeridi duruyorsa kurulum/indirme bitmemiştir; bitince yeni taramalar el yazısını okur. Şerit yoksa ve yine boşsa uygulamayı kapatıp açın.

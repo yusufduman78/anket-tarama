@@ -28,13 +28,15 @@ from .kirpici import (
     kirp_hizali,
     kirp_sozlesme,
 )
-from .motor import MetinMotoru, SadeceKirpmaMotoru, toplu_kirpim_oku
+from .motor import MetinMotoru, SadeceKirpmaMotoru, bilinen_alan, toplu_kirpim_oku
+from .sozluk import BOLUM_KISALTMALARI, PROGRAM_KISALTMALARI, UYRUK_KISALTMALARI
 
 TUM_METIN_KODLARI = UST_ALAN_KODLARI + ACIK_ALAN_KODLARI
 SOZLUK_OTOMATIK_ESIK = 0.90
-SOZLUK_ONERI_ESIK = 0.65
+SOZLUK_ONERI_ESIK = 0.80  # 0.65 kısa kelimeleri uzun listede alakasız kayda bağlıyordu ("Alevi" → "Malavi")
 GUVEN_OTOMATIK_ESIK = 0.80
 GRAFEM = regex.compile(r"\X")
+OCR_TURKCE_HARFLER = str.maketrans("çğıöşü", "cgiosu")
 
 VARSAYILAN_KISALTMALAR = {
     "bilg müh": "Bilgisayar Mühendisliği",
@@ -50,6 +52,8 @@ VARSAYILAN_KISALTMALAR = {
     "müh": "Mühendislik",
     "müh fak": "Mühendislik Fakültesi",
 }
+# Kısaltma yalnız hedefi alanın kendi listesindeyse kullanılır.
+VARSAYILAN_KISALTMALAR.update({**UYRUK_KISALTMALARI, **BOLUM_KISALTMALARI, **PROGRAM_KISALTMALARI})
 
 
 # --------------------------------------------------------------------------- #4 metin ölçütleri
@@ -118,10 +122,36 @@ def wer(tahmin: str | None, referans: str | None) -> float:
 
 # --------------------------------------------------------------------------- kısa alan sözlük
 
+def _noktali_kisaltma_adaylari(metin: str, adaylar: list[str], devami_olan: bool = False) -> set[str]:
+    """"Halk Sağ. Hem." gibi noktayla kısaltılmış, en az iki kelimelik adın uyduğu listedeki adlar.
+
+    Kelime sayısı ve sırası aynı olmalı ("ve" sayılmaz). Noktalı kelime baş harfleriyle, noktasız
+    kelime tamamıyla uymalıdır. Tek kelime ("Fiz.") ve yalnız baş harfler ("T.C.") değerlendirilmez.
+    `devami_olan`: sonunda fazladan kelime bulunan adları da ver ("Tıbbi Biy." → "Tıbbi Biyoloji ve Genetik").
+    """
+    def kelimeler(ad: str) -> list[tuple[str, str]]:
+        parcalar = re.findall(r"(\w+)(\.?)", turkce_kucult(ad).translate(OCR_TURKCE_HARFLER))
+        return [(k, nokta) for k, nokta in parcalar if k != "ve"]
+
+    aranan = kelimeler(metin)
+    if len(aranan) < 2 or not any(n for _, n in aranan) or max(len(k) for k, _ in aranan) < 3:
+        return set()
+
+    def uyar(hedef: list[tuple[str, str]]) -> bool:
+        if len(hedef) != len(aranan) and not (devami_olan and len(hedef) > len(aranan)):
+            return False
+        return all(h.startswith(k) if nokta else h == k for (k, nokta), (h, _) in zip(aranan, hedef))
+
+    # Tireli ad iki kelime de tek kelime de sayılır: "Doğ. Kad. Sağ. …" ve "Doğ. Sağ. …".
+    return {aday for aday in adaylar if uyar(kelimeler(aday)) or uyar(kelimeler(aday.replace("-", "")))}
+
+
 def sozluk_eslestir(
     ham: str,
     adaylar: list[str] | None,
     kisaltmalar: dict[str, str] | None = None,
+    *,
+    ocr_harflerini_esle: bool = False,
 ) -> tuple[str | None, float, str | None]:
     """Kısa alan ham çıktısını Türkçe büyük/küçük harf ve kısaltma duyarlı sözlükle eşleştir.
 
@@ -143,10 +173,54 @@ def sozluk_eslestir(
         kis_harita.update({_anahtar_sadelestir(k): v for k, v in kisaltmalar.items()})
     anahtar = _anahtar_sadelestir(temiz)
     hedef = kis_harita.get(anahtar)
+    if not hedef:
+        # "Faslı", "Bosnalı" gibi -lı/-li/-lu/-lü ekli sıfatlar: ek atılınca listede ya da kısaltmalarda varsa.
+        kok = re.sub(r"(lı|li|lu|lü)$", "", anahtar)
+        if kok != anahtar and len(kok) >= 3:
+            hedef = kucuk_adaylar.get(kok) or kis_harita.get(kok)
     if hedef:
         hedef_kucuk = turkce_kucult(hedef)
         if hedef_kucuk in kucuk_adaylar:
             return kucuk_adaylar[hedef_kucuk], 0.95, "kisaltma_eslestirme"
+
+    if ocr_harflerini_esle:
+        # OCR'da kaybolan Türkçe harfleri yalnız birebir anahtar eşleşmesinde katla.
+        ocr_hedefler: dict[str, set[str]] = {}
+        for aday in adaylar:
+            ocr_anahtari = _anahtar_sadelestir(aday).translate(OCR_TURKCE_HARFLER)
+            ocr_hedefler.setdefault(ocr_anahtari, set()).add(aday)
+        for kisa_ad, ulke in kis_harita.items():
+            aday = kucuk_adaylar.get(turkce_kucult(ulke))
+            if aday:
+                ocr_anahtari = kisa_ad.translate(OCR_TURKCE_HARFLER)
+                ocr_hedefler.setdefault(ocr_anahtari, set()).add(aday)
+
+        ocr_anahtari = anahtar.translate(OCR_TURKCE_HARFLER)
+        ocr_eslesenler = ocr_hedefler.get(ocr_anahtari)
+        if not ocr_eslesenler:
+            kok = re.sub(r"(li|lu)$", "", ocr_anahtari)
+            if kok != ocr_anahtari and len(kok) >= 3:
+                ocr_eslesenler = ocr_hedefler.get(kok)
+        if ocr_eslesenler:
+            if len(ocr_eslesenler) == 1:
+                return next(iter(ocr_eslesenler)), 0.95, "kisaltma_eslestirme"
+            return None, 0.0, "sozluk_belirsiz"
+        # "Koreli" → Kuzey Kore / Güney Kore: kök birden çok adın içinde ayrı kelimeyse öneri yok,
+        # operatör "Listede yok" yerine "Birden çok eşleşme" görür.
+        kok = re.sub(r"(li|lu)$", "", ocr_anahtari)
+        if len(kok) >= 3:
+            icerenler = {
+                aday for aday in adaylar
+                if kok in _anahtar_sadelestir(aday).translate(OCR_TURKCE_HARFLER).split()
+            }
+            if len(icerenler) > 1:
+                return None, 0.0, "sozluk_belirsiz"
+
+    noktali = _noktali_kisaltma_adaylari(temiz, adaylar)
+    if len(noktali) == 1:
+        return noktali.pop(), 0.95, "kisaltma_eslestirme"
+    if noktali:
+        return None, 0.0, "sozluk_belirsiz"
 
     en_iyi = None
     en_yuksek = 0.0
@@ -161,6 +235,51 @@ def sozluk_eslestir(
     if en_iyi is not None and en_yuksek >= SOZLUK_ONERI_ESIK:
         return en_iyi, round(en_yuksek, 4), "kisaltma_eslestirme"
     return None, round(en_yuksek, 4), "sozluk_eslesmedi"
+
+
+def alan_sozlugu(sozlukler: dict[str, list[str]], kod: str, etiket: str | None) -> list[str] | None:
+    """Hazır listeyi seçerken kâğıttaki alan başlığını dikkate al (başlığı değiştirilen alana liste uygulanmaz)."""
+    if kod in {"UST_BOLUM", "UST_PROGRAM", "UST_UYRUK"}:
+        bilinen = bilinen_alan(kod, etiket)
+        return sozlukler.get(bilinen) if bilinen is not None else None
+    return sozlukler.get(kod)
+
+
+def yakin_adaylar(ham: str | None, adaylar: list[str] | None, en_cok: int = 4) -> list[str]:
+    """Operatöre birlikte gösterilecek, birbiriyle karışabilecek liste adları (#184).
+
+    Öneri varsa ilk sırada o, ardından ona benzeyen ya da kelimeleri onu içeren adlar gelir
+    ("Bilişim Sistemleri" / "Yönetim Bilişim Sistemleri"). Öneri yoksa yalnız okuma birkaç adın
+    içinde geçiyorsa o adlar döner. Karışacak ad yoksa liste boştur. Kayda yazılmaz.
+    """
+    if not ham or not adaylar:
+        return []
+    norm, _, gerekce = sozluk_eslestir(ham, adaylar, ocr_harflerini_esle=True)
+
+    def sade(metin: str) -> str:
+        return _anahtar_sadelestir(metin).translate(OCR_TURKCE_HARFLER)
+
+    def oran(a: str, b: str) -> float:
+        return difflib.SequenceMatcher(None, a, b).ratio()
+
+    okunan = sade(ham)
+    kisaltilan = _noktali_kisaltma_adaylari(metin_normalize(ham), adaylar, devami_olan=True)
+    if norm is not None:
+        hedef = sade(norm)
+        benzer = [
+            a for a in adaylar
+            if a != norm and (
+                a in kisaltilan or f" {hedef} " in f" {sade(a)} " or f" {sade(a)} " in f" {hedef} "
+                or oran(hedef, sade(a)) >= SOZLUK_ONERI_ESIK
+            )
+        ]
+        benzer.sort(key=lambda a: -oran(okunan, sade(a)))
+        return [norm, *benzer][:en_cok] if benzer else []
+    if gerekce == "sozluk_belirsiz":
+        kok = re.sub(r"(li|lu)$", "", okunan)
+        gecen = [a for a in adaylar if sade(a) == okunan or kok in sade(a).split() or a in kisaltilan]
+        return gecen if 2 <= len(gecen) <= en_cok else []
+    return []
 
 
 # --------------------------------------------------------------------------- kayıt ve png yardımcısı
@@ -216,6 +335,8 @@ def _alanlari_oku(
     dosya_oneki: str,
     kirpim_klasoru: str | Path | None,
     sozlukler: dict[str, list[str]] | None,
+    *,
+    etiketler: dict[str, str] | None = None,
 ) -> tuple[list[dict], list[str]]:
     if kirpim_klasoru:
         Path(kirpim_klasoru).mkdir(parents=True, exist_ok=True)
@@ -302,6 +423,7 @@ def _alanlari_oku(
     motor_sonuclari = toplu_kirpim_oku(
         [(goruntu, kod, bolum) for _, kod, bolum, _, goruntu, _ in motor_isler],
         aktif_motor,
+        etiketler=etiketler,
     )
 
     for (idx, kod, bolum, sayfa_no, _, ek), ms in zip(motor_isler, motor_sonuclari):
@@ -353,10 +475,13 @@ def _alanlari_oku(
 
         norm_deger = None
         gerekce = None
-        if bolum == "ust_bilgi" and sozlukler and kod in sozlukler:
-            norm_deger, _, gerekce = sozluk_eslestir(ham, sozlukler[kod])
-        elif bolum == "ust_bilgi" and ms.oneri:
-            norm_deger = unicodedata.normalize("NFC", ms.oneri)
+        if bolum == "ust_bilgi":
+            adaylar = alan_sozlugu(sozlukler, kod, (etiketler or {}).get(kod)) if sozlukler else None
+            if adaylar:
+                norm_deger, _, gerekce = sozluk_eslestir(ham, adaylar, ocr_harflerini_esle=True)
+            if norm_deger is None and ms.oneri:
+                # Listede karşılığı yoksa Türkçe düzeltme önerisi kaybolmasın.
+                norm_deger = unicodedata.normalize("NFC", ms.oneri)
 
         if ms.guven is None:
             gerekce = gerekce or "guven_puani_yok"
@@ -519,8 +644,14 @@ def oku_sozlesme(
         if meta.get("soru_turu") in {"kisa_yazi", "acik_uclu"}
     ]
     dosya_oneki = Path(girdi).stem if isinstance(girdi, (str, Path)) else "sozlesme_form"
+    etiketler = {
+        kod: meta["soru_metni"]
+        for kod, meta in harita.items()
+        if meta["soru_turu"] == "kisa_yazi" and meta["soru_metni"]
+    }
     alanlar, ek_notlar = _alanlari_oku(
-        beklenen, sayfalar, eksik_sayfalar, aktif_motor, dosya_oneki, kirpim_klasoru, sozlukler
+        beklenen, sayfalar, eksik_sayfalar, aktif_motor, dosya_oneki, kirpim_klasoru, sozlukler,
+        etiketler=etiketler,
     )
     sonuc["alanlar"] = alanlar
     sonuc["notlar"].extend(ek_notlar)

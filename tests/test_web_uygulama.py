@@ -2,7 +2,10 @@
 from __future__ import annotations
 
 import csv
+from datetime import datetime, timezone
 import io
+import mimetypes
+import os
 import zipfile
 from pathlib import Path
 import tempfile
@@ -11,6 +14,7 @@ from unittest import mock
 
 from fastapi.testclient import TestClient
 
+from prototip.elyazisi import MotorSonucu
 from uygulama.api.oturum import DEPO_KOKU, varsayilan_oturum_koku
 from uygulama.api.sunucu import uygulama_olustur, yerel_host_dogrula
 
@@ -21,6 +25,105 @@ ADAY_ZOR_PDF = ADAY_KLASOR / "aday-form-zor.pdf"
 
 
 class WebUygulamaTestleri(unittest.TestCase):
+    def test_toplu_el_yazisi_metni_onaylar_duzeltir_ve_geri_alir(self):
+        class KurguMotor:
+            ad = "kurgu"
+
+            def oku_kirpim(self, goruntu, alan_kodu, bolum):
+                return MotorSonucu(metin={"UST_BOLUM": "Deneme Bölümü", "ACIK_01": "Kurgu yanıt"}.get(alan_kodu, ""))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            kok = Path(tmp) / "oturumlar"
+            app = uygulama_olustur(oturum_koku=kok)
+            client = TestClient(app, base_url="http://127.0.0.1")
+            with mock.patch("uygulama.api.oturum.motor_olustur", return_value=KurguMotor()), mock.patch(
+                "uygulama.api.oturum.ollama_modellerini_listele", return_value=(True, ["qwen3.5:4b"]),
+            ):
+                yukleme = client.post(
+                    "/api/oturumlar/oku",
+                    data={"form_id": "KURGU", "sayfa_gruplamasi": "doğrulanmış",
+                          "yerlesik_sablon": "aday-v1", "el_yazisi_motoru": "ollama"},
+                    files={"pdf": ("kurgu.pdf", ADAY_ZOR_PDF.read_bytes(), "application/pdf")},
+                )
+            self.assertEqual(yukleme.status_code, 200, yukleme.text)
+            oturum_id = yukleme.json()["oturum"]["oturum_id"]
+            temel = f"/api/oturumlar/{oturum_id}"
+            kuyruk = client.get(temel + "/kuyruk").json()["kuyruk"]
+            kartlar = {k["alan_kodu"]: k for k in kuyruk}
+            for kod in ("UST_BOLUM", "ACIK_01"):
+                self.assertEqual(client.get(kartlar[kod]["kirpim_url"]).status_code, 200)
+            form_id = kartlar["UST_BOLUM"]["form_id"]
+            bekleyen = {k["alan_kodu"] for k in kuyruk}
+            self.assertIn("OLCEK_02", bekleyen)
+            self.assertTrue(any(k["durum"] == "okunaksız" for k in kuyruk))
+            yanitlar = [
+                {"alan_kodu": "UST_BOLUM", "beklenen_oneri": "Deneme Bölümü", "son_deger": "Deneme Bölümü"},
+                {"alan_kodu": "ACIK_01", "beklenen_oneri": "Kurgu yanıt", "son_deger": "Düzeltilmiş kurgu yanıt"},
+            ]
+            veri = {"form_id": form_id, "yanitlar": yanitlar, "operator": "kurgu kişi"}
+            depo = app.state.yonetici.depo_getir(oturum_id)
+            dosyalar = {p.name: p.read_bytes() for p in depo.cikti_klasoru.iterdir() if p.is_file()}
+            for hatali in (
+                {**yanitlar[1], "beklenen_oneri": "Eski öneri"},
+                {"alan_kodu": "OLCEK_02", "beklenen_oneri": "2;4", "son_deger": "2"},
+                yanitlar[0],
+            ):
+                y = client.post(temel + "/karar/toplu-el-yazisi", json={**veri, "yanitlar": [yanitlar[0], hatali]})
+                self.assertEqual(y.status_code, 409, y.text)
+                self.assertEqual(depo.gunluk(), [])
+                self.assertEqual({k["alan_kodu"] for k in depo.kuyruk()}, bekleyen)
+
+            replace = Path.replace
+            sayac = 0
+            def bir_dosya_kilitli(kaynak, hedef):
+                nonlocal sayac
+                if kaynak.parent.parent == depo.cikti_klasoru:
+                    sayac += 1
+                    if sayac == 2:
+                        raise PermissionError("kurgu: çıktı kilitli")
+                return replace(kaynak, hedef)
+
+            with mock.patch.object(Path, "replace", bir_dosya_kilitli):
+                hata = client.post(temel + "/karar/toplu-el-yazisi", json=veri)
+            self.assertEqual(hata.status_code, 503, hata.text)
+            self.assertEqual(sayac, 2)
+            self.assertEqual(depo.gunluk(), [])
+            self.assertEqual({k["alan_kodu"] for k in depo.kuyruk()}, bekleyen)
+            self.assertEqual({p.name: p.read_bytes() for p in depo.cikti_klasoru.iterdir() if p.is_file()}, dosyalar)
+
+            unlink = os.unlink
+
+            def yedek_kilitli(yol, *args, **kwargs):
+                if Path(yol).name == "katman_a.csv":
+                    raise PermissionError("kurgu: geçici yedek kilitli")
+                return unlink(yol, *args, **kwargs)
+
+            kapanis = datetime(2026, 12, 30, 10, 0, 30, tzinfo=timezone.utc)
+            with mock.patch.object(os, "unlink", yedek_kilitli), mock.patch(
+                "prototip.inceleme.depo._utc_simdi", return_value=kapanis,
+            ):
+                y = client.post(temel + "/karar/toplu-el-yazisi", json={**veri, "acilis_utc": "2026-12-30T10:00:00Z"})
+            self.assertEqual(y.status_code, 200, y.text)
+            self.assertTrue(list(depo.cikti_klasoru.glob("*/onceki/katman_a.csv")))
+            self.assertEqual(y.json()["adet"], 2)
+            self.assertEqual({k["alan_kodu"] for k in depo.kuyruk()}, bekleyen - {"UST_BOLUM", "ACIK_01"})
+            gunluk = depo.gunluk()
+            self.assertEqual([r["islem"] for r in gunluk], ["onayla", "duzelt"])
+            self.assertEqual([r["sure_sn"] for r in gunluk], [30.0, None])
+            self.assertTrue(gunluk[0]["toplu_islem_id"])
+            self.assertEqual(gunluk[0]["toplu_islem_id"], gunluk[1]["toplu_islem_id"])
+            self.assertEqual(next(r for r in depo.satirlar if r["alan_kodu"] == "ACIK_01")["ham_deger"], "Kurgu yanıt")
+            self.assertEqual(client.post(temel + "/karar/toplu-el-yazisi", json=veri).status_code, 409)
+            self.assertEqual(len(depo.gunluk()), 2)
+            with zipfile.ZipFile(io.BytesIO(client.get(temel + "/excel").content)) as dosya:
+                self.assertIn("Düzeltilmiş kurgu yanıt", dosya.read("xl/worksheets/sheet1.xml").decode())
+            yeniden = uygulama_olustur(oturum_koku=kok).state.yonetici.depo_getir(oturum_id)
+            self.assertEqual(yeniden.kuyruk(), depo.kuyruk())
+            self.assertEqual(yeniden.gunluk(), depo.gunluk())
+            geri = client.post(temel + "/karar/geri-al", json={"form_id": form_id, "alan_kodu": "ACIK_01"})
+            self.assertEqual(geri.status_code, 200, geri.text)
+            self.assertIn("ACIK_01", {k["alan_kodu"] for k in depo.kuyruk()})
+
     def test_yalnizca_yerel_host_kabul_edilir(self):
         self.assertEqual(yerel_host_dogrula("127.0.0.1"), "127.0.0.1")
         self.assertEqual(yerel_host_dogrula("localhost"), "localhost")
@@ -1008,6 +1111,28 @@ class WebUygulamaTestleri(unittest.TestCase):
                 mock.patch.object(ot.time, "sleep"):
             self.assertFalse(ot._ollama_erisilebilir())
         self.assertEqual(liste.call_count, 3)
+
+    def test_bozuk_windows_dosya_turu_kaydi_arayuzu_bozmaz(self):
+        """Kayıt defterinde .css/.js türü yanlışsa da arayüz dosyaları doğru türle sunulur."""
+        self.addCleanup(mimetypes.init)
+        for uzanti in (".css", ".js", ".svg"):
+            mimetypes.add_type("text/plain", uzanti)
+        with tempfile.TemporaryDirectory() as tmp:
+            dist = Path(tmp) / "dist"
+            (dist / "assets").mkdir(parents=True)
+            (dist / "index.html").write_text("<!doctype html>", encoding="utf-8")
+            (dist / "logo.svg").write_text("<svg/>", encoding="utf-8")
+            (dist / "assets" / "a.css").write_text("body{}", encoding="utf-8")
+            (dist / "assets" / "a.js").write_text("1", encoding="utf-8")
+            app = uygulama_olustur(oturum_koku=Path(tmp) / "oturumlar", web_dist=dist)
+            client = TestClient(app, base_url="http://127.0.0.1")
+            for yol, tur in (("/assets/a.css", "text/css"), ("/assets/a.js", "text/javascript"),
+                             ("/logo.svg", "image/svg+xml"), ("/", "text/html")):
+                with self.subTest(yol=yol):
+                    yanit = client.get(yol)
+                    self.assertEqual(yanit.status_code, 200)
+                    self.assertEqual(yanit.headers["content-type"].split(";")[0], tur)
+
 
 if __name__ == "__main__":
     unittest.main()

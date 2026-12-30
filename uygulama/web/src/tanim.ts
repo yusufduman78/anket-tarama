@@ -1,4 +1,4 @@
-import type { FormTanimi, Soru } from "./api";
+import type { FormTanimi, Secenek, Soru } from "./api";
 
 export type SoruGrubu = "ust_alanlar" | "olcek_sorulari" | "acik_uclu_sorular" | "ek_sorular";
 
@@ -13,6 +13,25 @@ const KOD_ONEKLERI: Record<string, string> = {
   coklu_secim: "COKLU",
   kutucuklu_sayi: "SAYI",
 };
+
+/** Üst bilgide seçenekler tek satırda yan yana basılır. */
+export const UST_BILGI_EN_COK_SECENEK = 4;
+
+export const secenekAdi = (s: Secenek): string => (typeof s === "string" ? s : s.etiket);
+
+export const secenekAdiYaz = <S extends Secenek>(s: S, ad: string): S => (typeof s === "string" ? ad : { ...(s as object), etiket: ad }) as S;
+
+/** Kodlu listeye kullanılmayan ilk kodla, düz listeye metin olarak boş seçenek ekler. */
+export function secenekEkle<S extends Secenek>(secenekler: S[]): S[] {
+  const kodlar = new Set(secenekler.map((s, i) => (typeof s === "string" ? String(i + 1) : String(s.kod))));
+  if (secenekler.every((s) => typeof s === "string")) return [...secenekler, "" as S];
+  let n = 1;
+  while (kodlar.has(String(n))) n += 1;
+  return [...secenekler, { kod: String(n), etiket: "" } as S];
+}
+
+const secenekGecerli = (s: unknown): s is Secenek =>
+  typeof s === "string" || (typeof s === "object" && s !== null && typeof (s as { etiket?: unknown }).etiket === "string");
 
 const BOS_FORM: Omit<FormTanimi, "sablon_kodu"> = {
   sablon_surumu: "yeni-form",
@@ -48,6 +67,7 @@ export function taslakGecerli(t: unknown): t is FormTanimi {
   const metinler = ["sablon_surumu", "baslik", "yonerge", "olcek_basligi", "acik_uclu_gizlilik_notu", "ek_sorular_basligi"];
   return (
     metinler.every((k) => typeof f[k] === "string") &&
+    (f.acik_uclu_basligi === undefined || typeof f.acik_uclu_basligi === "string") &&
     Array.isArray(f.olcek_secenekleri) &&
     f.olcek_secenekleri.every((s) => typeof s === "string") &&
     SORU_GRUPLARI.every(
@@ -56,7 +76,7 @@ export function taslakGecerli(t: unknown): t is FormTanimi {
         (f[g] as unknown[]).every(
           (s) =>
             typeof s === "object" && s !== null && typeof (s as Soru).alan_kodu === "string" &&
-            ((s as Soru).secenekler === undefined || Array.isArray((s as Soru).secenekler)),
+            ((s as Soru).secenekler === undefined || (Array.isArray((s as Soru).secenekler) && (s as Soru).secenekler!.every(secenekGecerli))),
         ),
     )
   );
@@ -74,6 +94,7 @@ function bosAlanKodu(tanim: FormTanimi, tur: string): string {
 export function soruEkle(tanim: FormTanimi, grup: SoruGrubu, tur: string): { tanim: FormTanimi; soru: Soru } {
   const alan_kodu = bosAlanKodu(tanim, tur);
   let soru: Soru = grup === "ust_alanlar" ? { alan_kodu, etiket: "" } : { alan_kodu, metin: "" };
+  if (grup === "ust_alanlar" && tur === "tek_secim") soru = { ...soru, soru_turu: tur, secenekler: ["", ""] };
   if (grup === "ek_sorular") {
     soru = { ...soru, soru_turu: tur };
     if (tur === "evet_hayir") soru.secenekler = ["Evet", "Hayır"];

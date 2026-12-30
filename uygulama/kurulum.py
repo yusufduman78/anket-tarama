@@ -1,7 +1,7 @@
 """Çift tık başlatıcısının ilk adımı: Python ortamını hazırla, sonra uygulamayı başlat.
 
 Yalnız standart kütüphaneyle çalışır; böylece temiz bir bilgisayarda, paketler kurulmadan
-önce de çağrılabilir. `demoyu_baslat.command` (macOS) ve `demoyu_baslat.bat` (Windows)
+önce de çağrılabilir. `uygulamayi_baslat.command` (macOS) ve `uygulamayi_baslat.bat` (Windows)
 bu dosyayı sistemdeki Python ile çalıştırır.
 
 - `.venv` yoksa oluşturur ve `requirements.txt`'i kurar.

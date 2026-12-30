@@ -21,8 +21,8 @@ Bu dosyayı bir oturumda ilk kez okuduğunda, işe başlamadan önce ilk mesajı
 ## Repo kuralları
 
 - Bu depo Anket Tarama’nın ana proje deposudur. Araştırma, teknik kararlar, prototipler ve uygulama geliştirme burada yürütülür.
-- Güncel aşama uygulama geliştirme ve pilot hazırlığı. Okuma yöntemi ve eşik ölçümleri (ör. #50) sürüyor.
-- Ana ürün `uygulama/` altındaki yerel web uygulamasıdır: `uygulama/api` (FastAPI) ve `uygulama/web` (React). Ekranları Tara, İncele, Sonuçlar, Formlar ve Ayarlar'dır; arayüz #103 kurallarına göre yeniden tasarlandı. Bu arayüz deneme ya da demo değil, operatörün pilotta kullanacağı araçtır. Başlatıcı dosyaların adındaki "demo" (`demoyu_baslat.*`) tarihseldir.
+- İlk tam sürüm v0.2 yayımlandı (#163). Güncel aşama pilot hazırlığı. Okuma yöntemi ve eşik ölçümleri (ör. #50) sürüyor.
+- Ana ürün `uygulama/` altındaki yerel web uygulamasıdır: `uygulama/api` (FastAPI) ve `uygulama/web` (React). Ekranları Tara, İncele, Sonuçlar, Formlar ve Ayarlar'dır; arayüz #103 kurallarına göre yeniden tasarlandı. Bu arayüz deneme ya da demo değil, operatörün pilotta kullanacağı araçtır.
 - `prototip/` ayrı bir uygulama değildir. Uygulamanın kullandığı okuma motoru (`sozlesme`, `elyazisi`, `birlesik`, `inceleme`, `sablon`) ve ölçüm betikleri buradadır.
 - İşe başlamadan ilgili GitHub issue'sunu, [katkı rehberini](CONTRIBUTING.md) ve issue'nun işaret ettiği belgeleri oku. Issue gövdesini ve konuyla ilgili yorumları dayanak al. Bir katkı için mevcut issue bulunmuyorsa işe başlamadan katkının türüne uygun bir issue aç.
 - Issue, PR, yorum ve inceleme gövdesinin ilk satırında `[YZ: Araç / Model]` biçiminde kendini tanıt. Örneğin `[YZ: Gemini CLI / Gemini]`. Kesin model bilinmiyorsa bildiğin araç veya aileyi yaz.

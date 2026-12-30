@@ -5,6 +5,7 @@ Kullanım:
 
 `--klasor <yol>` ile `beklenen.json` taşıyan herhangi bir tarama klasörü (ör. yeni ölçüm kümesi) kod
 değiştirmeden ölçülür; biçim için `docs/arastirma/el-yazisi-olcum-kumesi.md`.
+`--uygulama-sozlugu` ile uygulamanın kısa alan sözlüğü ölçüme dahil edilir (#160).
 
 `--kaydet` ile her alanın model çıktısı (ham ve öneri metni) ve ölçüm ortamı (Ollama sürümü,
 model SHA-256 özetleri, commit) `docs/arastirma/olcum-ciktilari/` altına JSON olarak yazılır.
@@ -17,7 +18,6 @@ import platform
 import subprocess
 import sys
 import tempfile
-import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -26,10 +26,12 @@ import cv2
 from prototip.olcek import hizalama, sablon_hazirla
 from prototip.olcek import okuyucu as olcek_okuyucu
 from prototip.sozlesme import okuyucu as sozlesme_okuyucu
+from prototip.yerel_ag import yerel_ac
 
 from . import okuyucu
 from .kirpici import ACIK_ALAN_KODLARI, UST_ALAN_KODLARI
-from .motor import HibritMetinMotoru, MetinMotoru, OllamaMotoru, SadeceKirpmaMotoru, TesseractMotoru
+from .motor import HibritMetinMotoru, MetinMotoru, OllamaMotoru, SadeceKirpmaMotoru, TesseractMotoru, VLM_MAX_KENAR
+from .sozluk import varsayilan_sozlukler
 
 KOK = Path(__file__).resolve().parents[2]
 VARSAYILAN_PILOT = KOK / "docs" / "arastirma" / "pilot-ornekleri"
@@ -75,7 +77,7 @@ def klasor_hazirla(klasor: Path) -> dict:
 
 def _ollama_json(url: str, yol: str) -> dict | None:
     try:
-        with urllib.request.urlopen(url.rstrip("/") + yol, timeout=3) as yanit:
+        with yerel_ac(url.rstrip("/") + yol, timeout=3) as yanit:
             return json.loads(yanit.read().decode("utf-8"))
     except Exception:
         return None
@@ -129,6 +131,7 @@ def motor_olustur(
     alan_baglami: bool = True,
     son_duzeltme: bool = False,
     duzeltme_model: str | None = None,
+    kisa_kenar_px: int = 0,
 ) -> MetinMotoru:
     if spec == "kirpma":
         return SadeceKirpmaMotoru()
@@ -147,6 +150,7 @@ def motor_olustur(
             alan_baglami=alan_baglami,
             son_duzeltme=son_duzeltme,
             duzeltme_model=duzeltme_model,
+            kisa_kenar_px=kisa_kenar_px,
         )
         acik_motor = motor_olustur(
             acik_spec,
@@ -169,6 +173,7 @@ def motor_olustur(
             alan_baglami=alan_baglami,
             son_duzeltme=son_duzeltme,
             duzeltme_model=duzeltme_model,
+            kisa_kenar_px=kisa_kenar_px,
         )
     raise ValueError(f"Desteklenmeyen motor tanımı: {spec!r}")
 
@@ -198,6 +203,8 @@ def _form_metrikleri(
     kisa_kucuk = 0
     kisa_oneri = 0
     kisa_ref = [k for k in kisa_kodlari if k in dolu_ref]
+    kisa_hata = kisa_grafem = kisa_bos_yanit = 0
+    kisa_motor_hatasi = sum(alanlar.get(k, {}).get("inceleme_gerekcesi") == "motor_hatasi" for k in kisa_ref)
     cer_hata = grafem_top = wer_hata = kelime_top = 0
     sure_top = 0.0
     cagrilan = 0
@@ -223,6 +230,10 @@ def _form_metrikleri(
             kisa_tam += int(tam)
             kisa_kucuk += int(kucuk)
             kisa_oneri += int(oneri_ok)
+            hata, grafem = okuyucu.karakter_hatalari(okuyucu.turkce_kucult(tahmin), okuyucu.turkce_kucult(beklenen))
+            kisa_hata += hata
+            kisa_grafem += grafem
+            kisa_bos_yanit += int(not tahmin and alan_kaydi.get("inceleme_gerekcesi") == "okunaksiz")
             if not kucuk:
                 ornekler.append({"alan": k, "beklenen": beklenen, "tahmin": tahmin})
 
@@ -257,6 +268,10 @@ def _form_metrikleri(
         "kisa_tam": kisa_tam,
         "kisa_kucuk": kisa_kucuk,
         "kisa_oneri": kisa_oneri,
+        "kisa_hata": kisa_hata,
+        "kisa_grafem": kisa_grafem,
+        "kisa_bos_yanit": kisa_bos_yanit,
+        "kisa_motor_hatasi": kisa_motor_hatasi,
         "cer_hata": cer_hata,
         "grafem": grafem_top,
         "wer_hata": wer_hata,
@@ -271,6 +286,7 @@ def _form_metrikleri(
                 "alan_kodu": k,
                 "beklenen_durum": ref.get(k, {}).get("durum"),
                 "beklenen": ref.get(k, {}).get("deger"),
+                "beklenen_oneri": ref.get(k, {}).get("norm") or ref.get(k, {}).get("deger"),
                 "durum": alanlar.get(k, {}).get("durum"),
                 "ham_deger": alanlar.get(k, {}).get("ham_deger"),
                 "norm_deger": alanlar.get(k, {}).get("norm_deger"),
@@ -286,11 +302,13 @@ def _topla(satirlar: list[dict]) -> dict:
     keys = (
         "beklenen_kutu", "kirpilan", "bos_ref", "bos_dogru", "dolu_ref",
         "yanlis_bos", "bos_halusinasyon", "kisa_ref", "kisa_tam", "kisa_kucuk", "kisa_oneri",
+        "kisa_hata", "kisa_grafem", "kisa_bos_yanit", "kisa_motor_hatasi",
         "cer_hata", "grafem", "wer_hata", "kelime", "cagrilan",
     )
     top = {k: sum(s[k] for s in satirlar) for k in keys}
     top["sure_sn"] = round(sum(s["sure_sn"] for s in satirlar), 2)
     top["cer"] = round(top["cer_hata"] / top["grafem"], 4) if top["grafem"] else None
+    top["kisa_cer"] = round(top["kisa_hata"] / top["kisa_grafem"], 4) if top["kisa_grafem"] else None
     top["wer"] = round(top["wer_hata"] / top["kelime"], 4) if top["kelime"] else None
     top["sn_alan"] = round(top["sure_sn"] / top["cagrilan"], 2) if top["cagrilan"] else 0.0
     # 200 form × 9 el yazısı kutusu = 1.800 kutu için tahmini toplu süre (dk)
@@ -309,8 +327,11 @@ def kiyasla(
     son_duzeltme: bool = False,
     duzeltme_model: str | None = None,
     klasorler: list[Path] | tuple[Path, ...] = (),
+    uygulama_sozlugu: bool = False,
+    kisa_kenar_px: int = 0,
 ) -> list[dict]:
     sonuclar: list[dict] = []
+    sozlukler = varsayilan_sozlukler() if uygulama_sozlugu else None
     klasor_hazir = [klasor_hazirla(Path(k)) for k in klasorler]
 
     tarama_hazir = None
@@ -364,6 +385,7 @@ def kiyasla(
                 alan_baglami=alan_baglami,
                 son_duzeltme=son_duzeltme,
                 duzeltme_model=duzeltme_model,
+                kisa_kenar_px=kisa_kenar_px,
             )
             motor_aktif = not isinstance(motor, SadeceKirpmaMotoru)
 
@@ -376,6 +398,7 @@ def kiyasla(
                         str(pdf_yol),
                         motor=motor,
                         sayfa_gruplamasi="doğrulanmış",
+                        sozlukler=sozlukler,
                         kirpim_klasoru=str(kk) if kk else None,
                         sablon=sablon,
                         hizalayici=hiz,
@@ -402,6 +425,7 @@ def kiyasla(
                         sozlesme,
                         motor=motor,
                         sayfa_gruplamasi="doğrulanmış",
+                        sozlukler=sozlukler,
                         kirpim_klasoru=str(kk) if kk else None,
                     )
                     m = _form_metrikleri(cikti, ref, motor_aktif)
@@ -423,6 +447,7 @@ def kiyasla(
                         kume["sozlesme"],
                         motor=motor,
                         sayfa_gruplamasi="doğrulanmış",
+                        sozlukler=sozlukler,
                         kirpim_klasoru=str(kk) if kk else None,
                     )
                     m = _form_metrikleri(cikti, ref, motor_aktif, kume["kisa"], kume["acik"])
@@ -445,6 +470,7 @@ def kiyasla(
                         sozlesme,
                         motor=motor,
                         sayfa_gruplamasi="doğrulanmış",
+                        sozlukler=sozlukler,
                         kirpim_klasoru=str(kk) if kk else None,
                     )
                     m = _form_metrikleri(cikti, ref, motor_aktif)
@@ -460,6 +486,9 @@ def kiyasla(
         if tarama_hazir is not None:
             tarama_hazir[0].cleanup()
 
+    for sonuc in sonuclar:
+        sonuc["uygulama_sozlugu"] = uygulama_sozlugu
+        sonuc["kisa_kenar_px"] = kisa_kenar_px if sonuc["motor"].startswith(("ollama:", "hibrit(ollama:")) else 0
     return sonuclar
 
 
@@ -467,24 +496,29 @@ def rapor_markdown(sonuclar: list[dict]) -> str:
     satirlar = [
         "# El yazısı yerel model kıyaslaması",
         "",
-        "| Hedef | Motor | Kırpım | Boş doğru | Yanlış boş | Halüsinasyon | Kısa tam (Ham / Tr-küçük) | Açık CER | Açık WER | Süre (sn/alan) | 200 form tahmini |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| Hedef | Motor | Kırpım | Boş doğru | Yanlış boş | Halüsinasyon | Kısa tam (Ham / Tr-küçük) | Kısa CER | Kısa boş yanıt / motor hatası | Açık CER | Açık WER | Süre (sn/alan) | 200 form tahmini |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for r in sonuclar:
         o = r["ozet"]
+        kenar = r.get("kisa_kenar_px", 0)
+        motor = f"`{r['motor']}` (+{kenar} px)" if kenar else f"`{r['motor']}`"
+        kisa_cer = f"{o['kisa_cer']:.3f}" if o.get("kisa_cer") is not None else "-"
         cer_s = f"{o['cer']:.3f}" if o["cer"] is not None else "-"
         wer_s = f"{o['wer']:.3f}" if o["wer"] is not None else "-"
         if o["kisa_ref"]:
-            if o.get("kisa_oneri", 0) > o["kisa_kucuk"]:
-                kisa_s = f"{o['kisa_tam']}/{o['kisa_ref']} ({o['kisa_kucuk']}/{o['kisa_ref']}, öneri: {o['kisa_oneri']}/{o['kisa_ref']})"
+            if r.get("uygulama_sozlugu") or o.get("kisa_oneri", 0) > o["kisa_kucuk"]:
+                oneri = o.get("kisa_oneri", 0)
+                kisa_s = f"{o['kisa_tam']}/{o['kisa_ref']} ({o['kisa_kucuk']}/{o['kisa_ref']}, öneri: {oneri}/{o['kisa_ref']})"
             else:
                 kisa_s = f"{o['kisa_tam']}/{o['kisa_ref']} ({o['kisa_kucuk']}/{o['kisa_ref']})"
         else:
             kisa_s = "-"
         satirlar.append(
-            f"| {r['hedef']} | `{r['motor']}` | {o['kirpilan']}/{o['beklenen_kutu']} | "
+            f"| {r['hedef']} | {motor} | {o['kirpilan']}/{o['beklenen_kutu']} | "
             f"{o['bos_dogru']}/{o['bos_ref']} | {o['yanlis_bos']} | {o['bos_halusinasyon']} | "
-            f"{kisa_s} | {cer_s} | {wer_s} | {o['sure_sn']}s ({o['sn_alan']}s) | ~{o['tahmini_200_form_dk']} dk |"
+            f"{kisa_s} | {kisa_cer} | {o.get('kisa_bos_yanit', 0)} / {o.get('kisa_motor_hatasi', 0)} | "
+            f"{cer_s} | {wer_s} | {o['sure_sn']}s ({o['sn_alan']}s) | ~{o['tahmini_200_form_dk']} dk |"
         )
     return "\n".join(satirlar)
 
@@ -517,8 +551,11 @@ def main(argv=None) -> int:
     )
     ap.add_argument("--ollama-url", default="http://127.0.0.1:11434")
     ap.add_argument("--ham-kirpim", action="store_true", help="E1 sıkı kırpma/büyütme ve kısa alan bağlamını kapat (taban kıyas)")
+    ap.add_argument("--kisa-kenar-px", type=int, default=0,
+                    help="Ollama kısa alan görüntüsünün dört yanına eklenecek beyaz kenar payı (#175)")
     ap.add_argument("--son-duzeltme", action="store_true", help="Kısa alanlara 2. katman muhafazakâr Türkçe öneri katmanı ekle")
     ap.add_argument("--duzeltme-model", default=None, help="2. katman öneri için ayrı Ollama modeli")
+    ap.add_argument("--uygulama-sozlugu", action="store_true", help="uygulamadaki uyruk, bölüm ve program listeleriyle öneriyi ölç")
     ap.add_argument("--kirpim-klasoru", type=Path, default=None)
     ap.add_argument("--json", type=Path, default=None, help="ayrıntılı JSON çıktı yolu")
     ap.add_argument(
@@ -527,6 +564,8 @@ def main(argv=None) -> int:
         help="alan bazlı model çıktılarını ve ortamı docs/arastirma/olcum-ciktilari/ altına kaydet",
     )
     args = ap.parse_args(argv)
+    if not 0 <= args.kisa_kenar_px <= VLM_MAX_KENAR // 2:
+        ap.error(f"--kisa-kenar-px 0–{VLM_MAX_KENAR // 2} aralığında olmalı.")
 
     motorlar = args.motorlar or ["kirpma"]
     hedef = args.hedef or ("yok" if args.klasor else "hepsi")
@@ -541,6 +580,8 @@ def main(argv=None) -> int:
         son_duzeltme=args.son_duzeltme,
         duzeltme_model=args.duzeltme_model,
         klasorler=args.klasor,
+        uygulama_sozlugu=args.uygulama_sozlugu,
+        kisa_kenar_px=args.kisa_kenar_px,
     )
     if args.json is not None:
         args.json.parent.mkdir(parents=True, exist_ok=True)

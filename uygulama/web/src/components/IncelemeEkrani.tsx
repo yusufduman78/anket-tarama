@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, Loader2, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
+  elYazisiTopluKaydet,
   type IncelemeOzeti,
   kararGeriAl,
   kararGonder,
@@ -13,12 +14,14 @@ import {
   type OnizlemeVerisi,
   type OturumMeta,
   type SecenekTanimi,
+  type TopluElYazisiYaniti,
 } from "../api";
 import { kisaGerekce } from "../gerekceler";
 import { cn } from "../lib/utils";
 import { FormOkunmadi } from "./FormOkunmadi";
 import { type KartGorunumu, KararKarti } from "./inceleme/KararKarti";
 import { type OkunanIsaret, type SayfaIsareti, SayfaGorunumu } from "./inceleme/SayfaGorunumu";
+import { TopluElYazisi } from "./inceleme/TopluElYazisi";
 import { Button } from "./ui/button";
 
 interface Props {
@@ -293,6 +296,31 @@ export function IncelemeEkrani({ oturumId, onOzetGuncellendi, onSonuclaraGit, on
     setMod("bakilacak");
   }, []);
 
+  const topluKaydet = async (yanitlar: TopluElYazisiYaniti[], acilisUtc: string) => {
+    if (!oturumId || !formId || islemSuruyor.current) throw new Error("İnceleme kaydı şu anda kullanılamıyor.");
+    islemSuruyor.current = true;
+    setKaydediliyor(true);
+    try {
+      const veri = await elYazisiTopluKaydet(oturumId, formId, yanitlar, acilisUtc);
+      setKuyruk((onceki) => onceki.filter(
+        (k) => k.form_id !== formId || !yanitlar.some((y) => y.alan_kodu === k.alan_kodu),
+      ));
+      setOzet(veri.ozet);
+      onOzetGuncellendi(veri.ozet);
+      setOnizlemeSurumu((n) => n + 1);
+      setSeciliAnahtar(null);
+      sonKarar.current = null;
+      toast.success(`${veri.adet} el yazısı kaydedildi.`);
+      void kuyruguYenile().catch(() => setHata("Kararlar kaydedildi. Güncel kuyruk alınamadı."));
+    } catch (err) {
+      await kuyruguYenile().catch(() => null);
+      throw err;
+    } finally {
+      islemSuruyor.current = false;
+      setKaydediliyor(false);
+    }
+  };
+
   const geriAl = useCallback(
     async (hedef: Karar) => {
       if (!oturumId || islemSuruyor.current) return;
@@ -391,6 +419,7 @@ export function IncelemeEkrani({ oturumId, onOzetGuncellendi, onSonuclaraGit, on
       ilkOkuma: secili.kart?.ham_deger ?? null,
       supheliKelimeler: secili.kart?.supheli_kelimeler ?? [],
       secenekler: secili.secenekler,
+      yakinAdaylar: secili.kart?.yakin_adaylar ?? [],
       // Bekleyen alanda kâğıtta işaretli görünenler, kesinleşmiş alanda son değer vurgulanır.
       isaretliler: secili.bekliyor && secili.alan ? isaretliler : (secili.deger ?? "").split(";").filter(Boolean),
       kirpim:
@@ -446,6 +475,7 @@ export function IncelemeEkrani({ oturumId, onOzetGuncellendi, onSonuclaraGit, on
     function tusDinle(e: KeyboardEvent) {
       if (e.repeat || e.isComposing || islemSuruyor.current) return;
       const hedef = e.target as HTMLElement | null;
+      if (hedef?.closest('[role="dialog"]')) return;
       const yaziAlani = hedef?.tagName === "INPUT" || hedef?.tagName === "TEXTAREA" || hedef?.tagName === "SELECT";
       if ((e.ctrlKey || e.metaKey) && (e.key === "z" || e.key === "Z") && !yaziAlani) {
         if (sonKarar.current) {
@@ -609,6 +639,11 @@ export function IncelemeEkrani({ oturumId, onOzetGuncellendi, onSonuclaraGit, on
                 </button>
               ))}
             </div>
+          )}
+          {!formEslesme && formId && (
+            <TopluElYazisi key={`${oturumId}:${formId}`} formId={formId}
+              kartlar={kuyruk.filter((k) => k.form_id === formId)}
+              devreDisi={kaydediliyor} onKaydet={topluKaydet} />
           )}
         </div>
 

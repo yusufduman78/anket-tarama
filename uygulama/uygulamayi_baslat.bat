@@ -1,5 +1,5 @@
 @echo off
-rem Anket Tarama demo baslaticisi (Windows). Cift tiklayin.
+rem Anket Tarama baslaticisi (Windows). Cift tiklayin.
 rem Ilk acilista Python paketlerini kurar; Ollama modelleri eksikse indirir.
 setlocal
 chcp 65001 >nul
