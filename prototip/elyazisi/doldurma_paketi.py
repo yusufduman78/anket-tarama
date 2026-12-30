@@ -15,6 +15,7 @@ Küme düzeni ve gerekçeleri: `docs/arastirma/el-yazisi-olcum-kumesi.md`.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import html
 import json
 import random
@@ -230,15 +231,27 @@ def tarama_bol(paket: Path, taramalar: list[Path], hedef: Path | None = None) ->
     """Sayfaları nüsha koduna göre formlara ayırır. Eksik ya da çift sayfalı form yazılmaz, raporda görünür."""
     plan = json.loads((paket / "anahtar.json").read_text(encoding="utf-8"))
     hedef = paket if hedef is None else hedef
-    if any((hedef / kisim).exists() for kisim in (GELISTIRME, KOR)):
-        raise FileExistsError(f"{hedef} önceki bölme çıktısı içeriyor. Yeni bir --hedef seçin.")
+    hedef.mkdir(parents=True, exist_ok=True)
+    kilit = hedef / ".bolme"
+    try:
+        kilit.mkdir()
+    except FileExistsError as exc:
+        raise FileExistsError(f"{hedef} klasöründe başka bir bölme sürüyor ya da yarıda kesilmiş. Yeni bir --hedef seçin "
+                              f"veya süren bölme yoksa {kilit.name} klasörünü silin.") from exc
+    try:
+        # Kilit alındıktan sonra bakılır; o sırada biten başka bir bölmenin çıktısı ezilmez.
+        if any((hedef / kisim).exists() for kisim in (GELISTIRME, KOR)):
+            raise FileExistsError(f"{hedef} önceki bölme çıktısı içeriyor. Yeni bir --hedef seçin.")
+        return _taramayi_yaz(plan, taramalar, hedef)
+    finally:
+        # Yanlış dosya adı gibi bir hatadan sonra aynı klasörle yeniden denenebilsin.
+        with contextlib.suppress(OSError):
+            kilit.rmdir()
+
+
+def _taramayi_yaz(plan: dict, taramalar: list[Path], hedef: Path) -> dict:
     geometri_adi, bos_adi = SABLONLAR[plan["sablon_surumu"]]
     sozlesme = sozlesme_okuyucu.sozlesme_yukle(ADAY_FORM_KLASORU / geometri_adi, ADAY_FORM_KLASORU / bos_adi)
-    hedef.mkdir(parents=True, exist_ok=True)
-    try:
-        (hedef / ".bolme").mkdir()
-    except FileExistsError as exc:
-        raise FileExistsError(f"{hedef} bir bölme için ayrılmış. Yeni bir --hedef seçin.") from exc
     toplam = sozlesme.geometri["toplam_sayfa"]
     bulunan: dict[int, dict[int, list[tuple[Path, int]]]] = defaultdict(lambda: defaultdict(list))
     okunamayan = []

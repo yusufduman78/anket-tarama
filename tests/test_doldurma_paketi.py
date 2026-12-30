@@ -171,6 +171,34 @@ class PaketTestleri(unittest.TestCase):
             self.assertEqual(len(kiyasla.klasor_hazirla(hedef / dp.GELISTIRME)["formlar"]), 1)
             self.assertEqual(len(kiyasla.klasor_hazirla(paket / dp.KOR)["formlar"]), 1)
 
+    def test_basarisiz_bolmeden_sonra_ayni_hedefle_yeniden_denenir(self):
+        with tempfile.TemporaryDirectory() as td:
+            kok = Path(td)
+            paket = kok / "paket"
+            dp.paket_uret(paket, yazan=1, kor=0)
+            eksik = kok / "eksik.pdf"
+            with pymupdf.open(paket / "formlar.pdf") as kaynak, pymupdf.open() as cikti:
+                cikti.insert_pdf(kaynak, from_page=0, to_page=0)
+                cikti.save(eksik)
+                tam = kok / "tam.pdf"
+                cikti.insert_pdf(kaynak, from_page=1, to_page=1)
+                cikti.save(tam)
+
+            def bol(tarama):
+                hata = io.StringIO()
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(hata):
+                    return dp.main(["bol", "--paket", str(paket), "--tarama", str(tarama)]), hata.getvalue()
+
+            self.assertEqual(bol(kok / "yok.pdf")[0], 1)
+            # Hiç tam form çıkmayan tarama da klasörü kapatmaz.
+            self.assertEqual(bol(eksik)[0], 2)
+            self.assertEqual(bol(tam)[0], 2)
+            self.assertEqual(len(kiyasla.klasor_hazirla(paket / dp.GELISTIRME)["formlar"]), 1)
+            self.assertFalse((paket / ".bolme").exists())
+            kod, hata = bol(tam)
+            self.assertEqual(kod, 1)
+            self.assertIn("önceki bölme çıktısı", hata)
+
 
 if __name__ == "__main__":
     unittest.main()
