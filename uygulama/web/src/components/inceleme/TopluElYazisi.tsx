@@ -1,5 +1,6 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { KuyrukKarti, TopluElYazisiYaniti } from "../../api";
+import { kisaGerekce } from "../../gerekceler";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "../ui/dialog";
 
@@ -12,6 +13,7 @@ interface Props {
 
 interface Yanit extends TopluElYazisiYaniti {
   etiket: string;
+  gerekce: string | null;
   goruntu: string;
   goruntuDurumu: "bekliyor" | "hazır" | "hata";
   dahil: boolean;
@@ -21,6 +23,7 @@ export function TopluElYazisi({ formId, kartlar, devreDisi, onKaydet }: Props) {
   const [acik, setAcik] = useState(false);
   const [yanitlar, setYanitlar] = useState<Yanit[]>([]);
   const [hata, setHata] = useState<string | null>(null);
+  const uyarilarId = useId();
   const acilis = useRef("");
   const kayitSuruyor = useRef(false);
   const adaylar = kartlar.filter((k) => (
@@ -42,6 +45,7 @@ export function TopluElYazisi({ formId, kartlar, devreDisi, onKaydet }: Props) {
         return {
           alan_kodu: k.alan_kodu, beklenen_oneri: deger, son_deger: deger,
           etiket: k.soru_metni || k.alan_kodu, goruntu: k.kirpim_url!,
+          gerekce: kisaGerekce(k.inceleme_gerekcesi),
           goruntuDurumu: "bekliyor", dahil: true,
         };
       }));
@@ -97,10 +101,19 @@ export function TopluElYazisi({ formId, kartlar, devreDisi, onKaydet }: Props) {
                   onError={() => guncelle(y.alan_kodu, { goruntuDurumu: "hata" })} />
                 {y.goruntuDurumu === "hata" && <p className="text-sm text-destructive">Görüntü açılamadı. Alan incelemede kalacak.</p>}
               </div>
-              <textarea aria-label={`${y.etiket} · kaydedilecek metin`} value={y.son_deger} rows={3}
-                disabled={devreDisi || !y.dahil || y.goruntuDurumu === "hata"}
-                onChange={(e) => guncelle(y.alan_kodu, { son_deger: e.target.value })}
-                className="min-w-0 rounded-md border border-input bg-background px-3 py-2 text-sm" />
+              <div className="flex min-w-0 flex-col gap-2">
+                {y.gerekce && (
+                  <p id={`${uyarilarId}-${y.alan_kodu}`}
+                    className="self-start rounded-md bg-vurgu-zemin px-2 py-1 text-sm font-medium text-vurgu-yazi">
+                    {y.gerekce}
+                  </p>
+                )}
+                <textarea aria-label={`${y.etiket} · kaydedilecek metin`}
+                  aria-describedby={y.gerekce ? `${uyarilarId}-${y.alan_kodu}` : undefined}
+                  value={y.son_deger} rows={3} disabled={devreDisi || !y.dahil || y.goruntuDurumu === "hata"}
+                  onChange={(e) => guncelle(y.alan_kodu, { son_deger: e.target.value })}
+                  className="rounded-md border border-input bg-background px-3 py-2 text-sm" />
+              </div>
             </li>
           ))}
         </ul>
