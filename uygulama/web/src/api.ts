@@ -171,6 +171,8 @@ export interface KuyrukKarti {
   soru_turu: string;
   soru_metni: string;
   secenekler: SecenekTanimi[];
+  /** Kısa yazıda karışabilecek liste adları; ilki öneri. Eski sunucularda yok (#184). */
+  yakin_adaylar?: string[];
 }
 
 export interface TabloSutunu {

@@ -1,12 +1,15 @@
 """Kısa el yazısı alanları için hazır sözlükler.
 
-`UST_UYRUK` alanına yazılan uyruk, model çıktısı bu listeyle eşleştirilerek öneriye çevrilir
-(`okuyucu.sozluk_eslestir`). Eşleşen değer yalnız öneridir (`norm_deger`); ham okuma korunur ve
+`Uyruk`, `Bölümü` ve `Programı` alanlarında model çıktısı buradaki listelerle eşleştirilerek öneriye
+çevrilir (`okuyucu.sozluk_eslestir`). Eşleşen değer yalnız öneridir (`norm_deger`); ham okuma korunur ve
 alan yine operatör onayına gider.
 
 Ülke adları Türkçe yaygın yazımlarıyla verilmiştir. "Nijeryalı" gibi sıfat biçimleri benzerlikle
 ülke adına bağlanır; "Türk", "T.C." gibi kısaltmalar `okuyucu.VARSAYILAN_KISALTMALAR` içindedir.
-`Bölümü` ve `Programı` için kurumun resmî listesi gelince aynı biçimde eklenebilir (#14).
+
+Bölüm ve programlar Gazi Üniversitesi Bilişim ve Sağlık Bilimleri enstitülerinin 29 Aralık 2026'daki
+sayfalarından alındı (#184): https://be.gazi.edu.tr/ ve
+https://saglikb.gazi.edu.tr/view/page/290433/anabilimbilim-dallari
 """
 
 from __future__ import annotations
@@ -200,6 +203,85 @@ UYRUK_KISALTMALARI: dict[str, str] = {
 }
 
 
+BOLUMLER: tuple[str, ...] = (
+    # Bilişim Enstitüsü
+    "Adli Bilişim", "Bilgisayar Bilimleri", "Bilişim Sistemleri", "Oyun Teknolojileri",
+    "Sağlık Bilişimi", "Yönetim Bilişim Sistemleri",
+    # Sağlık Bilimleri Enstitüsü: Diş Hekimliği
+    "Ağız Diş ve Çene Cerrahisi", "Ağız Diş ve Çene Radyolojisi", "Çocuk Diş Hekimliği", "Endodonti",
+    "Oral Patoloji", "Ortodonti", "Periodontoloji", "Protetik Diş Tedavisi", "Restoratif Diş Tedavisi",
+    # Eczacılık
+    "Analitik Kimya", "Besin Analizleri ve Beslenme", "Biyokimya (Ecz)", "Farmakognozi",
+    "Farmakoloji (Ecz)", "Farmasötik Kimya", "Farmasötik Mikrobiyoloji", "Farmasötik Teknoloji",
+    "Farmasötik Toksikoloji",
+    # Tıp
+    "Acil Yardım ve Rehabilitasyon", "Anatomi", "Biyofizik", "Fizyoloji", "Halk Sağlığı",
+    "Histoloji-Embriyoloji", "İmmünoloji", "Tıbbi Biyokimya", "Tıbbi Biyoloji ve Genetik",
+    "Tıbbi Farmakoloji", "Tıbbi Mikrobiyoloji", "Tıp Etiği ve Tıp Tarihi",
+    # Hemşirelik
+    "Cerrahi Hastalıkları Hemşireliği", "Doğum-Kadın Sağlığı ve Hastalıkları Hemşireliği",
+    "Halk Sağlığı Hemşireliği", "Hemşirelik",
+    # Sağlık Bilimleri ve Spor Bilimleri
+    "Antrenörlük Eğitimi", "Beden Eğitimi ve Spor", "Beslenme ve Diyetetik",
+    "Fizyoterapi ve Rehabilitasyon", "Rekreasyon", "Sosyal Hizmet", "Spor Yöneticiliği",
+    # Disiplinlerarası
+    "İş Sağlığı ve Güvenliği", "Kazaların Demografisi ve Epidemiyolojisi", "Nörobilim",
+    "Tıp Eğitimi", "Toksikoloji",
+)
+
+PROGRAM_TURLERI: tuple[str, ...] = (
+    "Tezli Yüksek Lisans", "Tezsiz Yüksek Lisans", "Uzaktan Öğretim Tezsiz Yüksek Lisans", "Doktora",
+    # Türü yazılmamış cevap; listede olmazsa "Tezli Yüksek Lisans"a bağlanırdı.
+    "Yüksek Lisans",
+)
+
+# Sağlık Bilimleri Enstitüsü'nde ana bilim dalından ayrı adı olan programlar.
+AYRI_PROGRAMLAR: tuple[str, ...] = (
+    "Adli Eczacılık", "Antrenman ve Hareket Bilimleri", "Çocuk Sağlığı ve Hastalıkları Hemşireliği",
+    "Endüstriyel Eczacılık", "Fitoterapi", "Hemşirelik Esasları", "Hemşirelikte Yönetim",
+    "İç Hastalıkları Hemşireliği", "KBB Odyoloji ve Konuşma Ses Bozuklukları", "Kozmetoloji",
+    "Psikiyatri Hemşireliği", "Sosyal Pediatri", "Spor Eczacılığı", "Spor ve Sağlık Bilimleri",
+    "Spor Yönetim Bilimleri", "Sporda Psiko-Sosyal Alanlar",
+)
+
+BOLUM_KISALTMALARI: dict[str, str] = {
+    "ybs": "Yönetim Bilişim Sistemleri",
+    "yönetim bilişim": "Yönetim Bilişim Sistemleri",
+    "ftr": "Fizyoterapi ve Rehabilitasyon",
+    "isg": "İş Sağlığı ve Güvenliği",
+    "ısg": "İş Sağlığı ve Güvenliği",
+}
+
+PROGRAM_KISALTMALARI: dict[str, str] = {
+    "tezli": "Tezli Yüksek Lisans",
+    "tezli yl": "Tezli Yüksek Lisans",
+    "tezli y l": "Tezli Yüksek Lisans",
+    "tezsiz": "Tezsiz Yüksek Lisans",
+    "tezsiz yl": "Tezsiz Yüksek Lisans",
+    "tezsiz y l": "Tezsiz Yüksek Lisans",
+    "örgün tezsiz": "Tezsiz Yüksek Lisans",
+    "örgün tezsiz yl": "Tezsiz Yüksek Lisans",
+    "örgün tezsiz yüksek lisans": "Tezsiz Yüksek Lisans",
+    "online tezsiz": "Uzaktan Öğretim Tezsiz Yüksek Lisans",
+    "online tezsiz yl": "Uzaktan Öğretim Tezsiz Yüksek Lisans",
+    "online tezsiz yüksek lisans": "Uzaktan Öğretim Tezsiz Yüksek Lisans",
+    "tezsiz online": "Uzaktan Öğretim Tezsiz Yüksek Lisans",
+    "tezsiz uzaktan": "Uzaktan Öğretim Tezsiz Yüksek Lisans",
+    "uzaktan": "Uzaktan Öğretim Tezsiz Yüksek Lisans",
+    "uzaktan öğretim": "Uzaktan Öğretim Tezsiz Yüksek Lisans",
+    "uzaktan tezsiz": "Uzaktan Öğretim Tezsiz Yüksek Lisans",
+    "uzaktan tezsiz yl": "Uzaktan Öğretim Tezsiz Yüksek Lisans",
+    "uzaktan tezsiz yüksek lisans": "Uzaktan Öğretim Tezsiz Yüksek Lisans",
+    "uzaktan öğretim tezsiz": "Uzaktan Öğretim Tezsiz Yüksek Lisans",
+    "uzaktan öğretim tezsiz yl": "Uzaktan Öğretim Tezsiz Yüksek Lisans",
+}
+
+
 def varsayilan_sozlukler() -> dict[str, list[str]]:
     """Okuyucuya verilecek alan sözlükleri (alan kodu → aday değerler)."""
-    return {"UST_UYRUK": list(ULKELER)}
+    return {
+        "UST_UYRUK": list(ULKELER),
+        "UST_BOLUM": list(BOLUMLER),
+        # Programı alanına bölümün adı da yazılabiliyor.
+        "UST_PROGRAM": [*PROGRAM_TURLERI, *AYRI_PROGRAMLAR, *BOLUMLER],
+    }

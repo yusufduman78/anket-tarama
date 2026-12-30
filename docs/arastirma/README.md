@@ -18,6 +18,7 @@ Her konu için [araştırma notu şablonunu](sablon.md) kopyala. Dosyaya konuyu 
 - [El Yazısı Okuma Motoru ve Yerel Model Ölçümü](el-yazisi-model-olcumu.md)
 - [El yazısı ölçüm kümesi](el-yazisi-olcum-kumesi.md)
 - [Açık uçlu el yazısında ikinci okumanın getirisi](acik-uclu-okuma.md)
+- [Bölüm ve program okumasını kurum listesiyle eşleştirme](bolum-program-listesi.md)
 
 **Form, inceleme ve çıktı**
 
