@@ -138,6 +138,10 @@ _YANKI_PARCALARI = (
     "kutuda hiç yazı yoksa tamamen boş döndür",
     "yalnızca el yazısı veya basılı yanıt metnini",
     "yalnızca kutunun içindeki metni",
+    # Kısa alan komutları (`ALAN_BAGLAMI`, `kisa_alan_komutu`)
+    "bu kutu anketin '",
+    "yalnızca yazılan metni türkçe harflere",
+    "kutuda yazı yoksa boş döndür",
 )
 
 _META_BOS_IFADELER = {
@@ -171,7 +175,8 @@ _META_BOS_IFADELER = {
     "<figure>",
     "</figure>",
 }
-_FIGURE_DESEN = re.compile(r"</?figure\s*/?>", re.IGNORECASE)
+# MoganOCR boş kutuda sayfa düzeni etiketi döndürebiliyor (ör. `<header></header>`).
+_DUZEN_ETIKETI_DESEN = re.compile(r"</?(?:figure|header|footer)\s*/?>", re.IGNORECASE)
 _ONEK_DESEN = re.compile(
     r"^\s*(?:metin|yanıt|yanit|yazı|yazi|çıktı|cikti|transkript|cevap|text)\s*[:：\-]\s*",
     re.IGNORECASE,
@@ -184,7 +189,7 @@ def vlm_metin_temizle(metin: str) -> str:
     if not temiz:
         return ""
 
-    temiz = _FIGURE_DESEN.sub("", temiz).strip()
+    temiz = _DUZEN_ETIKETI_DESEN.sub("", temiz).strip()
     if not temiz:
         return ""
 
@@ -270,6 +275,7 @@ class OllamaMotoru:
         alan_baglami: bool = True,
         son_duzeltme: bool = False,
         duzeltme_model: str | None = None,
+        kisa_kenar_px: int = 0,
     ) -> None:
         parsed = urllib.parse.urlparse(url)
         if parsed.hostname not in YEREL_SUNUCULAR:
@@ -284,6 +290,9 @@ class OllamaMotoru:
         self.alan_baglami = alan_baglami
         self.son_duzeltme = son_duzeltme
         self.duzeltme_model = duzeltme_model or model
+        if type(kisa_kenar_px) is not int or not 0 <= kisa_kenar_px <= VLM_MAX_KENAR // 2:
+            raise ValueError(f"Kısa alan kenar payı 0–{VLM_MAX_KENAR // 2} piksel olmalı.")
+        self.kisa_kenar_px = kisa_kenar_px
         self.ad = f"ollama:{model}"
 
     def _istek_gonder(self, govde: dict) -> dict:
@@ -340,6 +349,13 @@ class OllamaMotoru:
             else goruntu
         )
         kucuk = _boyut_sinirla(hazir, VLM_MAX_KENAR)
+        if bolum == "ust_bilgi" and self.kisa_kenar_px:
+            pay = self.kisa_kenar_px
+            beyaz = 255 if kucuk.ndim == 2 else (255,) * kucuk.shape[2]
+            kucuk = _boyut_sinirla(
+                cv2.copyMakeBorder(kucuk, pay, pay, pay, pay, cv2.BORDER_CONSTANT, value=beyaz),
+                VLM_MAX_KENAR,
+            )
         ok, buf = cv2.imencode(".png", kucuk)
         if not ok:
             return MotorSonucu(metin="", sure_sn=time.perf_counter() - t0, gerekce="goruntu_kodlama_hatasi")

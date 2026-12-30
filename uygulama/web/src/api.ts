@@ -390,6 +390,28 @@ export function kararGeriAl(
   );
 }
 
+export interface TopluElYazisiYaniti {
+  alan_kodu: string;
+  beklenen_oneri: string;
+  son_deger: string;
+}
+
+export function elYazisiTopluKaydet(
+  oturumId: string,
+  formId: string,
+  yanitlar: TopluElYazisiYaniti[],
+  acilisUtc: string,
+): Promise<{ adet: number; ozet: IncelemeOzeti }> {
+  return jsonIstek<{ adet: number; ozet: IncelemeOzeti }>(
+    `/api/oturumlar/${encodeURIComponent(oturumId)}/karar/toplu-el-yazisi`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ form_id: formId, yanitlar, acilis_utc: acilisUtc }),
+    },
+  );
+}
+
 export function sonuclariGetir(oturumId: string): Promise<SonuclarYaniti> {
   return jsonIstek<SonuclarYaniti>(
     `/api/oturumlar/${encodeURIComponent(oturumId)}/sonuclar`,
@@ -484,14 +506,19 @@ export function onizlemeGetir(oturumId: string, signal?: AbortSignal, formId?: s
   return jsonIstek<OnizlemeVerisi>(`/api/oturumlar/${encodeURIComponent(oturumId)}/onizleme${q}`, { signal });
 }
 
+/** Hazır formlarda seçeneğin kodu da yazılıdır; kod kayda geçen değerdir, ad değişince değişmez. */
+export type Secenek = string | { kod: string; etiket: string };
+
 export interface Soru {
   alan_kodu: string;
   soru_turu?: string;
   metin?: string;
   etiket?: string;
-  secenekler?: string[];
+  secenekler?: Secenek[];
   hane_sayisi?: number;
   hane_etiketleri?: string[];
+  yanit_satir_sayisi?: 2 | 3 | 5 | 8;
+  yanit_tam_genislik?: boolean;
 }
 
 export interface FormTanimi {
@@ -504,6 +531,7 @@ export interface FormTanimi {
   olcek_basligi: string;
   olcek_secenekleri: string[];
   olcek_sorulari: Soru[];
+  acik_uclu_basligi?: string;
   acik_uclu_gizlilik_notu: string;
   acik_uclu_sorular: Soru[];
   ek_sorular_basligi: string;
