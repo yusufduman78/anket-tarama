@@ -37,7 +37,7 @@ if str(URETICI_KLASORU) not in sys.path:
 
 import aday_form_uret as uretici  # noqa: E402
 from soru_turleri import EK_SORU_DOGRULAYICILAR  # noqa: E402
-from soru_turleri.acik_uclu import BASLIK_PUNTO, GIZLILIK_NOTU_X_MM  # noqa: E402
+from soru_turleri.acik_uclu import BASLIK_PUNTO, GIZLILIK_NOTU_X_MM, yerlesim_sorunlari  # noqa: E402
 from soru_turleri.kisa_yazi import UST_SECIM_EN_COK, ust_secim_mi, ust_secim_sigar_mi  # noqa: E402
 from soru_turleri.ortak import ICERIK_X0_MM, ICERIK_X1_MM, MM  # noqa: E402
 
@@ -224,6 +224,9 @@ def _soru_sorunlari(soru: dict, sabit_tur: str | None, anahtar: str, yol: str, a
         sorunlar.append(_sorun(f"{yol}/{anahtar}", "Soru metni boş olamaz.", alan))
     if sabit_tur == "kisa_yazi":
         return sorunlar + _ust_bilgi_sorunlari(soru, yol, alan)
+    if tur == "acik_uclu":
+        sorunlar.extend(_sorun(f"{yol}/{alan_adi}", mesaj, alan)
+                        for alan_adi, mesaj in yerlesim_sorunlari(soru))
     if sabit_tur is not None:
         return sorunlar
     dogrulayici = EK_SORU_DOGRULAYICILAR.get(tur) if isinstance(tur, str) else None
@@ -498,7 +501,10 @@ def _taslak_cizim_tanimi(tanim: dict) -> dict | None:
                 if not isinstance(mevcut_metin, str) or not mevcut_metin.strip():
                     oge[anahtar] = "(Soru metni)"
 
-            if tur == "evet_hayir":
+            if tur == "acik_uclu":
+                for alan_adi, _ in yerlesim_sorunlari(oge):
+                    oge.pop(alan_adi, None)
+            elif tur == "evet_hayir":
                 if oge.get("secenekler") is not None:
                     oge["secenekler"] = _taslak_secenekleri_duzelt(oge.get("secenekler"), 2, 2, ("Evet", "Hayır"))
             elif tur in ("tek_secim", "coklu_secim"):

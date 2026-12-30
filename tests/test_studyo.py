@@ -91,6 +91,50 @@ class StudyoTesti(unittest.TestCase):
         with self.assertRaises(st.SablonHatasi):
             st.kaydet(tanim, self.kok)
 
+    def test_acik_uclu_yanit_yerlesimi_onizleme_ve_kayitta(self):
+        tanim = self.yeni(self.aday)
+        temel = st.onizle(tanim, self.tmp / "temel")
+        for soru in tanim["acik_uclu_sorular"]:
+            soru["yanit_satir_sayisi"] = 8
+            soru["yanit_tam_genislik"] = True
+        onizleme = st.onizle(tanim, self.tmp / "genis")
+        self.assertTrue(onizleme["kaydedilebilir"], onizleme["sorunlar"])
+        self.assertGreater(onizleme["toplam_sayfa"], temel["toplam_sayfa"])
+        st.kaydet(tanim, self.kok)
+        dosyalar = self.kok / tanim["sablon_surumu"]
+        kayit = json.loads((dosyalar / "tanim.json").read_text(encoding="utf-8"))
+        self.assertEqual(kayit, tanim)
+        geo = json.loads((dosyalar / "geometri.json").read_text(encoding="utf-8"))
+        for alan in geo["acik_uclu_alanlar"]:
+            self.assertEqual((alan["x_mm"], alan["w_mm"], alan["h_mm"]), (16.0, 178.0, 50.0))
+        with pymupdf.open(dosyalar / "sablon.pdf") as doc:
+            ilk = geo["acik_uclu_alanlar"][0]
+            metin = doc[ilk["sayfa"] - 1].search_for(ilk["metin"])
+            self.assertTrue(metin)
+            self.assertLess(max(r.y1 for r in metin), ilk["y_mm"] * st.MM)
+
+    def test_yanit_yerlesimi_hatalari_alanla_bildirilir(self):
+        tanim = self.yeni(self.aday)
+        tanim["acik_uclu_sorular"][0].update(yanit_satir_sayisi=True, yanit_tam_genislik="evet")
+        sonuc = st.onizle(tanim, self.tmp / "taslak", taslak_onizleme=True)
+        self.assertTrue(sonuc["uretildi"])
+        self.assertFalse(sonuc["kaydedilebilir"])
+        self.assertEqual({s["yol"] for s in sonuc["sorunlar"]}, {
+            "acik_uclu_sorular/0/yanit_satir_sayisi",
+            "acik_uclu_sorular/0/yanit_tam_genislik",
+        })
+        with self.assertRaises(st.SablonHatasi):
+            st.kaydet(tanim, self.kok)
+
+    def test_tam_genislikte_sayfaya_sigmayan_soru_bildirilir(self):
+        tanim = self.yeni(self.aday)
+        tanim["acik_uclu_sorular"][0].update(
+            metin="Uzun soru " * 1200, yanit_satir_sayisi=8, yanit_tam_genislik=True,
+        )
+        sonuc = st.onizle(tanim, self.tmp / "uzun")
+        self.assertFalse(sonuc["kaydedilebilir"])
+        self.assertEqual([s["alan_kodu"] for s in sonuc["sorunlar"]], ["ACIK_01"])
+
     def test_tanimdaki_butun_hatalar_birlikte_listelenir(self):
         tanim = self.yeni(self.turler, surum="../kacis")
         del tanim["sablon_kodu"]

@@ -80,6 +80,8 @@ export function SablonStudyosu({ onSablonKaydedildi, onBas }: Props) {
   const [kayitSorunlari, setKayitSorunlari] = useState<Sorun[]>([]);
   const [silinen, setSilinen] = useState<{ grup: SoruGrubu; sira: number; soru: Soru } | null>(null);
   const [seciliKod, setSeciliKod] = useState<string | null>(null);
+  const [oncekiSayfaSayisi, setOncekiSayfaSayisi] = useState<number | null>(null);
+  const sonSayfaSayisi = useRef<number | null>(null);
   const odaklanacak = useRef<string | null>(null);
 
   useEffect(() => {
@@ -101,6 +103,11 @@ export function SablonStudyosu({ onSablonKaydedildi, onBas }: Props) {
     const zamanlayici = window.setTimeout(() => {
       studyoOnizle(tanim, iptal.signal)
         .then((o) => {
+          if (iptal.signal.aborted) return;
+          if (o.uretildi) {
+            setOncekiSayfaSayisi(sonSayfaSayisi.current);
+            sonSayfaSayisi.current = o.toplam_sayfa;
+          }
           setHata(null);
           setOnizlenen(tanim);
           // Üretilemeyen ara durumda son sayfalar kalsın, yalnız sorunlar yenilensin.
@@ -180,6 +187,7 @@ export function SablonStudyosu({ onSablonKaydedildi, onBas }: Props) {
   const yeniTaslak = (deger: string) => {
     if (!window.confirm("Şu anki taslak silinip yenisi açılacak. Devam edilsin mi?")) return;
     const kaynak = baslangic.yerlesik_tanimlar.find((t) => t.sablon_surumu === deger) ?? null;
+    sonSayfaSayisi.current = null;
     setSilinen(null);
     degistir(() => taslakAc(kaynak, baslangic.bos_sablon_kodu));
   };
@@ -231,6 +239,7 @@ export function SablonStudyosu({ onSablonKaydedildi, onBas }: Props) {
               // Sabit gruplarda (üst bilgi, ölçek, açık uçlu) tür yazılmaz; gruptan anlaşılır.
               tur={baslangic.soru_turleri.find((t) => t.tur === (soru.soru_turu ?? GRUP_TURU[grup]))}
               metinAnahtari={grup === "ust_alanlar" || (soru.metin === undefined && soru.etiket !== undefined) ? "etiket" : "metin"}
+              yanitYerlesimi={grup === "acik_uclu_sorular" || soru.soru_turu === "acik_uclu"}
               secili={soru.alan_kodu === seciliKod}
               sorunlar={sorunlar}
               onDegis={(p) => soruDegistir(grup, i, p)}
@@ -382,7 +391,11 @@ export function SablonStudyosu({ onSablonKaydedildi, onBas }: Props) {
 
       <section aria-label="Basılacak form" className="space-y-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
         <p role="status" className="flex items-center gap-2 text-xs text-slate-600">
-          {guncel ? `${onizleme?.sayfalar.length ?? 0} sayfa` : <><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> Önizleme yenileniyor…</>}
+          {guncel ? (
+            onizleme?.uretildi && oncekiSayfaSayisi !== null && oncekiSayfaSayisi !== onizleme.toplam_sayfa
+              ? `Form ${oncekiSayfaSayisi} sayfadan ${onizleme.toplam_sayfa} sayfaya ${oncekiSayfaSayisi < onizleme.toplam_sayfa ? "çıktı" : "indi"}.`
+              : `${onizleme?.sayfalar.length ?? 0} sayfa`
+          ) : <><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> Önizleme yenileniyor…</>}
           {guncel && onizleme && !onizleme.uretildi && onizleme.sayfalar.length > 0 && " · Son geçerli hali gösteriliyor"}
         </p>
         {onizleme?.sayfalar.map((s) => (
@@ -482,6 +495,7 @@ interface SoruProps {
   sira: number;
   tur?: SoruTuru;
   metinAnahtari: "metin" | "etiket";
+  yanitYerlesimi: boolean;
   secili: boolean;
   sorunlar: Sorun[];
   onDegis: (p: Partial<Soru>) => void;
@@ -489,7 +503,7 @@ interface SoruProps {
   onOdak: () => void;
 }
 
-function SoruSatiri({ soru, yol, sira, tur, metinAnahtari, secili, sorunlar, onDegis, onSil, onOdak }: SoruProps) {
+function SoruSatiri({ soru, yol, sira, tur, metinAnahtari, yanitYerlesimi, secili, sorunlar, onDegis, onSil, onOdak }: SoruProps) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: soru.alan_kodu });
   const id = elemanId(`${yol}/${metinAnahtari}`);
   const kendi = sorunlar.filter((s) => s.yol === `${yol}/${metinAnahtari}` || s.yol === yol || (!s.yol && s.alan_kodu === soru.alan_kodu));
@@ -501,6 +515,32 @@ function SoruSatiri({ soru, yol, sira, tur, metinAnahtari, secili, sorunlar, onD
           <label htmlFor={id} className="flex items-center gap-2 text-xs text-slate-500">{sira}. {tur?.ad}</label>
           <textarea id={id} rows={1} value={soru[metinAnahtari] ?? ""} aria-invalid={kendi.length > 0} onChange={(e) => onDegis({ [metinAnahtari]: e.target.value })} className={`${GIRDI} field-sizing-content resize-none ${kendi.length ? "border-amber-600" : "border-slate-300"}`} />
           {kendi.map((s, i) => <p key={i} className="text-xs text-amber-800">{s.mesaj}</p>)}
+          {yanitYerlesimi && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-700">
+              <div className="flex items-center gap-2">
+                <label htmlFor={`${id}-yanit-satiri`}>Yanıt için yer</label>
+                <select
+                  id={`${id}-yanit-satiri`}
+                  value={soru.yanit_satir_sayisi ?? 2}
+                  onChange={(e) => {
+                    const satir = Number(e.target.value) as Soru["yanit_satir_sayisi"];
+                    onDegis({ yanit_satir_sayisi: satir === 2 ? undefined : satir });
+                  }}
+                  className="rounded-lg border border-slate-300 bg-white px-2 py-1"
+                >
+                  {[2, 3, 5, 8].map((n) => <option key={n} value={n}>{n} satır</option>)}
+                </select>
+              </div>
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={soru.yanit_tam_genislik ?? false}
+                  onChange={(e) => onDegis({ yanit_tam_genislik: e.target.checked || undefined })} />
+                Soru altında tam genişlik
+              </label>
+              {sorunlar.filter((s) => s.yol.startsWith(`${yol}/yanit_`)).map((s) => (
+                <p key={s.yol} className="text-amber-800">{s.mesaj}</p>
+              ))}
+            </div>
+          )}
           {soru.secenekler && (
             <SecenekListesi yol={`${yol}/secenekler`} ad="Seçenekler" secenekler={soru.secenekler} enCok={yol.startsWith("ust_alanlar/") ? UST_BILGI_EN_COK_SECENEK : undefined} sabit={soru.soru_turu === "evet_hayir"} sorunlar={sorunlar} onDegis={(v) => onDegis({ secenekler: v })} />
           )}
