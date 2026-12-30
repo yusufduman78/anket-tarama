@@ -106,6 +106,7 @@ cd uygulama/web && npm run dev
 - **İnceleme ekranı ve el yazısı önerisi:** `kisa_yazi` / `acik_uclu` alanlarında `ham_deger` korunur; varsa 2. katman önerisi (`norm_deger`) tek tıkla **"Öneriyi Onayla"** düğmesiyle onaylanabilir.
 - **`POST /api/oturumlar/{id}/tek-kisi-olarak-oku`:** Yalnız sayfa onayı eksik olduğu için okunmamış oturumu, kullanıcının onayıyla yeniden okur; yeni oturum eskisinin yerini alır.
 - **`GET /api/oturumlar/{id}/kuyruk` & `POST /api/oturumlar/{id}/karar`:** İnceleme kuyruğu ve `IncelemeDeposu.karar_kaydet`.
+- **`POST /api/oturumlar/{id}/karar/toplu-el-yazisi`:** Aynı nüshada topluca kaydedilen alanların günlük satırları `toplu_islem_id` değerini paylaşır. Pencerenin toplam `sure_sn` değeri yalnız ilk satırda bulunur. Diğer satırlarda `sure_sn` boştur. Her karar ayrı ayrı geri alınabilir (#183).
 - **`POST /api/oturumlar/{id}/karar/geri-al`:** Alanın son kararını geri alır (`IncelemeDeposu.karar_geri_al`). Her karar, kartın açılış ve kapanış zamanı ve karar süresiyle (`sure_sn`) birlikte oturumun `cikti/inceleme_gunlugu.jsonl` dosyasına yazılır; Katman A/B sütunları değişmez (#103, #50).
 - **`GET /api/oturumlar/{id}/sonuclar` & `GET /api/oturumlar/{id}/indir/{dosya}`:** `Katman B` tablosu ve `katman_a.csv`, `katman_b.csv`, `katman_a.jsonl`, `inceleme_kuyrugu.csv` indirme; arayüzde Sonuçlar ekranındaki **Diğer biçimler** altındadır.
 - **`GET /api/oturumlar/{id}/excel`:** Sonuçlar ekranındaki ana indirme düğmesi; soru adlı sütunlarla Excel dosyası.
