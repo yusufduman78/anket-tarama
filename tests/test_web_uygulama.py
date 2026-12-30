@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv
+from datetime import datetime, timezone
 import io
 import mimetypes
 import os
@@ -97,13 +98,20 @@ class WebUygulamaTestleri(unittest.TestCase):
                     raise PermissionError("kurgu: geçici yedek kilitli")
                 return unlink(yol, *args, **kwargs)
 
-            with mock.patch.object(os, "unlink", yedek_kilitli):
-                y = client.post(temel + "/karar/toplu-el-yazisi", json=veri)
+            kapanis = datetime(2026, 12, 30, 10, 0, 30, tzinfo=timezone.utc)
+            with mock.patch.object(os, "unlink", yedek_kilitli), mock.patch(
+                "prototip.inceleme.depo._utc_simdi", return_value=kapanis,
+            ):
+                y = client.post(temel + "/karar/toplu-el-yazisi", json={**veri, "acilis_utc": "2026-12-30T10:00:00Z"})
             self.assertEqual(y.status_code, 200, y.text)
             self.assertTrue(list(depo.cikti_klasoru.glob("*/onceki/katman_a.csv")))
             self.assertEqual(y.json()["adet"], 2)
             self.assertEqual({k["alan_kodu"] for k in depo.kuyruk()}, bekleyen - {"UST_BOLUM", "ACIK_01"})
-            self.assertEqual([r["islem"] for r in depo.gunluk()], ["onayla", "duzelt"])
+            gunluk = depo.gunluk()
+            self.assertEqual([r["islem"] for r in gunluk], ["onayla", "duzelt"])
+            self.assertEqual([r["sure_sn"] for r in gunluk], [30.0, None])
+            self.assertTrue(gunluk[0]["toplu_islem_id"])
+            self.assertEqual(gunluk[0]["toplu_islem_id"], gunluk[1]["toplu_islem_id"])
             self.assertEqual(next(r for r in depo.satirlar if r["alan_kodu"] == "ACIK_01")["ham_deger"], "Kurgu yanıt")
             self.assertEqual(client.post(temel + "/karar/toplu-el-yazisi", json=veri).status_code, 409)
             self.assertEqual(len(depo.gunluk()), 2)

@@ -9,6 +9,7 @@ import threading
 from collections.abc import Callable, Iterable
 from datetime import datetime, timezone
 from pathlib import Path
+from uuid import uuid4
 
 from prototip.birlesik.akisi import (
     INCELEME_KUYRUGU_SUTUNLARI,
@@ -601,7 +602,12 @@ class IncelemeDeposu:
                     hedef, "duzelt" if degisti else "onayla", operator, acilis_utc,
                     "incelemede duzeltildi" if degisti else "incelemede onaylandi", "okunabilir", temiz,
                 ))
-            for kayit in kararlar:
+            toplu_islem_id = uuid4().hex
+            # Pencerenin açık kaldığı süre toplu işleme aittir ve bir kez sayılır.
+            for sira, kayit in enumerate(kararlar):
+                kayit["toplu_islem_id"] = toplu_islem_id
+                if sira > 0:
+                    kayit["sure_sn"] = None
                 hedefler[kayit["alan_kodu"]].update(kayit["sonraki"])
             try:
                 self._toplu_ciktilari_yaz(kararlar)
