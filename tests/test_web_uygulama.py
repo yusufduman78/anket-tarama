@@ -4,6 +4,7 @@ from __future__ import annotations
 import csv
 import io
 import mimetypes
+import os
 import zipfile
 from pathlib import Path
 import tempfile
@@ -89,8 +90,17 @@ class WebUygulamaTestleri(unittest.TestCase):
             self.assertEqual({k["alan_kodu"] for k in depo.kuyruk()}, bekleyen)
             self.assertEqual({p.name: p.read_bytes() for p in depo.cikti_klasoru.iterdir() if p.is_file()}, dosyalar)
 
-            y = client.post(temel + "/karar/toplu-el-yazisi", json=veri)
+            unlink = os.unlink
+
+            def yedek_kilitli(yol, *args, **kwargs):
+                if Path(yol).name == "katman_a.csv":
+                    raise PermissionError("kurgu: geçici yedek kilitli")
+                return unlink(yol, *args, **kwargs)
+
+            with mock.patch.object(os, "unlink", yedek_kilitli):
+                y = client.post(temel + "/karar/toplu-el-yazisi", json=veri)
             self.assertEqual(y.status_code, 200, y.text)
+            self.assertTrue(list(depo.cikti_klasoru.glob("*/onceki/katman_a.csv")))
             self.assertEqual(y.json()["adet"], 2)
             self.assertEqual({k["alan_kodu"] for k in depo.kuyruk()}, bekleyen - {"UST_BOLUM", "ACIK_01"})
             self.assertEqual([r["islem"] for r in depo.gunluk()], ["onayla", "duzelt"])

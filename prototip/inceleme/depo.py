@@ -613,7 +613,8 @@ class IncelemeDeposu:
 
     def _toplu_ciktilari_yaz(self, kararlar: list[dict]) -> None:
         """Bir çıktı yazılamazsa önceki dosyaları geri koy."""
-        with tempfile.TemporaryDirectory(dir=self.cikti_klasoru) as gecici:
+        # Yedek temizliği, diske yerleşmiş bir kararı başarısız saydırmasın.
+        with tempfile.TemporaryDirectory(dir=self.cikti_klasoru, ignore_cleanup_errors=True) as gecici:
             klasor = Path(gecici)
             yedek = klasor / "onceki"
             yedek.mkdir()
