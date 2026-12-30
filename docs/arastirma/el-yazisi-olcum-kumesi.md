@@ -94,6 +94,8 @@ Uygulamanın uyruk sözlüğüyle de ölçmek için aynı komutu `--uygulama-soz
 
 **İki ölçüm yalnız aynı Ollama sürümü ve aynı model özetleriyle karşılaştırılır.** Sürüm değişirse önce eski ayar yeni sürümde yeniden ölçülür.
 
+[#175](https://github.com/yusufduman78/anket-tarama/issues/175) için beyaz kenar deneyi aynı kısa alanları iki kez ölçer. İlk koşuda `--kisa-kenar-px 0`, ikinci koşuda `--kisa-kenar-px 120` kullanın. Açık uçlu görüntüler değişmez. Her koşuda aynı model, sözlük ve cevap anahtarı kullanılmalı. Çıktıda kenar payı, kısa alan CER’i, dolu kutuya boş OCR yanıtı ve motor hatası ayrı görünür. Ayarı geliştirme kümesinde seçin ve seçilen ayarı kör kümede bir kez doğrulayın.
+
 ## Belirsizlikler ve açık sorular
 
 - **Depo açık (public):** Taramalar ve el yazıları herkese açık olur. Kurgu bilgiler kişisel veri içermez, ama yazanın el yazısı da yayımlanmış olur. Bunu istemeyen ekip üyesi katılmaz ya da küme depo dışında tutulur (`--klasor` her yolu kabul eder; o durumda yalnız ölçüm sonuçları depoya eklenir).

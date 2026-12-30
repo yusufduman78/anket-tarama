@@ -91,6 +91,50 @@ class StudyoTesti(unittest.TestCase):
         with self.assertRaises(st.SablonHatasi):
             st.kaydet(tanim, self.kok)
 
+    def test_acik_uclu_yanit_yerlesimi_onizleme_ve_kayitta(self):
+        tanim = self.yeni(self.aday)
+        temel = st.onizle(tanim, self.tmp / "temel")
+        for soru in tanim["acik_uclu_sorular"]:
+            soru["yanit_satir_sayisi"] = 8
+            soru["yanit_tam_genislik"] = True
+        onizleme = st.onizle(tanim, self.tmp / "genis")
+        self.assertTrue(onizleme["kaydedilebilir"], onizleme["sorunlar"])
+        self.assertGreater(onizleme["toplam_sayfa"], temel["toplam_sayfa"])
+        st.kaydet(tanim, self.kok)
+        dosyalar = self.kok / tanim["sablon_surumu"]
+        kayit = json.loads((dosyalar / "tanim.json").read_text(encoding="utf-8"))
+        self.assertEqual(kayit, tanim)
+        geo = json.loads((dosyalar / "geometri.json").read_text(encoding="utf-8"))
+        for alan in geo["acik_uclu_alanlar"]:
+            self.assertEqual((alan["x_mm"], alan["w_mm"], alan["h_mm"]), (16.0, 178.0, 50.0))
+        with pymupdf.open(dosyalar / "sablon.pdf") as doc:
+            ilk = geo["acik_uclu_alanlar"][0]
+            metin = doc[ilk["sayfa"] - 1].search_for(ilk["metin"])
+            self.assertTrue(metin)
+            self.assertLess(max(r.y1 for r in metin), ilk["y_mm"] * st.MM)
+
+    def test_yanit_yerlesimi_hatalari_alanla_bildirilir(self):
+        tanim = self.yeni(self.aday)
+        tanim["acik_uclu_sorular"][0].update(yanit_satir_sayisi=True, yanit_tam_genislik="evet")
+        sonuc = st.onizle(tanim, self.tmp / "taslak", taslak_onizleme=True)
+        self.assertTrue(sonuc["uretildi"])
+        self.assertFalse(sonuc["kaydedilebilir"])
+        self.assertEqual({s["yol"] for s in sonuc["sorunlar"]}, {
+            "acik_uclu_sorular/0/yanit_satir_sayisi",
+            "acik_uclu_sorular/0/yanit_tam_genislik",
+        })
+        with self.assertRaises(st.SablonHatasi):
+            st.kaydet(tanim, self.kok)
+
+    def test_tam_genislikte_sayfaya_sigmayan_soru_bildirilir(self):
+        tanim = self.yeni(self.aday)
+        tanim["acik_uclu_sorular"][0].update(
+            metin="Uzun soru " * 1200, yanit_satir_sayisi=8, yanit_tam_genislik=True,
+        )
+        sonuc = st.onizle(tanim, self.tmp / "uzun")
+        self.assertFalse(sonuc["kaydedilebilir"])
+        self.assertEqual([s["alan_kodu"] for s in sonuc["sorunlar"]], ["ACIK_01"])
+
     def test_tanimdaki_butun_hatalar_birlikte_listelenir(self):
         tanim = self.yeni(self.turler, surum="../kacis")
         del tanim["sablon_kodu"]
@@ -200,6 +244,55 @@ class StudyoTesti(unittest.TestCase):
             soru = rng.choice(tanim["ek_sorular"] + tanim["ust_alanlar"] + tanim["acik_uclu_sorular"])
             soru[rng.choice(["secenekler", "hane_etiketleri", "hane_sayisi", "etiket", "metin", "soru_turu"])] = rng.choice(degerler)
             st.onizle(tanim, self.tmp / "o")
+
+    def test_ust_bilgiye_kutucuklu_alan_eklenir(self):
+        # Ekran yeni alanda düz metin, hazır örnekte {kod, etiket} seçenekleri gönderir (#176).
+        for no, secenekler in enumerate((["Kadın", "Erkek", "Belirtmek istemiyorum"],
+                                         [{"kod": "1", "etiket": "Kadın"}, {"kod": "2", "etiket": "Erkek"},
+                                          {"kod": "3", "etiket": "Diğer"}])):
+            with self.subTest(secenekler=secenekler):
+                tanim = self.yeni(self.aday, f"kutucuk-{no}", 10 + no)
+                tanim["ust_alanlar"] = tanim["ust_alanlar"][:3] + [
+                    {"alan_kodu": "TEK_01", "etiket": "Cinsiyet", "soru_turu": "tek_secim", "secenekler": secenekler}]
+                kayit = st.kaydet(tanim, self.kok)  # boş ve işaretli formu okuyucuyla sınar
+                self.assertEqual(kayit["toplam_sayfa"], 2)
+                geometri = json.loads((self.kok / f"kutucuk-{no}" / "geometri.json").read_text(encoding="utf-8"))
+                alan = next(a for a in geometri["alanlar"] if a["alan_kodu"] == "TEK_01")
+                self.assertEqual([k["secenek"] for k in alan["kutular"]], [1, 2, 3])
+
+    def test_ust_bilgi_secenek_sorunlari_yerinde_gosterilir(self):
+        def yollar(secenekler, tur="tek_secim"):
+            tanim = self.yeni(self.aday)
+            tanim["ust_alanlar"][3] = {"alan_kodu": "TEK_01", "etiket": "Cinsiyet", "soru_turu": tur, "secenekler": secenekler}
+            return [s["yol"] for s in st.tanimi_denetle(tanim)]
+
+        self.assertEqual(yollar(["Kadın", ""]), ["ust_alanlar/3/secenekler/1"])
+        self.assertEqual(yollar(["Kadın", "kadın"]), ["ust_alanlar/3/secenekler/1"])
+        self.assertEqual(yollar(["Kadın"]), ["ust_alanlar/3"])
+        self.assertEqual(yollar(["1", "2", "3", "4", "5"]), ["ust_alanlar/3"])
+        self.assertEqual(yollar(["Belirtmek istemiyorum"] + [f"Uzun bir seçenek adı {i}" for i in range(3)]), ["ust_alanlar/3"])
+        self.assertEqual(yollar(["A", "B"], "coklu_secim"), ["ust_alanlar/3/soru_turu"])
+
+    def test_ust_bilgi_sigma_denetimi_cizimle_ayni(self):
+        for uzunluk in range(1, 34):
+            tanim = self.yeni(self.aday)
+            tanim["ust_alanlar"][3] = {"alan_kodu": "TEK_01", "etiket": "Seçim", "soru_turu": "tek_secim",
+                                       "secenekler": ["n" * uzunluk, "o" * uzunluk]}
+            denetim = not st.tanimi_denetle(tanim)
+            try:
+                st.uretici.sablon_uret(tanim, self.tmp / "s.pdf", self.tmp / "s.json")
+                cizim = True
+            except ValueError:
+                cizim = False
+            self.assertEqual(denetim, cizim, uzunluk)
+
+    def test_taslakta_bos_kutucuklu_alan_cizilir(self):
+        tanim = self.yeni(self.aday)
+        tanim["ust_alanlar"].append({"alan_kodu": "TEK_01", "etiket": "", "soru_turu": "tek_secim", "secenekler": ["", ""]})
+        sonuc = st.onizle(tanim, self.tmp / "t", taslak_onizleme=True)
+        self.assertTrue(sonuc["uretildi"])
+        self.assertFalse(sonuc["kaydedilebilir"])
+        self.assertIn("TEK_01", {a["alan_kodu"] for s in sonuc["sayfalar"] for a in s["alanlar"]})
 
     def test_soru_turleri_listesi_okuyucuyla_uyumlu(self):
         turler = {t["tur"]: t for t in st.soru_turleri()}
