@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { KuyrukKarti, TopluElYazisiYaniti } from "../../api";
 import { kisaGerekce } from "../../gerekceler";
 import { Button } from "../ui/button";
@@ -23,6 +23,9 @@ export function TopluElYazisi({ formId, kartlar, devreDisi, onKaydet }: Props) {
   const [acik, setAcik] = useState(false);
   const [yanitlar, setYanitlar] = useState<Yanit[]>([]);
   const [hata, setHata] = useState<string | null>(null);
+  const [listeSonuGoruldu, setListeSonuGoruldu] = useState(false);
+  const liste = useRef<HTMLUListElement>(null);
+  const listeSonu = useRef<HTMLLIElement>(null);
   const uyarilarId = useId();
   const acilis = useRef("");
   const kayitSuruyor = useRef(false);
@@ -31,15 +34,24 @@ export function TopluElYazisi({ formId, kartlar, devreDisi, onKaydet }: Props) {
     k.durum === "okunabilir" && k.kirpim_url && (k.norm_deger || k.ham_deger)?.trim()
   ));
   const secilenler = yanitlar.filter((y) => y.dahil && y.goruntuDurumu !== "hata");
-  const kaydedilebilir = secilenler.length > 0 && secilenler.every(
-    (y) => y.goruntuDurumu === "hazır" && y.son_deger.trim(),
-  );
+  const goruntulerHazir = secilenler.length > 0 && secilenler.every((y) => y.goruntuDurumu === "hazır");
+  const kaydedilebilir = listeSonuGoruldu && goruntulerHazir && secilenler.every((y) => y.son_deger.trim());
+
+  useEffect(() => {
+    if (!acik || !goruntulerHazir || listeSonuGoruldu || !liste.current || !listeSonu.current) return;
+    const gozlemci = new IntersectionObserver(([kayit]) => {
+      if (kayit.isIntersecting) setListeSonuGoruldu(true);
+    }, { root: liste.current });
+    gozlemci.observe(listeSonu.current);
+    return () => gozlemci.disconnect();
+  }, [acik, goruntulerHazir, listeSonuGoruldu]);
 
   const acikDegisti = (yeni: boolean) => {
     if (kayitSuruyor.current) return;
     if (yeni) {
       acilis.current = new Date().toISOString();
       setHata(null);
+      setListeSonuGoruldu(false);
       setYanitlar(adaylar.map((k) => {
         const deger = (k.norm_deger || k.ham_deger || "").trim();
         return {
@@ -84,9 +96,11 @@ export function TopluElYazisi({ formId, kartlar, devreDisi, onKaydet }: Props) {
           <DialogTitle>El yazısı inceleme · {formId}</DialogTitle>
           <DialogDescription>
             Her görüntüyü yanındaki metinle karşılaştırın. Emin olmadığınız alanın seçimini kaldırın.
+            {" "}Kaydetmek için listenin sonuna kadar ilerleyin.
           </DialogDescription>
         </DialogHeader>
-        <ul className="space-y-3 overflow-y-auto pr-2">
+        <ul ref={liste} tabIndex={0} aria-label="İncelenecek el yazısı yanıtları"
+          className="space-y-3 overflow-y-auto pr-2">
           {yanitlar.map((y) => (
             <li key={y.alan_kodu} className="grid gap-2 rounded-lg border border-border p-3 sm:grid-cols-2">
               <div>
@@ -116,6 +130,7 @@ export function TopluElYazisi({ formId, kartlar, devreDisi, onKaydet }: Props) {
               </div>
             </li>
           ))}
+          <li ref={listeSonu} aria-hidden="true" className="h-px" />
         </ul>
         <DialogFooter>
           {hata && <p role="alert" className="mr-auto text-sm text-destructive">{hata}</p>}
