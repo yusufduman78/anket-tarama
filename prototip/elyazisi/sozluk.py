@@ -161,6 +161,7 @@ INGILIZCE_UYRUKLAR: dict[str, tuple[str, ...]] = {
 UYRUK_KISALTMALARI: dict[str, str] = {
     **{ad: ulke for ulke, adlar in INGILIZCE_UYRUKLAR.items() for ad in adlar},
     "abd": "Amerika Birleşik Devletleri",
+    "a b d": "Amerika Birleşik Devletleri",
     "usa": "Amerika Birleşik Devletleri",
     "amerika": "Amerika Birleşik Devletleri",
     "amerikalı": "Amerika Birleşik Devletleri",

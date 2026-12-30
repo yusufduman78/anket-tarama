@@ -122,6 +122,30 @@ def wer(tahmin: str | None, referans: str | None) -> float:
 
 # --------------------------------------------------------------------------- kısa alan sözlük
 
+def _noktali_kisaltma_adaylari(metin: str, adaylar: list[str], devami_olan: bool = False) -> set[str]:
+    """"Halk Sağ. Hem." gibi noktayla kısaltılmış, en az iki kelimelik adın uyduğu listedeki adlar.
+
+    Kelime sayısı ve sırası aynı olmalı ("ve" sayılmaz). Noktalı kelime baş harfleriyle, noktasız
+    kelime tamamıyla uymalıdır. Tek kelime ("Fiz.") ve yalnız baş harfler ("T.C.") değerlendirilmez.
+    `devami_olan`: sonunda fazladan kelime bulunan adları da ver ("Tıbbi Biy." → "Tıbbi Biyoloji ve Genetik").
+    """
+    def kelimeler(ad: str) -> list[tuple[str, str]]:
+        parcalar = re.findall(r"(\w+)(\.?)", turkce_kucult(ad).translate(OCR_TURKCE_HARFLER))
+        return [(k, nokta) for k, nokta in parcalar if k != "ve"]
+
+    aranan = kelimeler(metin)
+    if len(aranan) < 2 or not any(n for _, n in aranan) or max(len(k) for k, _ in aranan) < 3:
+        return set()
+
+    def uyar(hedef: list[tuple[str, str]]) -> bool:
+        if len(hedef) != len(aranan) and not (devami_olan and len(hedef) > len(aranan)):
+            return False
+        return all(h.startswith(k) if nokta else h == k for (k, nokta), (h, _) in zip(aranan, hedef))
+
+    # Tireli ad iki kelime de tek kelime de sayılır: "Doğ. Kad. Sağ. …" ve "Doğ. Sağ. …".
+    return {aday for aday in adaylar if uyar(kelimeler(aday)) or uyar(kelimeler(aday.replace("-", "")))}
+
+
 def sozluk_eslestir(
     ham: str,
     adaylar: list[str] | None,
@@ -192,6 +216,12 @@ def sozluk_eslestir(
             if len(icerenler) > 1:
                 return None, 0.0, "sozluk_belirsiz"
 
+    noktali = _noktali_kisaltma_adaylari(temiz, adaylar)
+    if len(noktali) == 1:
+        return noktali.pop(), 0.95, "kisaltma_eslestirme"
+    if noktali:
+        return None, 0.0, "sozluk_belirsiz"
+
     en_iyi = None
     en_yuksek = 0.0
     for aday in adaylar:
@@ -208,8 +238,8 @@ def sozluk_eslestir(
 
 
 def alan_sozlugu(sozlukler: dict[str, list[str]], kod: str, etiket: str | None) -> list[str] | None:
-    """Kurum listesini seçerken kâğıttaki bölüm/program başlığını dikkate al."""
-    if kod in {"UST_BOLUM", "UST_PROGRAM"}:
+    """Hazır listeyi seçerken kâğıttaki alan başlığını dikkate al (başlığı değiştirilen alana liste uygulanmaz)."""
+    if kod in {"UST_BOLUM", "UST_PROGRAM", "UST_UYRUK"}:
         bilinen = bilinen_alan(kod, etiket)
         return sozlukler.get(bilinen) if bilinen is not None else None
     return sozlukler.get(kod)
@@ -233,12 +263,13 @@ def yakin_adaylar(ham: str | None, adaylar: list[str] | None, en_cok: int = 4) -
         return difflib.SequenceMatcher(None, a, b).ratio()
 
     okunan = sade(ham)
+    kisaltilan = _noktali_kisaltma_adaylari(metin_normalize(ham), adaylar, devami_olan=True)
     if norm is not None:
         hedef = sade(norm)
         benzer = [
             a for a in adaylar
             if a != norm and (
-                f" {hedef} " in f" {sade(a)} " or f" {sade(a)} " in f" {hedef} "
+                a in kisaltilan or f" {hedef} " in f" {sade(a)} " or f" {sade(a)} " in f" {hedef} "
                 or oran(hedef, sade(a)) >= SOZLUK_ONERI_ESIK
             )
         ]
@@ -246,7 +277,7 @@ def yakin_adaylar(ham: str | None, adaylar: list[str] | None, en_cok: int = 4) -
         return [norm, *benzer][:en_cok] if benzer else []
     if gerekce == "sozluk_belirsiz":
         kok = re.sub(r"(li|lu)$", "", okunan)
-        gecen = [a for a in adaylar if sade(a) == okunan or kok in sade(a).split()]
+        gecen = [a for a in adaylar if sade(a) == okunan or kok in sade(a).split() or a in kisaltilan]
         return gecen if 2 <= len(gecen) <= en_cok else []
     return []
 
