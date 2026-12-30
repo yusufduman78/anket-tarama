@@ -104,6 +104,19 @@ class KararIstegi(BaseModel):
     acilis_utc: str | None = None
 
 
+class TopluYanit(BaseModel):
+    alan_kodu: str
+    beklenen_oneri: str
+    son_deger: str
+
+
+class TopluElYazisiIstegi(BaseModel):
+    form_id: str
+    yanitlar: list[TopluYanit] = Field(min_length=1)
+    operator: str = Field(default_factory=bilgisayar_kullanicisi)
+    acilis_utc: str | None = None
+
+
 class BaskiIstegi(BaseModel):
     sablon_id: str
     adet: int
@@ -392,6 +405,25 @@ def uygulama_olustur(
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except (KeyError, FileNotFoundError) as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @app.post("/api/oturumlar/{oturum_id}/karar/toplu-el-yazisi")
+    def oturum_toplu_el_yazisi(oturum_id: str, istek: TopluElYazisiIstegi):
+        try:
+            depo = yonetici.depo_getir(oturum_id)
+            adet = depo.el_yazisi_toplu_kaydet(
+                istek.form_id,
+                [(y.alan_kodu, y.beklenen_oneri, y.son_deger) for y in istek.yanitlar],
+                istek.operator,
+                lambda yol: yonetici.kirpim_yolu_coz(oturum_id, yol),
+                istek.acilis_utc,
+            )
+            return {"adet": adet, "ozet": depo.ozet()}
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except OSError as exc:
+            raise HTTPException(status_code=503, detail="Toplu kararlar kaydedilemedi. Çıktı klasörünü kontrol edin.") from exc
 
     @app.post("/api/oturumlar/{oturum_id}/karar/geri-al")
     def oturum_karar_geri_al(oturum_id: str, istek: GeriAlIstegi):

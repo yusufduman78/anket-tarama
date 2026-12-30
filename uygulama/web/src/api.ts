@@ -388,6 +388,28 @@ export function kararGeriAl(
   );
 }
 
+export interface TopluElYazisiYaniti {
+  alan_kodu: string;
+  beklenen_oneri: string;
+  son_deger: string;
+}
+
+export function elYazisiTopluKaydet(
+  oturumId: string,
+  formId: string,
+  yanitlar: TopluElYazisiYaniti[],
+  acilisUtc: string,
+): Promise<{ adet: number; ozet: IncelemeOzeti }> {
+  return jsonIstek<{ adet: number; ozet: IncelemeOzeti }>(
+    `/api/oturumlar/${encodeURIComponent(oturumId)}/karar/toplu-el-yazisi`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ form_id: formId, yanitlar, acilis_utc: acilisUtc }),
+    },
+  );
+}
+
 export function sonuclariGetir(oturumId: string): Promise<SonuclarYaniti> {
   return jsonIstek<SonuclarYaniti>(
     `/api/oturumlar/${encodeURIComponent(oturumId)}/sonuclar`,
