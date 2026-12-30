@@ -7,6 +7,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import pymupdf
 
@@ -152,7 +153,17 @@ class PaketTestleri(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 dp.tarama_bol(paket, taramalar[1:])
             hedef = kok / "yeni-olcum"
-            with contextlib.redirect_stdout(io.StringIO()):
+            yukleyiciler = dp.sozlesme_okuyucu.sayfa_yukleyicileri
+
+            def eszamanli_bolme(yol):
+                if yol == taramalar[1]:
+                    with self.assertRaises(FileExistsError):
+                        dp.tarama_bol(paket, taramalar[:1], hedef)
+                return yukleyiciler(yol)
+
+            with contextlib.redirect_stdout(io.StringIO()), mock.patch.object(
+                dp.sozlesme_okuyucu, "sayfa_yukleyicileri", side_effect=eszamanli_bolme,
+            ):
                 kod = dp.main(["bol", "--paket", str(paket), "--tarama", str(taramalar[1]),
                                "--hedef", str(hedef)])
             self.assertEqual(kod, 2)

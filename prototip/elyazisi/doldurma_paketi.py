@@ -234,6 +234,11 @@ def tarama_bol(paket: Path, taramalar: list[Path], hedef: Path | None = None) ->
         raise FileExistsError(f"{hedef} önceki bölme çıktısı içeriyor. Yeni bir --hedef seçin.")
     geometri_adi, bos_adi = SABLONLAR[plan["sablon_surumu"]]
     sozlesme = sozlesme_okuyucu.sozlesme_yukle(ADAY_FORM_KLASORU / geometri_adi, ADAY_FORM_KLASORU / bos_adi)
+    hedef.mkdir(parents=True, exist_ok=True)
+    try:
+        (hedef / ".bolme").mkdir()
+    except FileExistsError as exc:
+        raise FileExistsError(f"{hedef} bir bölme için ayrılmış. Yeni bir --hedef seçin.") from exc
     toplam = sozlesme.geometri["toplam_sayfa"]
     bulunan: dict[int, dict[int, list[tuple[Path, int]]]] = defaultdict(lambda: defaultdict(list))
     okunamayan = []
