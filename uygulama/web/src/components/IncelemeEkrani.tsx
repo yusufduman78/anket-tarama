@@ -416,6 +416,8 @@ export function IncelemeEkrani({ oturumId, onOzetGuncellendi, onSonuclaraGit, on
             : null
           : secili.deger,
       bekliyor: secili.bekliyor,
+      ilkOkuma: secili.kart?.ham_deger ?? null,
+      supheliKelimeler: secili.kart?.supheli_kelimeler ?? [],
       secenekler: secili.secenekler,
       yakinAdaylar: secili.kart?.yakin_adaylar ?? [],
       // Bekleyen alanda kâğıtta işaretli görünenler, kesinleşmiş alanda son değer vurgulanır.

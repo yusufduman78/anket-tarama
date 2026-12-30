@@ -220,6 +220,7 @@ def form_oku(
                 "duzeltme_zamani_utc": None,
                 "kaynak_goruntu": kaynak_ref,
                 "kirpim_referansi": _kirpim_ref(a),
+                **({"supheli_kelimeler": a["supheli_kelimeler"]} if a.get("supheli_kelimeler") else {}),
             })
 
     sayfa_sira_hatasi = bool(
@@ -376,6 +377,7 @@ def sozlesme_form_oku(
         tur = str(meta.get("soru_turu") or (okunan_harita.get(kod, {}).get("tur") or "olcek"))
         bolum = _bolum_belirle(tur)
 
+        supheli = []
         if kod in okunan_harita:
             a = okunan_harita[kod]
             karar = a["inceleme_karari"]
@@ -394,6 +396,7 @@ def sozlesme_form_oku(
             gerekce = a.get("inceleme_gerekcesi")
             durum = "görüntü eksik" if gerekce == "eksik_sayfa" else a["durum"]
             guven = a.get("guven_puani")
+            supheli = a.get("supheli_kelimeler")
         else:
             karar = "insan incelemesi gerekli"
             ham = None
@@ -424,6 +427,7 @@ def sozlesme_form_oku(
             "duzeltme_zamani_utc": None,
             "kaynak_goruntu": kaynak_ref,
             "kirpim_referansi": kirpimlar.get(kod),
+            **({"supheli_kelimeler": supheli} if supheli else {}),
         })
 
     return {
