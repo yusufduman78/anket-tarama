@@ -4,6 +4,7 @@ import type { Konum, SecenekTanimi } from "../../api";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
+import { BenzerAdlar } from "./BenzerAdlar";
 
 export interface KartGorunumu {
   soruMetni: string;
@@ -128,35 +129,11 @@ export function KararKarti({
         />
       ) : (
         <>
-          {kart.yakinAdaylar.length > 1 && (
-            <div role="group" aria-label="Benzer adlar" className="space-y-1.5">
-              <p className="text-sm text-muted-foreground">Listede benzer adlar var. Kâğıtta yazanı seçin:</p>
-              <div className="flex flex-col gap-1.5">
-                {kart.yakinAdaylar.map((ad) => {
-                  const secili = metinDeger.trim() === ad;
-                  return (
-                    <button
-                      key={ad}
-                      type="button"
-                      aria-pressed={secili}
-                      disabled={kaydediliyor}
-                      // Yalnız kutuyu doldurur; odak kutuya döner ve kayıt Enter ile yapılır.
-                      onClick={() => {
-                        onMetinDeger(ad);
-                        kap.current?.querySelector<HTMLElement>("[data-karar-girdi]")?.focus();
-                      }}
-                      className={cn(
-                        "min-h-10 rounded-lg border px-3 py-1.5 text-left text-sm transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50",
-                        secili ? "border-vurgu bg-vurgu-zemin font-medium" : "border-border hover:border-primary/50 hover:bg-muted",
-                      )}
-                    >
-                      {ad}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+          <BenzerAdlar adaylar={kart.yakinAdaylar} deger={metinDeger} devreDisi={kaydediliyor}
+            onSec={(ad) => {
+              onMetinDeger(ad);
+              kap.current?.querySelector<HTMLElement>("[data-karar-girdi]")?.focus();
+            }} />
           <Input
             aria-label="Doğru değer"
             data-karar-girdi

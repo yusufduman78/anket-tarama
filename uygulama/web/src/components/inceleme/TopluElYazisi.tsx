@@ -3,6 +3,7 @@ import type { KuyrukKarti, TopluElYazisiYaniti } from "../../api";
 import { kisaGerekce } from "../../gerekceler";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "../ui/dialog";
+import { BenzerAdlar } from "./BenzerAdlar";
 
 interface Props {
   formId: string;
@@ -14,6 +15,7 @@ interface Props {
 interface Yanit extends TopluElYazisiYaniti {
   etiket: string;
   gerekce: string | null;
+  yakinAdaylar: string[];
   goruntu: string;
   goruntuDurumu: "bekliyor" | "hazır" | "hata";
   dahil: boolean;
@@ -58,6 +60,7 @@ export function TopluElYazisi({ formId, kartlar, devreDisi, onKaydet }: Props) {
           alan_kodu: k.alan_kodu, beklenen_oneri: deger, son_deger: deger,
           etiket: k.soru_metni || k.alan_kodu, goruntu: k.kirpim_url!,
           gerekce: kisaGerekce(k.inceleme_gerekcesi),
+          yakinAdaylar: k.soru_turu === "kisa_yazi" ? k.yakin_adaylar ?? [] : [],
           goruntuDurumu: "bekliyor", dahil: true,
         };
       }));
@@ -122,6 +125,9 @@ export function TopluElYazisi({ formId, kartlar, devreDisi, onKaydet }: Props) {
                     {y.gerekce}
                   </p>
                 )}
+                <BenzerAdlar adaylar={y.yakinAdaylar} deger={y.son_deger}
+                  devreDisi={devreDisi || !y.dahil || y.goruntuDurumu !== "hazır"}
+                  onSec={(ad) => guncelle(y.alan_kodu, { son_deger: ad })} />
                 <textarea aria-label={`${y.etiket} · kaydedilecek metin`}
                   aria-describedby={y.gerekce ? `${uyarilarId}-${y.alan_kodu}` : undefined}
                   value={y.son_deger} rows={3} disabled={devreDisi || !y.dahil || y.goruntuDurumu === "hata"}
