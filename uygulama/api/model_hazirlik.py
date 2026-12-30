@@ -30,7 +30,7 @@ import certifi
 from prototip.elyazisi.motor import VARSAYILAN_ACIK_MODEL, VARSAYILAN_KISA_MODEL, ollama_modellerini_listele
 from prototip.yerel_ag import yerel_ac
 
-from .ollama_baslatici import ollama_komutu_bul, ollama_sunucusunu_baslat
+from .ollama_baslatici import PENCERESIZ, ollama_komutu_bul, ollama_sunucusunu_baslat
 
 OLLAMA_URL = "http://127.0.0.1:11434"
 HIBRIT_MODELLERI = (VARSAYILAN_KISA_MODEL, VARSAYILAN_ACIK_MODEL)
@@ -142,7 +142,7 @@ def windows_imzasini_dogrula(kurulum: Path, calistir: Calistir = subprocess.run)
     ortam.pop("PSModulePath", None)
     sonuc = calistir(
         [_powershell_yolu(), "-NoProfile", "-NonInteractive", "-Command", betik],
-        capture_output=True, text=True, errors="replace", env=ortam,
+        capture_output=True, text=True, errors="replace", env=ortam, creationflags=PENCERESIZ,
     )
     satirlar = (sonuc.stdout or "").strip().splitlines()
     durum = satirlar[0].strip() if satirlar else ""

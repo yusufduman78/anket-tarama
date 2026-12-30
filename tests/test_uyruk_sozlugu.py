@@ -65,6 +65,25 @@ class UyrukSozluguTestleri(unittest.TestCase):
             with self.subTest(ham=ham):
                 self.assertEqual(sozluk_eslestir(ham, ulkeler)[0], ulke)
 
+    def test_ingilizce_ulke_ve_uyruk_adlari_ulkeye_baglanir(self):
+        beklenen = {
+            "Nigeria": "Nijerya", "NIGERIAN": "Nijerya", "Niger": "Nijer", "India": "Hindistan", "INDIAN": "Hindistan",
+            "Iraqi": "Irak", "Turkish": "Türkiye", "Saudi Arabia": "Suudi Arabistan", "Austrian": "Avusturya",
+            "Australian": "Avustralya",
+        }
+        for ham, ulke in beklenen.items():
+            with self.subTest(ham=ham):
+                self.assertEqual(sozluk_eslestir(ham, list(ULKELER), ocr_harflerini_esle=True)[0], ulke)
+        # İki ülkeye de uyabilen ad öneri üretmez.
+        self.assertIsNone(sozluk_eslestir("Korean", list(ULKELER), ocr_harflerini_esle=True)[0])
+
+    def test_butun_kisaltmalar_tek_ulkeye_gider(self):
+        # Ş/s gibi harf katlamasından sonra çakışan iki ad "Birden çok eşleşme" verirdi.
+        for ad, ulke in UYRUK_KISALTMALARI.items():
+            for yazim in (ad, ad.upper(), ad.capitalize()):
+                with self.subTest(yazim=yazim):
+                    self.assertEqual(sozluk_eslestir(yazim, list(ULKELER), ocr_harflerini_esle=True)[0], ulke)
+
     def test_alakasiz_kisa_kelime_ulkeye_baglanmaz(self):
         # 0.65 eşiğinde "Alevi" → "Malavi" ve "asd" → "Çad" öneriliyordu.
         for ham in ("Alevi", "asd", "Aktürk Gofret", "Mühendislik", "Kadın"):

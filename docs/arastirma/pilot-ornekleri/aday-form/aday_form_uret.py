@@ -36,6 +36,7 @@ from soru_turleri.acik_uclu import (  # noqa: E402
     ACIK_KUTU_X0_MM,
     ACIK_SORU_X1_MM,
     MIN_ACIK_KUTU_YUK_MM,
+    VARSAYILAN_BASLIK,
     acik_uclu_bolumu_ciz,
 )
 from soru_turleri.kisa_yazi import (  # noqa: E402
@@ -421,7 +422,10 @@ def sablon_uret(tanim: dict, hedef_pdf: Path, geometri_json: Path) -> dict:
 
     # --- Dinamik Açık Uçlu Sorular (`acik_uclu`) ---
     gizlilik_notu = str(tanim.get("acik_uclu_gizlilik_notu", ""))
-    acik_kutular = acik_uclu_bolumu_ciz(baglam, acik_uclu_sorular, gizlilik_notu=gizlilik_notu)
+    acik_kutular = acik_uclu_bolumu_ciz(
+        baglam, acik_uclu_sorular, gizlilik_notu=gizlilik_notu,
+        bolum_basligi=str(tanim.get("acik_uclu_basligi", VARSAYILAN_BASLIK)).strip(),
+    )
 
     # --- İsteğe Bağlı Ek Soru Türleri (`ek_sorular` -> `geometri["alanlar"]`) ---
     ek_bolum_basligi = str(tanim.get("ek_sorular_basligi", "Ek Sorular"))

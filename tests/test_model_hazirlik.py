@@ -220,6 +220,26 @@ class HazirlikUcuTesti(unittest.TestCase):
                 client.get("/api/elyazisi/durum")
                 serve.assert_called_once_with("/x/ollama")
 
+    @unittest.skipUnless(os.name == "nt", "konsol penceresi yalnız Windows'ta")
+    def test_ollamanin_alt_surecleri_pencere_acmaz(self) -> None:
+        import subprocess
+        import sys
+        import tempfile
+
+        from uygulama.api import ollama_baslatici as ob
+
+        with mock.patch.object(ob.subprocess, "Popen") as ac:
+            self.assertTrue(ob.ollama_sunucusunu_baslat("ollama"))
+        secenek = ac.call_args.kwargs
+        # Ollama yerine aynı ayarla bir süreç aç; onun alt süreci (model süreci gibi) penceresini yazsın.
+        alt = ("import ctypes, sys; k = ctypes.windll.kernel32; k.GetConsoleWindow.restype = ctypes.c_void_p; "
+               "open(sys.argv[1], 'w').write(str(bool(k.GetConsoleWindow())))")
+        with tempfile.TemporaryDirectory() as gecici:
+            cikti = Path(gecici) / "pencere.txt"
+            ust = f"import subprocess, sys; subprocess.run([sys.executable, '-c', {alt!r}, sys.argv[1]])"
+            self.assertEqual(subprocess.Popen([sys.executable, "-c", ust, str(cikti)], **secenek).wait(30), 0)
+            self.assertEqual(cikti.read_text(), "False")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -57,6 +57,18 @@ class OlcumKumesiTestleri(unittest.TestCase):
         m = kiyasla._form_metrikleri(cikti, ref_eski, True, ("UST_UYRUK",), ())
         self.assertEqual(m["kisa_oneri"], 0)
 
+    def test_kisa_cer_bos_yanit_ve_motor_hatasini_ayri_sayar(self):
+        referans = {alan: {"durum": "okunabilir", "deger": "Anket"} for alan in ("UST_01", "UST_02", "UST_03")}
+        alanlar = [
+            {"alan_kodu": "UST_01", "ham_deger": "", "inceleme_gerekcesi": "okunaksiz"},
+            {"alan_kodu": "UST_02", "ham_deger": None, "inceleme_gerekcesi": "motor_hatasi"},
+            {"alan_kodu": "UST_03", "ham_deger": "ANKET"},
+        ]
+        metrik = kiyasla._form_metrikleri({"alanlar": alanlar}, referans, True, tuple(referans), ())
+        ozet = kiyasla._topla([metrik])
+        self.assertEqual((ozet["kisa_hata"], ozet["kisa_grafem"], ozet["kisa_cer"]), (10, 15, 0.6667))
+        self.assertEqual((ozet["kisa_bos_yanit"], ozet["kisa_motor_hatasi"]), (1, 1))
+
     def test_uygulama_sozlugu_cli_kisa_alan_onerisini_olcer(self):
         class SahteMotor:
             ad = "sahte"
